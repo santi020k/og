@@ -65,6 +65,9 @@ assets, worker threads, caching, cleanup, and migration guidance.
 
 ## Development
 
+Use Node.js 22.19.0 or newer for development and the ESLint tooling. The published package
+continues to support Node.js 22.18.0 or newer.
+
 ```bash
 pnpm install
 pnpm dev

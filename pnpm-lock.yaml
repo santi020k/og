@@ -81,8 +81,8 @@ importers:
         version: 2.9.1
     devDependencies:
       '@santi020k/eslint-config-basic':
-        specifier: ^3.5.4
-        version: 3.5.4(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
+        specifier: ^3.6.0
+        version: 3.6.0(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
       '@types/fontkit':
         specifier: ^2.0.9
         version: 2.0.9
@@ -1457,34 +1457,34 @@ packages:
     engines: {node: '>=22.18.0'}
     hasBin: true
 
-  '@santi020k/eslint-config-basic@3.5.4':
-    resolution: {integrity: sha512-uI9QIYjAeaOv7ZrMxdMWeSEpxaMoo5WOmGrQ/KaNpeOmrMpG0qBDMnm08iQZfJhERIYC8u3e6nsNOE5MryPf6g==}
+  '@santi020k/eslint-config-basic@3.6.0':
+    resolution: {integrity: sha512-p1KxXv1nIXcOarLGOYvZFIeH4WLlvaFAwGRLWCOifCKr0+X9fUtYChkqedi5Gw07yM8QICBSjQ1i3/n7BUl5fA==}
     engines: {node: '>=22.19.0'}
     hasBin: true
     peerDependencies:
-      '@santi020k/eslint-config-angular': ^3.1.2
-      '@santi020k/eslint-config-astro': ^3.1.4
-      '@santi020k/eslint-config-expo': ^3.1.2
-      '@santi020k/eslint-config-extensions': ^3.1.3
-      '@santi020k/eslint-config-formats': ^3.1.3
-      '@santi020k/eslint-config-hono': ^3.1.2
-      '@santi020k/eslint-config-libraries': ^3.1.3
-      '@santi020k/eslint-config-lit': ^3.1.2
-      '@santi020k/eslint-config-nest': ^3.1.2
-      '@santi020k/eslint-config-next': ^3.1.2
-      '@santi020k/eslint-config-nuxt': ^3.1.2
-      '@santi020k/eslint-config-preact': ^3.1.2
-      '@santi020k/eslint-config-qwik': ^3.1.2
-      '@santi020k/eslint-config-react': ^3.1.2
-      '@santi020k/eslint-config-react-router': ^3.1.2
-      '@santi020k/eslint-config-slidev': ^3.1.2
-      '@santi020k/eslint-config-solid': ^3.1.2
-      '@santi020k/eslint-config-svelte': ^3.1.2
-      '@santi020k/eslint-config-tanstack-start': ^3.1.2
-      '@santi020k/eslint-config-testing': ^3.1.3
-      '@santi020k/eslint-config-tools': ^3.1.3
-      '@santi020k/eslint-config-vite': ^3.1.2
-      '@santi020k/eslint-config-vue': ^3.1.2
+      '@santi020k/eslint-config-angular': ^3.1.3
+      '@santi020k/eslint-config-astro': ^3.1.5
+      '@santi020k/eslint-config-expo': ^3.1.3
+      '@santi020k/eslint-config-extensions': ^3.1.4
+      '@santi020k/eslint-config-formats': ^3.1.4
+      '@santi020k/eslint-config-hono': ^3.1.3
+      '@santi020k/eslint-config-libraries': ^3.1.4
+      '@santi020k/eslint-config-lit': ^3.1.3
+      '@santi020k/eslint-config-nest': ^3.1.3
+      '@santi020k/eslint-config-next': ^3.1.3
+      '@santi020k/eslint-config-nuxt': ^3.1.3
+      '@santi020k/eslint-config-preact': ^3.1.3
+      '@santi020k/eslint-config-qwik': ^3.1.3
+      '@santi020k/eslint-config-react': ^3.1.3
+      '@santi020k/eslint-config-react-router': ^3.1.3
+      '@santi020k/eslint-config-slidev': ^3.1.3
+      '@santi020k/eslint-config-solid': ^3.1.3
+      '@santi020k/eslint-config-svelte': ^3.1.3
+      '@santi020k/eslint-config-tanstack-start': ^3.1.3
+      '@santi020k/eslint-config-testing': ^3.1.4
+      '@santi020k/eslint-config-tools': ^3.1.4
+      '@santi020k/eslint-config-vite': ^3.1.3
+      '@santi020k/eslint-config-vue': ^3.1.3
       eslint: ^10.0.0
       typescript: '>=5.0.0 <7.0.0'
     peerDependenciesMeta:
@@ -1537,14 +1537,14 @@ packages:
       typescript:
         optional: true
 
-  '@santi020k/eslint-config-core@3.1.3':
-    resolution: {integrity: sha512-i7FSbdQmcM89XIv64rwLVukLS1T6NuVuO4ja3xuwCu/QipQQC37Pp6U6vBMZVrhejf1G0ncv8fFJ6mCipGa9TQ==}
+  '@santi020k/eslint-config-core@3.2.0':
+    resolution: {integrity: sha512-jLv0MHoH2gcW765H/K2IzfhNLXYjM01plEc8MhkuoiPF+UNfSjeGnvsU7zaLoHwab0kgiv/QupN19EuFjYgexw==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       eslint: ^10.0.0
 
-  '@santi020k/eslint-config-typescript@3.1.5':
-    resolution: {integrity: sha512-hyO7s4t8CsLn65qWNzhmERtX/y+3vcp1KymdZvECsbipRgCI/V6WKGLlnQLqDhXkMq46Zp8lbzRjubBhPFvRvw==}
+  '@santi020k/eslint-config-typescript@3.1.6':
+    resolution: {integrity: sha512-bZ4tex35BgKbDKMPJksQBO0AdG21YTW3tf4Jr3keJ4Xgt0069qDhOf8fiUnxvxxXoUXUepqi4lwHpVYCmTIbyA==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       eslint: ^10.0.0
@@ -4782,10 +4782,10 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@santi020k/eslint-config-basic@3.5.4(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)':
+  '@santi020k/eslint-config-basic@3.6.0(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
-      '@santi020k/eslint-config-core': 3.1.3(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
-      '@santi020k/eslint-config-typescript': 3.1.5(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
+      '@santi020k/eslint-config-core': 3.2.0(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
+      '@santi020k/eslint-config-typescript': 3.1.6(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
       '@typescript-eslint/utils': 8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
       eslint: 10.12.0(jiti@2.7.0)
       semver: 7.8.5
@@ -4797,7 +4797,7 @@ snapshots:
       - supports-color
       - ts-declaration-location
 
-  '@santi020k/eslint-config-core@3.1.3(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)':
+  '@santi020k/eslint-config-core@3.2.0(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       '@eslint/config-helpers': 0.7.0
       '@eslint/js': 10.0.1(eslint@10.12.0(jiti@2.7.0))
@@ -4817,9 +4817,9 @@ snapshots:
       - ts-declaration-location
       - typescript
 
-  '@santi020k/eslint-config-typescript@3.1.5(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)':
+  '@santi020k/eslint-config-typescript@3.1.6(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
-      '@santi020k/eslint-config-core': 3.1.3(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
+      '@santi020k/eslint-config-core': 3.2.0(@typescript-eslint/eslint-plugin@8.71.1(@typescript-eslint/parser@8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
       '@typescript-eslint/parser': 8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
       '@typescript-eslint/utils': 8.71.1(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
       eslint: 10.12.0(jiti@2.7.0)
