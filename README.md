@@ -1,10 +1,22 @@
 <p align="center">
-  <img src="apps/web/public/icon.svg" alt="@santi020k/og" width="88">
+  <a href="README.md">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
+      <img src="docs/assets/readme/hero-light.svg" alt="@santi020k/og — Your content. A consistent first impression." width="1200" height="360">
+    </picture>
+  </a>
 </p>
 
 <h1 align="center">@santi020k/og</h1>
 
 <p align="center">Deterministic social images, shaped by your content and brand.</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@santi020k/og"><img src="https://img.shields.io/npm/v/@santi020k/og.svg?style=flat-square&amp;color=146945" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license"></a>
+  <a href="https://www.npmjs.com/package/@santi020k/og"><img src="https://img.shields.io/npm/dm/@santi020k/og.svg?style=flat-square" alt="npm downloads"></a>
+  <a href="https://github.com/santi020k/og/actions/workflows/ci.yml"><img src="https://github.com/santi020k/og/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
 Deterministic Open Graph image generation with useful visual presets and a fully custom renderer
 escape hatch.
@@ -17,13 +29,6 @@ escape hatch.
 [Releases](https://github.com/santi020k/og/releases) ·
 [Issues](https://github.com/santi020k/og/issues) ·
 [Contributing](CONTRIBUTING.md)
-
-<p align="center">
-  <a href="https://github.com/santi020k/og/actions/workflows/ci.yml"><img src="https://github.com/santi020k/og/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://www.npmjs.com/package/@santi020k/og"><img src="https://img.shields.io/npm/v/@santi020k/og.svg" alt="npm version"></a>
-  <a href="https://www.npmjs.com/package/@santi020k/og"><img src="https://img.shields.io/npm/dm/@santi020k/og.svg" alt="npm downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license"></a>
-</p>
 
 Use `@santi020k/og` with Astro, Next.js, plain Node.js, monorepos, Markdown collections, CMS data,
 or a static array. Start with the `simple`, `article`, `docs`, or `product` preset and add your

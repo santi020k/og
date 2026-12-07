@@ -1,4 +1,51 @@
-# @santi020k/og
+<p align="center">
+  <a href="../../README.md">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/readme/workspace-dark.svg">
+      <img src="../../docs/assets/readme/workspace-light.svg" alt="@santi020k/og — Your content. A consistent first impression." width="1200" height="220">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">Image generation</h1>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@santi020k/og"><img src="https://img.shields.io/npm/v/@santi020k/og?style=flat-square&amp;color=146945" alt="Published npm version"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-13967e?style=flat-square" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/santi020k/og/blob/main/README.md">Project overview</a> ·
+  <a href="https://github.com/santi020k/og/blob/main/packages/og/package.json">Package manifest</a> ·
+  <a href="https://github.com/santi020k/og/blob/main/packages/og/CHANGELOG.md">Changelog</a> ·
+  <a href="#resources">Resources</a>
+</p>
+
+<details>
+<summary>On this page</summary>
+
+- [Quick start](#quick-start)
+- [Inspect a URL](#inspect-a-url)
+- [Visual preset gallery](#visual-preset-gallery)
+- [Configuration](#configuration)
+- [Typed catalogs and multiple formats](#typed-catalogs-and-multiple-formats)
+- [Page metadata from the same source](#page-metadata-from-the-same-source)
+- [Framework-neutral Markdown and MDX content](#framework-neutral-markdown-and-mdx-content)
+- [JSON-LD and built-site auditing](#json-ld-and-built-site-auditing)
+- [Custom renderer configuration](#custom-renderer-configuration)
+- [Existing encoded renderers](#existing-encoded-renderers)
+- [Aliases, named directories, and static assets](#aliases-named-directories-and-static-assets)
+- [Satori](#satori)
+- [Runtime image routes](#runtime-image-routes)
+- [Large collections and worker threads](#large-collections-and-worker-threads)
+- [Cache and cleanup guarantees](#cache-and-cleanup-guarantees)
+- [Deterministic typography](#deterministic-typography)
+- [Hybrid preset and custom media](#hybrid-preset-and-custom-media)
+- [Existing-project migration](#existing-project-migration)
+- [Philosophy](#philosophy)
+- [Resources](#resources)
+
+</details>
 
 Generate deterministic Open Graph images with a useful default design or a fully custom renderer.
 `@santi020k/og` handles layout presets, output paths, content-aware caching, bounded concurrency,
@@ -588,3 +635,7 @@ The package owns generation and portable metadata mechanics. The consuming proje
 content mapping, fonts, assets, visual composition, and framework rendering. Shared brand presets
 can depend on `@santi020k/og`, but the core package does not depend on a design system, theme, or web
 framework.
+
+## Resources
+
+[Project overview](https://github.com/santi020k/og/blob/main/README.md) · [Contributing](https://github.com/santi020k/og/blob/main/CONTRIBUTING.md) · [License](https://github.com/santi020k/og/blob/main/LICENSE)

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="readme-title readme-description">
+  <title id="readme-title">@santi020k/og — Your content. A consistent first impression.</title>
+  <desc id="readme-description">Social Images · Presets · Custom Rendering. Decorative frames illustration in the project's existing palette.</desc>
+  <!-- README artwork. Palette and naming follow this repository's existing brand sources. -->
+  <rect x="1" y="1" width="1198" height="358" rx="22" fill="#f5faf7" stroke="#146945" stroke-opacity=".24"/>
+  <path d="M778 25V335" stroke="#146945" stroke-opacity=".16"/>
+  <g fill="none" stroke="#146945" stroke-opacity=".07"><circle cx="1025" cy="180" r="205"/><circle cx="1025" cy="180" r="238"/></g>
+  <svg x="48" y="30" width="38" height="38" viewBox="0 0 64 64" aria-hidden="true">
+  <rect width="64" height="64" rx="17" fill="#65f6bd"/>
+  <path d="M17 18h30v11H28v18H17V18Zm30 29H33V36h14v11Z" fill="#07110e"/>
+</svg>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif"><text x="100" y="56" font-size="13" font-weight="600" letter-spacing="2" fill="#146945">SOCIAL IMAGES · PRESETS · CUSTOM RENDERING</text><text x="48" y="148" font-size="62.0" font-weight="700" letter-spacing="-1.8" fill="#07110c">@santi020k/og</text><text x="50" y="203" font-size="27" fill="#07110c">Your content.</text><text x="50" y="241" font-size="27" fill="#07110c">A consistent first impression.</text><path d="M50 287H642" stroke="#146945" stroke-opacity=".3"/><text x="50" y="320" font-family="ui-monospace,monospace" font-size="13" letter-spacing="1" fill="#146945">santi020k / santi020k-og</text></g>
+  <g transform="translate(825 32)" stroke-linecap="round" stroke-linejoin="round"><rect x="78" y="18" width="212" height="182" rx="12" fill="#f5faf7" stroke="#146945" stroke-width="2"/>
+<rect x="49" y="41" width="212" height="182" rx="12" fill="#f5faf7" stroke="#146945" stroke-width="2"/>
+<rect x="20" y="64" width="212" height="182" rx="12" fill="#f5faf7" stroke="#146945" stroke-width="3"/>
+<path d="M57 101H89M57 101V133M195 207H163M195 207V175" stroke="#3fd098" stroke-width="6" fill="none"/><circle cx="126" cy="154" r="39" fill="none" stroke="#146945" stroke-width="2"/></g>
+</svg>
