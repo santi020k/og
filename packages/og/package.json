@@ -116,7 +116,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@santi020k/eslint-config-basic": "^3.5.4",
+    "@santi020k/eslint-config-basic": "^3.6.0",
     "@types/fontkit": "^2.0.9",
     "@types/node": "^22.20.5",
     "@types/react": "^19.3.0",
