@@ -1,0 +1,40 @@
+{
+  "repository": "santi020k/og",
+  "default_branch": "main",
+  "local_refs": {
+    "refs/heads/chore/eslint-refresh": "40490ff53887493d1729f5bb609512caac295a48",
+    "refs/heads/ci/affected-checks": "4608083abec031c803192fc86bc1a5ea9c84aee8",
+    "refs/heads/ci/affected-verification": "16033ef5fb45ed3ca9fcceb6619bd308311f4d7e",
+    "refs/heads/ci/faster-pipelines": "d41628d500da6b22f34ffb664e6b0ee79c70ad5f",
+    "refs/heads/ci/quality-v2-adoption": "a99bc92e1d708d33d3ce10ef3ada77a96e850f2c",
+    "refs/heads/main": "1d4985739e9e1869d50ab56a8e999040f7df09bf",
+    "refs/heads/release/next-worktree-integration": "74fad6c74ca11b2475c33d51e29e8379d28bac5a",
+    "refs/heads/release/v1.2.2": "baa68581e5e29ace8b6d63724d1eb48c18eadf5e",
+    "refs/tags/v0.1.0": "93ae1ca8c28200c433c396afa46b125a917b6c83",
+    "refs/tags/v0.2.0": "64e7fe771f91f7813347e2889cb2f1ebb2576b2c",
+    "refs/tags/v0.2.1": "1a613d036661319459dec6d7d388c166fcf52739",
+    "refs/tags/v0.3.0": "6d1dff6a5eb519bb31026177f058f05bef0831c1",
+    "refs/tags/v0.4.0": "4919b787dafb9cd951d850a7f646ae84c7c6e66b",
+    "refs/tags/v0.5.0": "d9547d35faa06db3ec90be881c93114e3cc4a45c",
+    "refs/tags/v0.6.0": "b41f7176ea4846bd72e0643970d60bb66c000af1",
+    "refs/tags/v0.7.0": "be0ffd1a4e17abe66ec7f1e28c375665fe3c6376",
+    "refs/tags/v0.8.0": "43b000d1c564bfeb3c4a4655a093043447116d11",
+    "refs/tags/v0.9.0": "1a30184284f953de4383dadf5ab48cbed2ec431d",
+    "refs/tags/v1.0.0": "09c1523ffee8ce7bd0d02ef834b9b488c1ddee69",
+    "refs/tags/v1.1.0": "ec0608a62282a5001bc020742677b3e7e612a857",
+    "refs/tags/v1.1.1": "49211ff9696a393ecd2b9b3e7f7c7458dae98263",
+    "refs/tags/v1.2.0": "19ab7ad76569baeb5f0661bb875fd33ebc0d9c42",
+    "refs/tags/v1.2.1": "1d4985739e9e1869d50ab56a8e999040f7df09bf"
+  },
+  "worktrees": [
+    {
+      "name": "Projects/santi020k/santi020k-og",
+      "branch": "main",
+      "head": "1d4985739e9e1869d50ab56a8e999040f7df09bf",
+      "staged_snapshot": null,
+      "working_snapshot": "1fb957a255980331920f3dfc540986edc84bb8ef",
+      "files_changed": 7
+    }
+  ],
+  "stashes": []
+}
