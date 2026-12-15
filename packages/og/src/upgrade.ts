@@ -17,42 +17,38 @@ export interface UpgradeResult {
   version: string
 }
 
+interface UpgradePlan {
+  changes: UpgradeChange[]
+  found: boolean
+  version: string
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
 )
 
-const updatePackageManifest = (
-  manifest: Record<string, unknown>,
-  version: string,
-  file: string
-): UpgradeChange[] => {
-  const changes: UpgradeChange[] = []
+const updateDependency = (
+  dependencies: Record<string, unknown>,
+  file: string,
+  plan: UpgradePlan
+): void => {
+  const previous = dependencies['@santi020k/og']
 
-  for (const field of dependencyFields) {
-    const dependencies = manifest[field]
+  if (typeof previous !== 'string' || previous.startsWith('catalog:')) return
 
-    if (!isRecord(dependencies) || typeof dependencies['@santi020k/og'] !== 'string') continue
+  plan.found = true
 
-    const previous = dependencies['@santi020k/og']
+  if (previous === plan.version) return
 
-    if (previous.startsWith('catalog:') || previous === version) continue
+  dependencies['@santi020k/og'] = plan.version
 
-    dependencies['@santi020k/og'] = version
-
-    changes.push({ file, from: previous, to: version })
-  }
-
-  return changes
+  plan.changes.push({ file, from: previous, to: plan.version })
 }
 
-const updateYamlCatalogs = (
-  value: unknown,
-  version: string,
-  changes: UpgradeChange[]
-): void => {
+const updateYamlCatalogs = (value: unknown, plan: UpgradePlan): void => {
   if (Array.isArray(value)) {
     value.forEach(entry => {
-      updateYamlCatalogs(entry, version, changes)
+      updateYamlCatalogs(entry, plan)
     })
 
     return
@@ -60,17 +56,9 @@ const updateYamlCatalogs = (
 
   if (!isRecord(value)) return
 
-  for (const [key, entry] of Object.entries(value)) {
-    if (key === '@santi020k/og' && typeof entry === 'string') {
-      if (entry === version) continue
+  updateDependency(value, 'pnpm-workspace.yaml', plan)
 
-      value[key] = version
-
-      changes.push({ file: 'pnpm-workspace.yaml', from: entry, to: version })
-    } else {
-      updateYamlCatalogs(entry, version, changes)
-    }
-  }
+  for (const entry of Object.values(value)) updateYamlCatalogs(entry, plan)
 }
 
 const fileExists = async (filePath: string): Promise<boolean> => {
@@ -178,6 +166,7 @@ export const upgradeProject = async (parameters: {
   }
 
   const changes: UpgradeChange[] = []
+  const plan: UpgradePlan = { changes, found: false, version: parameters.version }
   const packageFiles = await discoverPackageManifests(root, patterns)
 
   for (const relative of packageFiles) {
@@ -186,11 +175,15 @@ export const upgradeProject = async (parameters: {
 
     if (!isRecord(packageManifest)) throw new TypeError(`${filePath} must contain a JSON object.`)
 
-    const manifestChanges = updatePackageManifest(packageManifest, parameters.version, relative)
+    const before = changes.length
 
-    if (manifestChanges.length === 0) continue
+    for (const field of dependencyFields) {
+      const dependencies = packageManifest[field]
 
-    changes.push(...manifestChanges)
+      if (isRecord(dependencies)) updateDependency(dependencies, relative, plan)
+    }
+
+    if (changes.length === before) continue
 
     await writeFile(filePath, `${JSON.stringify(packageManifest, null, 2)}\n`)
   }
@@ -198,18 +191,18 @@ export const upgradeProject = async (parameters: {
   if (pnpmWorkspace) {
     const workspacePath = path.join(root, 'pnpm-workspace.yaml')
 
-    updateYamlCatalogs(pnpmWorkspace.catalog, parameters.version, changes)
+    updateYamlCatalogs(pnpmWorkspace.catalog, plan)
 
-    updateYamlCatalogs(pnpmWorkspace.catalogs, parameters.version, changes)
+    updateYamlCatalogs(pnpmWorkspace.catalogs, plan)
 
     const excluded = pnpmWorkspace.minimumReleaseAgeExclude
-    const packageFound = changes.length > 0
+    const needsUpgrade = changes.length > 0
 
-    if (packageFound && Array.isArray(excluded) && !excluded.includes('@santi020k/og')) {
+    if (needsUpgrade && Array.isArray(excluded) && !excluded.includes('@santi020k/og')) {
       excluded.push('@santi020k/og')
 
       changes.push({ file: 'pnpm-workspace.yaml', from: '(not excluded)', to: '@santi020k/og' })
-    } else if (packageFound && pnpmWorkspace.minimumReleaseAge !== undefined && excluded === undefined) {
+    } else if (needsUpgrade && pnpmWorkspace.minimumReleaseAge !== undefined && excluded === undefined) {
       pnpmWorkspace.minimumReleaseAgeExclude = ['@santi020k/og']
 
       changes.push({ file: 'pnpm-workspace.yaml', from: '(not excluded)', to: '@santi020k/og' })
@@ -220,7 +213,7 @@ export const upgradeProject = async (parameters: {
     }
   }
 
-  if (changes.length === 0) {
+  if (!plan.found) {
     throw new Error('No @santi020k/og dependency or pnpm catalog entry was found.')
   }
 
