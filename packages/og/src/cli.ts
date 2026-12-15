@@ -391,6 +391,12 @@ const executeUpgrade = async (root: string | undefined, version: string | undefi
     return
   }
 
+  if (result.changes.length === 0) {
+    process.stdout.write(`@santi020k/og is already at ${result.version}.\n`)
+
+    return
+  }
+
   process.stdout.write(`Updated @santi020k/og to ${result.version} for ${result.packageManager}.\n`)
 
   result.changes.forEach(change => process.stdout.write(`  ${change.file}: ${change.from} -> ${change.to}\n`))

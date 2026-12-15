@@ -552,7 +552,9 @@ or dimension changes, which cannot be expressed as a pixel ratio. Add `--json` f
 `santi-og migrate --report` inventories logical cards, physical outputs, local renderer modules,
 and remaining custom-renderer responsibilities. `santi-og upgrade --to 2.0.0` updates regular
 dependencies in the root and every declared workspace package, plus pnpm catalogs and release-age
-exclusions; run your package manager install command after reviewing the changes. `generate`,
+exclusions. If all entries already match the requested version, the command succeeds without
+writing files and reports an empty `changes` array in JSON. Otherwise, review the changes and
+run your package manager's install command. `generate`,
 `check`, `compare`, `inspect`, `migrate`, and `upgrade` support machine-readable JSON summaries.
 
 ## Deterministic typography

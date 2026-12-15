@@ -364,6 +364,71 @@ catalog:
   }
 })
 
+test('repeating an upgrade succeeds without prompting for another install', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-upgrade-repeat-'))
+
+  try {
+    const file = path.join(root, 'package.json')
+    const args = [path.resolve('dist/cli.js'), 'upgrade']
+
+    await writeFile(file, JSON.stringify({ dependencies: { '@santi020k/og': '1.2.2' } }))
+
+    const first = await run(process.execPath, args, root)
+
+    assert.equal(first.code, 0, first.stderr)
+
+    assert.match(first.stdout, /Run npm install/)
+
+    const upgraded = await readFile(file, 'utf8')
+    const second = await run(process.execPath, args, root)
+
+    assert.equal(second.code, 0, second.stderr)
+
+    assert.equal(second.stdout.trim(), `@santi020k/og is already at ${packageManifest.version}.`)
+
+    assert.equal(await readFile(file, 'utf8'), upgraded)
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
+test('leaves a current pnpm catalog and its release-age policy untouched', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-upgrade-current-'))
+
+  try {
+    const file = path.join(root, 'package.json')
+    const manifest = JSON.stringify({ devDependencies: { '@santi020k/og': 'catalog:tools' } })
+    const workspacePath = path.join(root, 'pnpm-workspace.yaml')
+
+    const workspace = `packages: []
+minimumReleaseAge: 1440
+catalogs:
+  tools:
+    '@santi020k/og': ${packageManifest.version}
+`
+
+    await writeFile(file, manifest)
+
+    await writeFile(workspacePath, workspace)
+
+    const result = await run(
+      process.execPath,
+      [path.resolve('dist/cli.js'), 'upgrade', '--json'],
+      root
+    )
+
+    assert.equal(result.code, 0, result.stderr)
+
+    assert.deepEqual(JSON.parse(result.stdout), { changes: [], packageManager: 'pnpm', version: packageManifest.version })
+
+    assert.equal(await readFile(file, 'utf8'), manifest)
+
+    assert.equal(await readFile(workspacePath, 'utf8'), workspace)
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
 test('does not add release-age exclusions when the package is absent', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-upgrade-absent-'))
 
