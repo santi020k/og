@@ -56,7 +56,6 @@ img { max-width: 100%; }
 .header-inner::before { left: -24px; transform: scaleX(-1); }
 .header-inner::after { right: -24px; }
 .brand { display: inline-flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; letter-spacing: -.04em; white-space: nowrap; min-height: 44px; }
-.brand img { border-radius: .6rem; }
 .desktop-nav { display: flex; gap: 6px; margin-left: auto; font-size: 12px; font-weight: 500; }
 .desktop-nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: .75rem; color: var(--og-muted); transition: color 180ms, background 180ms; }
 .desktop-nav a:hover { color: var(--og-ink); background: hsl(var(--surface-muted)); }

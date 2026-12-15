@@ -1,7 +1,7 @@
 # Stability and compatibility
 
-`@santi020k/og` 1.0 establishes the stable public contract after the 0.8 compatibility review and
-the 0.9 acceptance cycle verified packed and registry-installed artifacts in real framework builds.
+`@santi020k/og` 2.0.0 preserves the public contract established in 1.0. See the
+[upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x) for cache and manifest updates.
 
 ## Supported runtime
 

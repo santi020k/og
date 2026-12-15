@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
+import packageManifest from '../package.json' with { type: 'json' }
+
 const run = (command, args, cwd) => new Promise((resolve, reject) => {
   const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
   let stderr = ''
@@ -41,7 +43,6 @@ test('init creates a complete starter config', async () => {
 })
 
 test('version matches the package manifest', async () => {
-  const packageManifest = JSON.parse(await readFile(path.resolve('package.json'), 'utf8'))
   const result = await run(process.execPath, [path.resolve('dist/cli.js'), '--version'], process.cwd())
 
   assert.equal(result.code, 0, result.stderr)
@@ -168,9 +169,11 @@ test('prints machine-readable generation and migration reports', async () => {
     const generation = JSON.parse(generated.stdout)
     const report = JSON.parse(migrated.stdout)
 
-    assert.equal(generation.version, '1.2.2')
+    assert.equal(generation.version, packageManifest.version)
 
     assert.equal(generation.total, 2)
+
+    assert.equal(report.generatorVersion, packageManifest.version)
 
     assert.equal(report.logicalCards, 1)
 

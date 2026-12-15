@@ -23,8 +23,10 @@ The docs retain OG’s mint-green palette with Lumen 5 and shared Santi020k typo
 served Montserrat. Navigation follows the website’s inset ribbon reference (option 3), with an
 attached keyboard-accessible menu on mobile. Light mode uses deeper green accents for contrast.
 Keep package presets brand-neutral; site-specific brand artwork belongs in `apps/web/og.config.mjs`.
-`pnpm --filter @santi020k/og-web run generate:brand` rebuilds the raster app icons from `icon.svg`.
-The website build regenerates icons before OG cards and tracks both source assets in the card cache.
+Edit the shared OG mark in `apps/web/scripts/brand.mjs`. Run
+`pnpm --filter @santi020k/og-web run generate:brand` to rebuild the website icon, adaptive favicon,
+raster app icons and both README banners. The website build generates these before the social cards
+and tracks `icon.svg` and `icon-512.png` in the card cache.
 
 Website page definitions live in `apps/web/site.mjs`. They drive titles, descriptions, route-specific
 social cards, schema requirements, and the generated route manifest. The head consumes fingerprinted
@@ -80,7 +82,7 @@ even when only website validation is selected.
 
 ## Quality v2 rollout
 
-The pending v1.2.2 release pins Quality 2.0.0 and the shared setup Action to its
+The workspace pins Quality 2.0.0 and the shared setup Action to its
 immutable release revision. `quality-impact.json` records package, website,
 consumer and security boundaries. CI records shadow plans in parallel; it still
 executes the existing qualified website-only classifier and full release checks.
@@ -110,10 +112,9 @@ also invalidate task hashes because package regression checks consume those root
 Cache regression tests exercise real Turbo hashes and verify runtime exports in every
 cached workflow.
 
-The release uses Astro 7.4.12 and scoped minimatch 11.0.9 / import-x 4.18.1
-security updates. The public OG runtime floor remains unchanged. Dependency-security
-fixtures exercise the installed import rule and its matcher boundary. Remove these
-overrides when upstream dependencies declare the patched ranges.
+The workspace overrides minimatch and import-x for linting, ws for Miniflare, and
+css-what for Astro's SVG optimizer. Dependency tests exercise the installed import rule
+and its matcher. Remove the overrides when upstream dependencies declare the patched ranges.
 
 The scoped `@astrojs/astro2tsx` 0.1.2 package extension supplies its missing
 `@emnapi/runtime` 1.11.3 dependency, matching its declared core version. Without
