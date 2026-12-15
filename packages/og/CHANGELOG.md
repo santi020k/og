@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 - 2026-12-15
+
+- Introduce the new OG logo across the project website, app icons, and social cards.
+- Update development dependencies for the release audit. Published runtime dependencies are unchanged.
+- Keep the 1.x API, CLI, configuration, and preset designs compatible. The new generator version
+  invalidates cached cards once and changes versioned image URLs. See the
+  [upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x).
+
 ## 1.2.2 - 2026-10-25
 
 - Make source fingerprints relative to the configured project root so copied checkout caches and

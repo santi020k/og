@@ -6,7 +6,7 @@ on:
       version:
         description: Version to publish
         required: true
-        default: 1.2.2
+        default: 2.0.0
         type: string
       revalidate:
         description: Repeat full validation even when CI already passed for this commit

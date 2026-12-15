@@ -19,6 +19,8 @@ words:
   - miniflare
   - fontkit
   - Hrefs
+  - IHDR
+  - linecap
   - lock-in
   - llms
   - Molina

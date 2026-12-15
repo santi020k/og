@@ -261,7 +261,7 @@ const jsonResultExample = `{
   "cleaned": [],
   "stale": [],
   "total": 2,
-  "version": "1.0.0",
+  "version": "${packageVersion}",
   "elapsedMilliseconds": 184
 }`
 
@@ -600,8 +600,8 @@ quality check --only santi-og`
 
         <section class="docs-next">
           <span class="kicker">Migration guide</span>
-          <h2>Replace repeated renderers and validators with stable v1.0 workflows.</h2>
-          <p>The multi-project migration keeps route data and project-specific contracts local while moving rendering, metadata, schema recipes, archives, and final-output auditing into the library.</p>
+          <h2>Upgrading from 1.x?</h2>
+          <p>Keep your current config, presets, and renderers. After upgrading, run <code>pnpm exec santi-og generate</code> once to refresh cached cards and versioned image URLs. Rebuild your site with the updated manifest.</p>
           <ButtonLink class="button" variant="unstyled" href="https://github.com/santi020k/og/blob/main/packages/og/docs/migrating-existing-projects.md" showArrow>Read the migration guide</ButtonLink>
           <BackToTop class="docs-back-to-top"><Icon name="arrow-up" /> Back to top</BackToTop>
         </section>

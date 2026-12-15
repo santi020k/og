@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import packageManifest from '../package.json' with { type: 'json' }
 import { compare } from '../src/compare.js'
 import {
   createCards,
@@ -181,8 +182,9 @@ describe('generate', () => {
     await expect(readFile(path.join(root, 'public/og/social/hello.png'), 'utf8'))
       .resolves.toBe('png:Hello')
 
-    await expect(readFile(path.join(root, '.og-cache.json'), 'utf8'))
-      .resolves.toContain('"generatorVersion": "1.2.2"')
+    const cache: unknown = JSON.parse(await readFile(path.join(root, '.og-cache.json'), 'utf8'))
+
+    expect(cache).toMatchObject({ generatorVersion: packageManifest.version })
   })
 
   it('writes cards and skips unchanged outputs using content fingerprints', async () => {

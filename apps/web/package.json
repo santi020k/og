@@ -6,7 +6,7 @@
     "build": "pnpm run generate:brand && pnpm run generate:og && astro check && astro build && pnpm run audit:site && pnpm run build:functions",
     "build:functions": "wrangler pages functions build functions --outdir .wrangler/functions --project-directory .",
     "clean": "node scripts/clean.mjs",
-    "dev": "pnpm run generate:og && astro dev",
+    "dev": "pnpm run generate:brand && pnpm run generate:og && astro dev",
     "generate:brand": "node scripts/generate-brand.mjs",
     "generate:og": "node ../../packages/og/dist/cli.js generate",
     "lint": "astro check",

@@ -1,7 +1,6 @@
 # Release acceptance
 
-Version 1.0 establishes the stable public contract after the 0.9 validation cycle. The release is
-accepted only when every required item below has evidence from the release commit.
+Each release requires evidence from the release commit for every item below.
 
 ## Repository state
 

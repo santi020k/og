@@ -1,13 +1,15 @@
 <p align="center">
-  <img src="apps/web/public/icon.svg" alt="@santi020k/og" width="88">
+  <a href="https://og.santi020k.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/readme-dark.svg">
+      <img src="apps/web/public/readme-light.svg" alt="@santi020k/og — Open Graph images from your content" width="1200" height="360">
+    </picture>
+  </a>
 </p>
 
 <h1 align="center">@santi020k/og</h1>
 
-<p align="center">Deterministic social images, shaped by your content and brand.</p>
-
-Deterministic Open Graph image generation with useful visual presets and a fully custom renderer
-escape hatch.
+<p align="center">Generate deterministic social cards with a preset or your own renderer.</p>
 
 [Website](https://og.santi020k.com) ·
 [OG checker](https://og.santi020k.com/checker) ·
@@ -47,6 +49,10 @@ pnpm exec santi-og generate
 
 The generated `og.config.mjs` starts with the neutral product preset. Replace its sample cards,
 brand, and theme—there is no SVG template to maintain.
+
+**[Upgrading from 1.x](packages/og/docs/migrating-existing-projects.md#upgrading-from-1x)?**
+Keep your config and renderers. Run generation once after upgrading to refresh the cache and
+any versioned image URLs.
 
 ## Visual examples
 
@@ -92,7 +98,7 @@ environment, the `CLOUDFLARE_API_TOKEN` and
 - `CLOUDFLARE_PAGES_PROJECT_NAME=santi020k-og`
 - `PUBLIC_SITE_URL=https://og.santi020k.com`
 
-The scheduled **Production metadata score** workflow runs the v1 inspector against every configured
+The scheduled **Production metadata score** workflow runs the inspector against every configured
 consumer homepage and fails unless each site scores exactly 100. Static consumer builds also run
 `santi-og audit` against their final HTML, images, route manifest, sitemap, robots policy, and
 redirects before deployment.

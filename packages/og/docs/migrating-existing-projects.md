@@ -1,9 +1,22 @@
 # Migrating existing projects
 
-Version 0.5 adds bound site definitions, an Astro head component, route manifests, extensible
-JSON-LD recipes, declarative content archives, and final-output auditing on top of the portable
-metadata and content APIs introduced in 0.4. Preset and custom renderers use the same generation,
-caching, cleanup, and CI behavior.
+## Upgrading from 1.x
+
+Version 2.0.0 refreshes the OG project's branding. Keep your existing imports, CLI commands,
+configuration, presets, and custom renderers. To update a pnpm project, run the upgrade from the
+workspace root and review the dependency changes before installing.
+
+```bash
+pnpm exec santi-og upgrade --to 2.0.0
+pnpm install
+pnpm exec santi-og generate
+pnpm exec santi-og check
+```
+
+Run the last two commands in each project with an OG config. The generator version is part of each
+card's fingerprint, so the first run rebuilds cached cards. With `routeManifest.cacheBust` enabled,
+image URLs change even when the pixels stay the same. Rebuild your site with the refreshed manifest
+and commit any tracked outputs and manifests together.
 
 ## Prefer a preset for conventional cards
 
@@ -194,6 +207,4 @@ wrappers, and repeated output mapping are removed.
 Start with `santi-og migrate --report --json` to inventory the remaining work. Run
 `santi-og compare --threshold 0.01` when visual parity is required; it renders in a temporary
 directory and can fail CI when decoded pixel differences exceed the chosen ratio. Missing outputs
-and dimension changes always fail because they have no comparable pixel ratio. Use
-`santi-og upgrade --to 1.0.0` to update root and declared workspace package manifests or pnpm
-catalogs, then run the package manager install command yourself.
+and dimension changes always fail because they have no comparable pixel ratio.
