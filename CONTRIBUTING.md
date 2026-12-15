@@ -1,9 +1,10 @@
 # Contributing
 
-Install Node.js 22.23.4+ or a compatible Node.js 24 release and pnpm 10.32.1, then run:
+Use Node.js 22.23.4+ or a compatible Node.js 24 release. Local builds and CI use pnpm 12.29.0
+from the root `packageManager` field.
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm run validate
 ```
 
@@ -11,17 +12,14 @@ Keep renderers project-neutral. New behavior should include tests and documentat
 
 The package runtime remains Node.js 22.18+. Contributor tooling requires the newer patch release.
 TypeScript stays on 6.0 because the Astro checker and TypeScript lint tooling do not support 7.0.
-Satori 0.36 uses its public CommonJS entry because its ESM WASM loader references `__dirname`.
-Scoped workspace overrides patch its compression dependency and the Cloudflare development image
-dependency. These overrides do not apply to npm consumers: upstream Satori still pins fflate 0.7.3,
-which has a [moderate ZIP64 `unzipSync` advisory](https://github.com/advisories/GHSA-px8p-9vwx-vf98). Satori imports `inflateSync`, so the reported ZIP
-extraction path is not used by this adapter. Consumers wanting a clean dependency audit can apply
-an equivalent package-manager override to fflate 0.7.5. Recheck upstream metadata before publication;
-do not claim the workspace audit establishes a clean consumer audit.
+Keep Node types aligned with the oldest supported runtime. Satori 0.65 supports native ESM and
+ships the patched compression dependency. Recheck the scoped overrides in `pnpm-workspace.yaml`
+when updating tooling. Workspace overrides do not apply to npm consumers.
 
-The docs retain OG’s mint-green palette with Lumen 5 and shared Santi020k typography, using locally
-served Montserrat. Navigation follows the website’s inset ribbon reference (option 3), with an
-attached keyboard-accessible menu on mobile. Light mode uses deeper green accents for contrast.
+The docs use Lumen 6 and the shared Santi020k theme's self-hosted Inter typography. Import Astro
+components from `@santi020k/lumen-astro/components/*` so each route loads only the styles it needs.
+Keep the runtime in the base layout and use public slots for styling. The navigation includes
+a keyboard-accessible menu on mobile. Light mode uses deeper green accents for contrast.
 Keep package presets brand-neutral; site-specific brand artwork belongs in `apps/web/og.config.mjs`.
 Edit the shared OG mark in `apps/web/scripts/brand.mjs`. Run
 `pnpm --filter @santi020k/og-web run generate:brand` to rebuild the website icon, adaptive favicon,
@@ -38,10 +36,9 @@ cache keys. Recheck rendered docs anchors, reduced motion, and back-to-top after
 Cloudflare Pages serves directory routes with a trailing slash. Keep Astro's trailing-slash policy,
 shared page definitions, and internal links aligned. The website audit additionally requires an
 exact canonical match to each built HTML route; normalized route coverage alone misses this issue.
-The release job pins npm 12.2.0 (compatible with its Node.js 22 runtime) and publishes directly
+The release job pins npm 12.2.3 (compatible with its Node.js 22 runtime) and publishes directly
 through GitHub OIDC. Its npm trusted publisher must match `santi020k/og`, workflow `release.yml`,
-and environment `release`, with direct publishing allowed. No npm token is injected. pnpm 10
-remains the workspace package manager.
+and environment `release`, with direct publishing allowed. No npm token is injected.
 
 ## Affected CI checks
 
@@ -60,11 +57,6 @@ Local selection includes staged, unstaged, and untracked files when the head is
 `HEAD`; explicit commit SHAs compare only committed changes. Renames include both
 paths, and missing history falls back to full validation.
 
-Compatible workspace overrides also patch Zod 4, Undici 7/8, and fast-uri 3.
-These development dependency fixes do not change the documented consumer-side
-Satori advisory. If selection regresses, run with `--full` or revert the CI scope
-change through a reviewed pull request; release validation remains the safety net.
-
 ### Rollout benchmark
 
 On macOS arm64 with Node 22, a website-source edit reduced the local `ci:check`
@@ -82,7 +74,7 @@ even when only website validation is selected.
 
 ## Quality v2 rollout
 
-The workspace pins Quality 2.0.0 and the shared setup Action to its
+The workspace pins Quality 2.1.0 and the shared setup Action to its
 immutable release revision. `quality-impact.json` records package, website,
 consumer and security boundaries. CI records shadow plans in parallel; it still
 executes the existing qualified website-only classifier and full release checks.
@@ -112,12 +104,7 @@ also invalidate task hashes because package regression checks consume those root
 Cache regression tests exercise real Turbo hashes and verify runtime exports in every
 cached workflow.
 
-The workspace overrides minimatch and import-x for linting, ws for Miniflare, and
-css-what for Astro's SVG optimizer. Dependency tests exercise the installed import rule
-and its matcher. Remove the overrides when upstream dependencies declare the patched ranges.
-
-The scoped `@astrojs/astro2tsx` 0.1.2 package extension supplies its missing
-`@emnapi/runtime` 1.11.3 dependency, matching its declared core version. Without
-it, a separate bundler runtime 2 beta satisfies the transitive peer and crashes
-Astro Check. Remove the extension when upstream declares the matching runtime;
-other consumers retain their own versions.
+The workspace overrides selected Miniflare dependencies and the CSS selector parser used
+by Astro's SVG optimizer. Dependency tests exercise the installed import rule and its matcher.
+Remove version-specific exceptions from the pnpm release-age policy once the corresponding
+packages have been on the registry for a full day.

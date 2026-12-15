@@ -18,9 +18,9 @@ Each release requires evidence from the release commit for every item below.
 - `pnpm run validate` passes without lint warnings, TypeScript diagnostics, test failures, spelling
   findings, package-layout findings, or build failures.
 - GitHub runs the complete suite on Node.js 22 and 24.
-- `pnpm run test:consumers` packs the candidate, installs it without workspace links, renders an
-  image in plain Node.js, builds the Astro metadata component, and builds the Next.js metadata
-  adapter.
+- `pnpm run test:consumers` packs the candidate, installs it without workspace links, renders
+  images in plain Node.js, and checks canonical, Open Graph and Twitter metadata in the final
+  HTML from Astro and Next.js.
 - The Release workflow skips its own repository validation and packed-consumer run only when the
   GitHub API confirms a completed, successful CI push run on `main` for the release commit. That
   run covers the complete suite on Node.js 22 and 24 and the packed consumers. A missing, failed,

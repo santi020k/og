@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -28,6 +28,21 @@ const run = (command, arguments_, directory, environment = {}) => new Promise((r
 })
 
 const writeJson = (file, value) => writeFile(file, `${JSON.stringify(value, null, 2)}\n`)
+
+// Run inside each fixture to exercise the installed inspector and the framework's final HTML.
+const verifyMetadata = `import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { inspectHtml } from '@santi020k/og/inspect'
+
+const [file, title] = process.argv.slice(2)
+const site = 'https://example.com/'
+const { metadata } = inspectHtml(await readFile(file, 'utf8'), site)
+assert.equal(new URL(metadata.canonical).href, site)
+assert.equal(metadata.openGraph['og:title'], title)
+assert.equal(metadata.openGraph['og:image'], site + 'og/index.webp')
+assert.equal(metadata.openGraph['og:image:alt'], 'Consumer card')
+assert.equal(metadata.twitter['twitter:card'], 'summary_large_image')
+`
 
 const installAndBuild = async (directory, manifest, files, environment = {}) => {
   await mkdir(directory, { recursive: true })
@@ -115,18 +130,20 @@ assert.match(String(rendered), /width="1200"/u)
   await installAndBuild(astroDirectory, {
     dependencies: {
       '@santi020k/og': packageSource,
-      astro: '7.2.5'
+      astro: '7.5.1'
     },
     private: true,
     scripts: { build: 'astro build' },
     type: 'module'
   }, {
+    'verify.mjs': verifyMetadata,
     'src/pages/index.astro': `---
 import MetadataHead from '@santi020k/og/astro/head'
 import { definePageMetadata } from '@santi020k/og/metadata'
 
 const page = definePageMetadata({
   description: 'Registry-installed Astro consumer.',
+  image: { alt: 'Consumer card', output: 'index.webp' },
   pathname: '/',
   title: 'Astro consumer'
 })
@@ -139,21 +156,23 @@ const page = definePageMetadata({
 `
   })
 
-  assert.match(await readFile(path.join(astroDirectory, 'dist/index.html'), 'utf8'), /Astro consumer/u)
+  await run('node', ['verify.mjs', 'dist/index.html', 'Astro consumer'], astroDirectory)
 
   const nextDirectory = path.join(root, 'next')
 
   await installAndBuild(nextDirectory, {
     dependencies: {
       '@santi020k/og': packageSource,
-      next: '16.3.2',
-      react: '19.2.8',
-      'react-dom': '19.2.8'
+      next: '16.5.1',
+      react: '19.3.1',
+      'react-dom': '19.3.1'
     },
     private: true,
     scripts: { build: 'next build' },
     type: 'module'
   }, {
+    'verify.mjs': verifyMetadata,
+    'next.config.mjs': 'export default { output: "export" }\n',
     'app/layout.js': `import React from 'react'
 
 export default function RootLayout({ children }) {
@@ -166,6 +185,7 @@ import React from 'react'
 
 const page = definePageMetadata({
   description: 'Registry-installed Next.js consumer.',
+  image: { alt: 'Consumer card', output: 'index.webp' },
   pathname: '/',
   title: 'Next.js consumer'
 })
@@ -178,7 +198,7 @@ export default function Page() {
 `
   }, { NEXT_TELEMETRY_DISABLED: '1' })
 
-  await readFile(path.join(nextDirectory, '.next/BUILD_ID'), 'utf8')
+  await run('node', ['verify.mjs', 'out/index.html', 'Next.js consumer'], nextDirectory)
 
   process.stdout.write(`Consumer smoke tests passed for ${requestedVersion ?? 'the packed release candidate'}.\n`)
 } finally {

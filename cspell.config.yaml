@@ -6,15 +6,14 @@ words:
   - apos
   - astrojs
   - avif
+  - commitlint
   - commitprompt
   - Coolstead
   - Contrac
   - esbuild
-  - emnapi
   - Eleventy
   - Difftale
   - frontmatter
-  - fflate
   - fontsource
   - miniflare
   - fontkit
@@ -44,6 +43,7 @@ words:
   - unstub
   - nosniff
   - viewbox
+  - workerd
   - worktree
   - WebP
   - wght

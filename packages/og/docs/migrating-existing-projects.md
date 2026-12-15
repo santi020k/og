@@ -2,9 +2,9 @@
 
 ## Upgrading from 1.x
 
-Version 2.0.0 refreshes the OG project's branding. Keep your existing imports, CLI commands,
-configuration, presets, and custom renderers. To update a pnpm project, run the upgrade from the
-workspace root and review the dependency changes before installing.
+Version 2.0.0 updates the renderers and refreshes the OG project's branding. Keep your existing
+imports, CLI commands, configuration, presets, and custom renderers. To update a pnpm project,
+run the upgrade from the workspace root and review the dependency changes before installing.
 
 ```bash
 pnpm exec santi-og upgrade --to 2.0.0
@@ -13,10 +13,13 @@ pnpm exec santi-og generate
 pnpm exec santi-og check
 ```
 
-Run the last two commands in each project with an OG config. The generator version is part of each
-card's fingerprint, so the first run rebuilds cached cards. With `routeManifest.cacheBust` enabled,
-image URLs change even when the pixels stay the same. Rebuild your site with the refreshed manifest
-and commit any tracked outputs and manifests together.
+Run the last two commands in each project with an OG config. To check for visual differences from
+Satori, Sharp or font updates, run `pnpm exec santi-og compare` against your existing images before
+generation. Repeating the v2 upgrade for a current project leaves manifests and catalogs untouched.
+
+The generator version is part of each card's fingerprint, so the first run rebuilds cached cards.
+With `routeManifest.cacheBust` enabled, image URLs change even when the pixels stay the same.
+Rebuild your site with the refreshed manifest and commit tracked outputs and manifests together.
 
 ## Prefer a preset for conventional cards
 

@@ -1,5 +1,6 @@
 ---
-import { Icon, ThemeToggle } from '@santi020k/lumen-astro'
+import Icon from '@santi020k/lumen-astro/components/Icon'
+import ThemeToggle from '@santi020k/lumen-astro/components/ThemeToggle'
 
 interface Props {
   active?: 'checker' | 'docs' | 'home'
@@ -24,7 +25,7 @@ const links = [
     </nav>
     <div class="header-utilities">
       <ThemeToggle class="theme-control" />
-      <a class="github-link" href="https://github.com/santi020k/og" aria-label="View @santi020k/og on GitHub"><Icon name="github" /><span>Source</span><Icon name="arrow-up-right" class="nav-arrow" /></a>
+      <a class="github-link" href="https://github.com/santi020k/og" aria-label="View @santi020k/og on GitHub"><Icon name="git-branch" /><span>Source</span><Icon name="arrow-up-right" class="nav-arrow" /></a>
     </div>
     <details class="mobile-nav">
       <summary aria-label="Open navigation"><Icon name="menu" /><span>Menu</span></summary>
