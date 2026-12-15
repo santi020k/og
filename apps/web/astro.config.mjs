@@ -42,6 +42,14 @@ export default defineConfig({
   site,
   trailingSlash: 'always',
   vite: {
+    build: {
+      rolldownOptions: {
+        output: {
+          // Keep the flag artwork lazy and cache it separately from Lumen's phone input.
+          codeSplitting: { groups: [{ name: 'phone-flags', test: /phone-flags\.generated\.js$/u }] }
+        }
+      }
+    },
     plugins: [checkerApiDev()],
     server: {
       strictPort: false
