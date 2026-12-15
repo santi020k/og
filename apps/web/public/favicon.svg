@@ -1,14 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" role="img" aria-label="@santi020k/og">
   <style>
-    @media (prefers-color-scheme: light) {
-      rect { fill: #07110e }
-      g { stroke: #65f6bd }
+    @media (prefers-color-scheme: dark) {
+      rect { fill: none }
     }
   </style>
-  <rect width="64" height="64" rx="15" fill="#65f6bd"/>
-  <g transform="rotate(-12 32 32)" fill="none" stroke="#07110e" stroke-width="7.5" stroke-linecap="round">
-    <circle cx="21.5" cy="28" r="10.5"/>
-    <circle cx="42.5" cy="28" r="10.5"/>
-    <path d="M53 28v12c0 11.5-14.5 15.5-21 6.25"/>
-  </g>
+  <rect width="64" height="64" rx="15" fill="#071815"/>
+  <defs>
+    <linearGradient id="frame" x2="100%" y2="100%">
+      <stop stop-color="#a2ffb1"/>
+      <stop offset="1" stop-color="#10d6b4"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0%" y1="100%" x2="60%" y2="0%">
+      <stop stop-color="#0fba94"/>
+      <stop offset="1" stop-color="#006956"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#frame)" d="M16 15h37v29a5 5 0 0 1-5 5H11V20a5 5 0 0 1 5-5ZM23 27v10h18V27Z"/>
+  <path fill="#dcffdf" d="M23 27l12-12h18L41 27Z"/>
+  <path fill="url(#fold)" d="M11 49l12-12h18L29 49Z"/>
 </svg>

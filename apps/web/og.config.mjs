@@ -1,6 +1,11 @@
 import { definePresetConfig } from '@santi020k/og/presets'
 import { pages, site } from './site.mjs'
 
+const productImage = {
+  image: 'public/icon-512.png',
+  imagePresentation: { background: '#071815', fit: 'contain', padding: 15 }
+}
+
 const examples = [
   {
     accent: '#65f6bd',
@@ -27,8 +32,7 @@ const examples = [
     accent: '#b58cff',
     badge: 'Product',
     description: 'Brand, theme, and copy stay configurable in the consumer project.',
-    image: 'public/icon-512.png',
-    imagePresentation: { fit: 'contain', padding: 72 },
+    ...productImage,
     title: 'Ship the card. Delete the renderer.',
     variant: 'product'
   }
@@ -40,7 +44,7 @@ export default definePresetConfig({
     data: definition => ({
       title: definition.title, description: page.cardDescription, variant: page.variant,
       accent: '#65f6bd', badge: page.pathname === '/' ? 'Open Graph' : page.title,
-      ...(page.variant === 'product' ? { image: 'public/icon-512.png', imagePresentation: { fit: 'contain', padding: 72 } } : {})
+      ...(page.variant === 'product' ? productImage : {})
     })
   })), ...examples.map(example => ({
     aliases: example.variant === 'product' ? ['default.webp'] : undefined,
