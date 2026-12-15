@@ -1,5 +1,10 @@
 ---
-import { Anchor, BackToTop, ButtonLink, CodeTabs, Icon } from '@santi020k/lumen-astro'
+import Anchor from '@santi020k/lumen-astro/components/Anchor'
+import BackToTop from '@santi020k/lumen-astro/components/BackToTop'
+import ButtonLink from '@santi020k/lumen-astro/components/ButtonLink'
+import CodeTabs from '@santi020k/lumen-astro/components/CodeTabs'
+import Icon from '@santi020k/lumen-astro/components/Icon'
+import '@santi020k/lumen-astro/styles/themes/santi020k.css'
 
 import { packageVersion, pages } from '../../../site.mjs'
 
@@ -331,7 +336,6 @@ quality check --only santi-og`
             items={installItems}
             storageKey="og-package-manager"
             theme="santi020k"
-            wrap={false}
           />
           <pre tabindex="0" aria-label="Code example"><code>{quickStartExample}</code></pre>
           <p><code>santi-og init</code> now creates a preset-based configuration. It works immediately; writing SVG is optional.</p>
@@ -341,7 +345,6 @@ quality check --only santi-og`
             items={startingPointItems}
             initialValue="preset"
             theme="santi020k"
-            wrap={false}
           />
         </section>
 
@@ -491,7 +494,6 @@ quality check --only santi-og`
             ariaLabel="Custom renderer examples"
             items={rendererItems}
             theme="santi020k"
-            wrap={false}
           />
           <p>Existing functions that already return PNG, WebP, JPEG, or AVIF bytes can use <code>createEncodedRenderer</code>. Large collections can use <code>defineWorkerRenderer</code> or <code>createSatoriWorkerRenderer</code> with bounded automatic concurrency. <code>createImageResponse</code> wraps the same renderer for prerendered or on-demand Fetch-compatible routes.</p>
           <div class="docs-note"><strong>Hybrid projects are supported.</strong><p>Use a preset config for social cards while independent video, diagram, or specialized media scripts retain their custom renderer and own only their outputs.</p></div>

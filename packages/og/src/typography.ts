@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
-import { create, type Font } from 'fontkit'
+import { create } from 'fontkit'
 
 const packageRequire = createRequire(import.meta.url)
 
@@ -29,8 +29,6 @@ export interface PresetFont {
   measure: (value: string, fontSize: number) => number
 }
 
-const isFont = (value: ReturnType<typeof create>): value is Font => 'layout' in value
-
 const fontMime = (filePath: string): string => {
   const extension = path.extname(filePath).toLowerCase()
 
@@ -47,7 +45,7 @@ const loadFont = async (filePath: string, family: string): Promise<PresetFont> =
   const buffer = await readFile(filePath)
   const parsed = create(buffer)
 
-  if (!isFont(parsed)) throw new Error(`Preset font collections are not supported: ${filePath}`)
+  if (!('layout' in parsed)) throw new Error(`Preset font collections are not supported: ${filePath}`)
 
   const encoded = buffer.toString('base64')
   const escapedFamily = family.replaceAll('\\', '\\\\').replaceAll('"', '\\"')

@@ -123,7 +123,7 @@ test('web validation tracks package build inputs in its task cache', () => {
 
     git('commit', '-qm', 'fixture')
 
-    const graph = (runtime = 'node22-pnpm10-linux-x64') => JSON.parse(execFileSync(join(root, 'node_modules/.bin/turbo'), ['run', 'ci:web', 'validate', 'test', '--dry=json'], {
+    const graph = (runtime = 'node22-pnpm12-linux-x64') => JSON.parse(execFileSync(join(root, 'node_modules/.bin/turbo'), ['run', 'ci:web', 'validate', 'test', '--dry=json'], {
       cwd, env: { ...env, QUALITY_TASK_RUNTIME: runtime }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
     }))
 
@@ -149,7 +149,7 @@ test('web validation tracks package build inputs in its task cache', () => {
       previous = changed
     }
 
-    for (const [id, hash] of identities(graph('node24-pnpm10-linux-x64'))) {
+    for (const [id, hash] of identities(graph('node24-pnpm12-linux-x64'))) {
       assert.notEqual(hash, previous.get(id), `runtime: ${id}`)
     }
   } finally {

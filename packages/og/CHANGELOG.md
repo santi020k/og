@@ -2,8 +2,11 @@
 
 ## 2.0.0 - 2026-12-15
 
-- Introduce the new OG logo across the project website, app icons, and social cards.
-- Update development dependencies for the release audit. Published runtime dependencies are unchanged.
+- Update the project website to Lumen 6 and use the landscape logo on the site, icons and social cards.
+- Update Satori to 0.65, Fontkit to 3.1, Sharp to 0.35.6 and Inter to 5.3.2. The Satori adapter now
+  uses native ESM and skips system font discovery when rasterizing outlined artwork.
+- Accept valid AVIF images when downloading and reusing pinned preset assets. Reject mislabeled bytes.
+- Make repeated `santi-og upgrade` runs succeed without rewriting current manifests or catalogs.
 - Keep the 1.x API, CLI, configuration, and preset designs compatible. The new generator version
   invalidates cached cards once and changes versioned image URLs. See the
   [upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x).

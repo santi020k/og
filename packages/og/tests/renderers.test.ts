@@ -54,11 +54,19 @@ describe('createSatoriRenderer', () => {
     expect(output.toString()).toContain('<svg')
   })
 
-  it.each(['png', 'webp'] as const)('rasterizes and encodes %s output', async format => {
+  it('preserves the exact pixels of a font-independent template', async () => {
+    const output = await renderer({}, context('png'))
+    const center = { height: 1, left: 300, top: 150, width: 1 }
+    const pixel = await sharp(output).extract(center).ensureAlpha().raw().toBuffer()
+
+    expect([...pixel]).toEqual([17, 24, 39, 255])
+  })
+
+  it.each(['png', 'webp', 'jpeg', 'avif'] as const)('rasterizes and encodes %s output', async format => {
     const output = await renderer({}, context(format))
     const metadata = await sharp(output).metadata()
 
-    expect(metadata.format).toBe(format)
+    expect(metadata.mediaType).toBe(`image/${format}`)
 
     expect(metadata.width).toBe(600)
 

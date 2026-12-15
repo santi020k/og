@@ -1,5 +1,9 @@
 ---
-import { ButtonLink, CopyButton, Icon, ScrollReveal, Stat } from '@santi020k/lumen-astro'
+import ButtonLink from '@santi020k/lumen-astro/components/ButtonLink'
+import Icon from '@santi020k/lumen-astro/components/Icon'
+import InstallCommand from '@santi020k/lumen-astro/components/InstallCommand'
+import ScrollReveal from '@santi020k/lumen-astro/components/ScrollReveal'
+import Stat from '@santi020k/lumen-astro/components/Stat'
 
 import BaseLayout from '../layouts/BaseLayout.astro'
 import { pages } from '../../site.mjs'
@@ -47,15 +51,7 @@ const steps = [
         <h1>Open Graph images,<br /><em>ready to be seen.</em></h1>
         <p>{description}</p>
         <div class="hero-actions">
-          <div class="install" aria-label="Install command">
-            <span aria-hidden="true">$</span>
-            <code>pnpm add -D @santi020k/og</code>
-            <CopyButton value="pnpm add -D @santi020k/og" label="Copy install command" variant="ghost">
-              <Icon name="copy" /> <span>Copy</span>
-              <span slot="copied">Copied</span>
-              <span slot="error">Try again</span>
-            </CopyButton>
-          </div>
+          <InstallCommand class="install" command="pnpm add -D @santi020k/og" />
           <ButtonLink class="text-link" variant="unstyled" href="/docs/#quick-start" showArrow>Get started</ButtonLink>
         </div>
         <div class="compatibility" aria-label="Compatible technologies">
@@ -72,6 +68,7 @@ const steps = [
       <figure class="hero-visual" aria-label="Generated product preset example">
         <img
           class="hero-preview"
+          fetchpriority="high"
           src="/og/presets/product.webp"
           width="1200"
           height="630"

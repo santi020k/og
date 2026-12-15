@@ -1,18 +1,17 @@
 ---
-import {
-  Alert,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  CodeTabs,
-  Field,
-  Input,
-  Label,
-  Spinner
-} from '@santi020k/lumen-astro'
+import Alert from '@santi020k/lumen-astro/components/Alert'
+import Button from '@santi020k/lumen-astro/components/Button'
+import Card from '@santi020k/lumen-astro/components/Card'
+import CardContent from '@santi020k/lumen-astro/components/CardContent'
+import CardDescription from '@santi020k/lumen-astro/components/CardDescription'
+import CardHeader from '@santi020k/lumen-astro/components/CardHeader'
+import CardTitle from '@santi020k/lumen-astro/components/CardTitle'
+import CodeTabs from '@santi020k/lumen-astro/components/CodeTabs'
+import Field from '@santi020k/lumen-astro/components/Field'
+import Input from '@santi020k/lumen-astro/components/Input'
+import Label from '@santi020k/lumen-astro/components/Label'
+import Spinner from '@santi020k/lumen-astro/components/Spinner'
+import '@santi020k/lumen-astro/styles/themes/santi020k.css'
 
 import SiteFooter from '../components/SiteFooter.astro'
 import SiteHeader from '../components/SiteHeader.astro'
@@ -88,12 +87,12 @@ const localCommands = [
             <span>Following the page, metadata, and social image…</span>
           </div>
 
-          <Alert id="checker-error" variant="destructive" role="alert" hidden>
+          <Alert class="checker-alert" id="checker-error" variant="destructive" role="alert" hidden>
             <strong>We could not inspect that URL.</strong>
             <p data-error-message></p>
           </Alert>
 
-          <Alert id="checker-local" variant="warning" role="status" hidden>
+          <Alert class="checker-alert" id="checker-local" variant="warning" role="status" hidden>
             <strong>This address is only available on your computer.</strong>
             <p>Run the inspector beside the project to avoid browser CORS and private-network restrictions.</p>
             <code data-local-command></code>
@@ -168,7 +167,6 @@ const localCommands = [
         items={localCommands}
         storageKey="og-inspector-package-manager"
         theme="santi020k"
-        wrap={false}
       />
     </section>
   </main>
