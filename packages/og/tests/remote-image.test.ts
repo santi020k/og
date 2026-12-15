@@ -91,11 +91,12 @@ describe('bounded remote preset downloads', () => {
     expect(body.locked).toBe(false)
   })
 
-  test('accepts chunked bytes exactly at the limit and reuses the verified cache', async () => {
+  test.each(['png', 'avif'] as const)('accepts %s at the byte limit and reuses the verified cache', async format => {
     const root = await createRoot()
+    const type = `image/${format}` as const
 
     const bytes = await sharp({ create: { background: '#000', channels: 3, height: 2, width: 2 } })
-      .png().toBuffer()
+      .toFormat(format).toBuffer()
 
     const sha256 = createHash('sha256').update(bytes).digest('hex')
 
@@ -109,11 +110,11 @@ describe('bounded remote preset downloads', () => {
       }
     })
 
-    const fetchImage = vi.fn(() => Promise.resolve(new Response(body, { headers: { 'content-type': 'image/png' } })))
+    const fetchImage = vi.fn(() => Promise.resolve(new Response(body, { headers: { 'content-type': type } })))
 
     vi.stubGlobal('fetch', fetchImage)
 
-    const source = { sha256, type: 'image/png' as const, url: 'https://images.example/card.png' }
+    const source = { sha256, type, url: `https://images.example/card.${format}` }
     const options = { maxBytes: bytes.byteLength }
     const destination = await materializeRemoteImage(source, root, options)
 
@@ -124,6 +125,25 @@ describe('bounded remote preset downloads', () => {
     expect(fetchImage).toHaveBeenCalledTimes(1)
 
     expect(body.locked).toBe(false)
+  })
+
+  test('rejects PNG bytes declared as AVIF even when the digest and HTTP type match', async () => {
+    const root = await createRoot()
+
+    const bytes = await sharp({ create: { background: '#000', channels: 3, height: 2, width: 2 } })
+      .png().toBuffer()
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Uint8Array(bytes), {
+      headers: { 'content-type': 'image/avif' }
+    })))
+
+    await expect(materializeRemoteImage({
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      type: 'image/avif',
+      url: 'https://images.example/card.avif'
+    }, root)).rejects.toThrow('does not match png bytes')
+
+    expect(await readdir(root)).toEqual([])
   })
 
   test('preserves stream errors and releases the reader without writing cache files', async () => {

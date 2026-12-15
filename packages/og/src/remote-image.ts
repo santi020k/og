@@ -41,15 +41,6 @@ const extensions: Readonly<Record<PresetRemoteImageType, string>> = {
   'image/webp': '.webp'
 }
 
-const formats: Readonly<Record<PresetRemoteImageType, string>> = {
-  'image/avif': 'avif',
-  'image/gif': 'gif',
-  'image/jpeg': 'jpeg',
-  'image/png': 'png',
-  'image/svg+xml': 'svg',
-  'image/webp': 'webp'
-}
-
 const digest = (value: Uint8Array): string => createHash('sha256').update(value).digest('hex')
 
 const exists = async (file: string): Promise<boolean> => {
@@ -83,6 +74,10 @@ const validateSource = (source: PresetRemoteImage): string => {
     throw new Error(`Remote preset images require an HTTP(S) URL: ${source.url}`)
   }
 
+  if (!Object.hasOwn(extensions, source.type)) {
+    throw new Error(`Unsupported remote preset image type: ${source.type}`)
+  }
+
   const sha256 = source.sha256.toLowerCase()
 
   if (!/^[a-f\d]{64}$/u.test(sha256)) {
@@ -94,9 +89,9 @@ const validateSource = (source: PresetRemoteImage): string => {
 
 const validateFormat = async (bytes: Uint8Array, source: PresetRemoteImage): Promise<void> => {
   const metadata = await sharp(bytes).metadata()
-  const expected = formats[source.type]
 
-  if (metadata.format !== expected) {
+  // Sharp reports both AVIF and HEIC as the HEIF container, with distinct media types.
+  if (metadata.mediaType !== source.type) {
     throw new Error(`Remote preset image type ${source.type} does not match ${metadata.format} bytes: ${source.url}`)
   }
 }
