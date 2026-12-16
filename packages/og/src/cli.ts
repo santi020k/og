@@ -9,11 +9,14 @@ import { parseArgs } from 'node:util'
 
 import { auditSite, auditToSarif, summarizeAuditIssues } from './audit.js'
 import type { AuditConfig } from './audit-config.js'
-import { createLlmsAuditRule, standardAuditRules } from './audit-rules.js'
+import { createLlmsAuditRule } from './audit-rules.js'
+import { withStandardRules } from './audit-standards.js'
 import { compare } from './compare.js'
 import { generate } from './generate.js'
 import type { UrlInspection } from './inspect.js'
 import { inspectUrl } from './inspect.js'
+import { type PresetThemeName, presetThemes } from './preset-themes.js'
+import { type PresetVariant, presetVariants } from './preset-types.js'
 import { createMigrationReport } from './report.js'
 import type { OgConfig } from './types.js'
 import { upgradeProject } from './upgrade.js'
@@ -54,6 +57,8 @@ Usage:
 
 Options:
   --config <path>       Generation or audit config file/directory (default: discover config)
+  --preset <name>       Starting preset written by init (default: product)
+  --theme <name>        Starting theme written by init (default: midnight)
   --concurrency <n>     Active renders, or "auto"
   --force               Regenerate every card
   --clean               Remove outputs for cards deleted from the config
@@ -66,12 +71,16 @@ Options:
   --manifest <path>     Generated OG route manifest checked by the audit command
   --max-image-bytes <n> Fail social images larger than this byte count
   --unique-images       Require distinct social-image bytes for every route
+  --launch              Require production URLs, indexable pages, and standard site checks
+  --fail-on-warnings    Fail audit or inspect on warnings as well as errors
   --standards           Audit sitemap, robots, hreflang alternates, and redirects
   --llms                Audit llms.txt, llms-full.txt, and route Markdown coverage
   --threshold <ratio>   Maximum changed-pixel ratio accepted by compare
   --report              Analyze a config without changing consumer code
   --root <path>         Project root for upgrade (default: current directory)
   --to <version>        Upgrade target (default: this CLI version)
+  --dry-run             Preview the upgrade without writing files
+  --allow-new-release   Exempt this exact version from pnpm's minimum release age
   --help                Show this help
   --version             Show the version
 `
@@ -214,12 +223,22 @@ const parseConcurrency = (value: string | undefined): number | 'auto' | undefine
   return parsed
 }
 
-const initialConfig = `\
+/** Example data for presets that draw more than a title and description. */
+const starterFields: Partial<Record<PresetVariant, string>> = {
+  code: '      code: { content: \'pnpm add my-project\', filename: \'Terminal\' },\n',
+  event: '      event: { day: \'24\', location: \'Online\', month: \'Oct\', time: \'18:00 UTC\' },\n',
+  profile: '      author: { name: \'Your name\' },\n',
+  quote: '      author: { name: \'Your name\', role: \'Maintainer\' },\n',
+  stats: '      stats: [{ label: \'Pages\', value: \'128\' }, { label: \'Cached\', value: \'99%\' }],\n'
+}
+
+const initialConfig = (variant: PresetVariant, theme: PresetThemeName): string => `\
 import { definePresetConfig } from '@santi020k/og/presets'
 
 const cards = [
   {
     data: {
+${starterFields[variant] ?? ''}\
       description: 'A project with deterministic social cards.',
       title: 'My project',
     },
@@ -232,10 +251,19 @@ export default definePresetConfig({
   clean: true,
   preset: {
     brand: { domain: 'example.com', name: 'My project' },
-    variant: 'product',
+    // Themes: ${Object.keys(presetThemes).join(', ')}
+    theme: '${theme}',
+    // Presets: ${presetVariants.join(', ')}
+    variant: '${variant}',
   },
 })
 `
+
+const isPreset = (value: string): value is PresetVariant => (
+  presetVariants.some(variant => variant === value)
+)
+
+const isTheme = (value: string): value is PresetThemeName => Object.hasOwn(presetThemes, value)
 
 interface GenerationCommandOptions {
   clean: boolean
@@ -247,12 +275,20 @@ interface GenerationCommandOptions {
   threshold: string | undefined
 }
 
-const initialize = async (requestedConfig: string | undefined): Promise<void> => {
+const initialize = async (
+  requestedConfig: string | undefined,
+  variant = 'product',
+  theme = 'midnight'
+): Promise<void> => {
+  if (!isPreset(variant)) throw new Error(`Unknown preset "${variant}". Use ${presetVariants.join(', ')}.`)
+
+  if (!isTheme(theme)) throw new Error(`Unknown theme "${theme}". Use ${Object.keys(presetThemes).join(', ')}.`)
+
   const configPath = path.resolve(requestedConfig ?? CONFIG_NAMES[0])
 
   if (await exists(configPath)) throw new Error(`${configPath} already exists.`)
 
-  await writeFile(configPath, initialConfig)
+  await writeFile(configPath, initialConfig(variant, theme))
 
   process.stdout.write(`Created ${path.relative(process.cwd(), configPath)}\n`)
 }
@@ -382,8 +418,8 @@ const executeMigrationReport = async (requestedConfig: string | undefined, json:
   report.recommendations.forEach(recommendation => process.stdout.write(`  - ${recommendation}\n`))
 }
 
-const executeUpgrade = async (root: string | undefined, version: string | undefined, json: boolean): Promise<void> => {
-  const result = await upgradeProject({ ...(root ? { root } : {}), version: version ?? VERSION })
+const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], json: boolean): Promise<void> => {
+  const result = await upgradeProject(options)
 
   if (json) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
@@ -397,17 +433,21 @@ const executeUpgrade = async (root: string | undefined, version: string | undefi
     return
   }
 
-  process.stdout.write(`Updated @santi020k/og to ${result.version} for ${result.packageManager}.\n`)
+  const action = result.dryRun ? 'Would update' : 'Updated'
+
+  process.stdout.write(`${action} @santi020k/og to ${result.version} for ${result.packageManager}.\n`)
 
   result.changes.forEach(change => process.stdout.write(`  ${change.file}: ${change.from} -> ${change.to}\n`))
 
-  process.stdout.write(`Run ${result.packageManager} install to refresh the lockfile.\n`)
+  if (!result.dryRun) process.stdout.write(`Run ${result.packageManager} install to refresh the lockfile.\n`)
 }
 
 const executeAudit = async (options: {
   config: string | undefined
   directory: string | undefined
+  failOnWarnings: boolean
   json: boolean
+  launch: boolean
   manifest: string | undefined
   maxImageBytes: string | undefined
   root: string | undefined
@@ -431,15 +471,19 @@ const executeAudit = async (options: {
     throw new Error('--max-image-bytes must be a positive integer.')
   }
 
+  const launch = typeof configured?.launch === 'object' ? configured.launch : options.launch || configured?.launch === true
+  const configuredRules = configured?.siteRules ?? []
+
   const siteRules = [
-    ...configured?.siteRules ?? [],
-    ...(options.standards ? standardAuditRules().siteRules : []),
+    ...(options.standards && !launch ? withStandardRules(configuredRules) : configuredRules),
     ...(options.llms ? [createLlmsAuditRule()] : [])
   ]
 
   const result = await auditSite({
     ...configured,
     directory,
+    failOnWarnings: options.failOnWarnings || configured?.failOnWarnings === true,
+    launch,
     ...(options.manifest ? { manifest: options.manifest } : {}),
     ...(maxImageBytes ? { maxImageBytes } : {}),
     requireUniqueImages: options.uniqueImages || configured?.requireUniqueImages === true,
@@ -561,7 +605,12 @@ const reportInspection = (result: UrlInspection): void => {
   )
 }
 
-const executeInspect = async (url: string | undefined, json: boolean, open: boolean): Promise<void> => {
+const executeInspect = async (
+  url: string | undefined,
+  json: boolean,
+  open: boolean,
+  failOnWarnings: boolean
+): Promise<void> => {
   if (!url) throw new Error('The inspect command requires a URL.')
 
   if (json && open) throw new Error('Use either --json or --open, not both.')
@@ -571,33 +620,35 @@ const executeInspect = async (url: string | undefined, json: boolean, open: bool
   if (json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
   else reportInspection(result)
 
-  if (open) {
-    await serveInspectionReport(result)
+  if (result.summary.error > 0 || (failOnWarnings && result.summary.warning > 0)) process.exitCode = 1
 
-    return
-  }
-
-  if (result.summary.error > 0) process.exitCode = 1
+  if (open) await serveInspectionReport(result)
 }
 
 const run = async (): Promise<void> => {
   const parsed = parseArgs({
     allowPositionals: true,
     options: {
+      'allow-new-release': { type: 'boolean' },
       clean: { type: 'boolean' },
       concurrency: { type: 'string' },
       config: { short: 'c', type: 'string' },
+      'dry-run': { type: 'boolean' },
+      'fail-on-warnings': { type: 'boolean' },
       force: { short: 'f', type: 'boolean' },
       help: { short: 'h', type: 'boolean' },
       json: { type: 'boolean' },
+      launch: { type: 'boolean' },
       llms: { type: 'boolean' },
       manifest: { type: 'string' },
       'max-image-bytes': { type: 'string' },
       open: { type: 'boolean' },
+      preset: { type: 'string' },
       report: { type: 'boolean' },
       root: { type: 'string' },
       sarif: { type: 'boolean' },
       silent: { short: 's', type: 'boolean' },
+      theme: { type: 'string' },
       threshold: { type: 'string' },
       site: { type: 'string' },
       'site-url': { type: 'string' },
@@ -627,8 +678,24 @@ const run = async (): Promise<void> => {
     throw new Error(`Unknown command: ${command}`)
   }
 
+  const failOnWarnings = parsed.values['fail-on-warnings'] ?? false
+
+  if (parsed.values.launch && command !== 'audit') throw new Error('--launch requires the audit command.')
+
+  for (const option of ['dry-run', 'allow-new-release'] as const) {
+    if (parsed.values[option] && command !== 'upgrade') throw new Error(`--${option} requires the upgrade command.`)
+  }
+
+  for (const option of ['preset', 'theme'] as const) {
+    if (parsed.values[option] !== undefined && command !== 'init') throw new Error(`--${option} requires the init command.`)
+  }
+
+  if (failOnWarnings && command !== 'audit' && command !== 'inspect') {
+    throw new Error('--fail-on-warnings requires audit or inspect.')
+  }
+
   if (command === 'init') {
-    await initialize(parsed.values.config)
+    await initialize(parsed.values.config, parsed.values.preset, parsed.values.theme)
 
     return
   }
@@ -637,7 +704,9 @@ const run = async (): Promise<void> => {
     await executeAudit({
       config: parsed.values.config,
       directory: parsed.values.site,
+      failOnWarnings,
       json: parsed.values.json ?? false,
+      launch: parsed.values.launch ?? false,
       llms: parsed.values.llms ?? false,
       manifest: parsed.values.manifest,
       maxImageBytes: parsed.values['max-image-bytes'],
@@ -660,13 +729,23 @@ const run = async (): Promise<void> => {
   }
 
   if (command === 'inspect') {
-    await executeInspect(parsed.positionals[1], parsed.values.json ?? false, parsed.values.open ?? false)
+    await executeInspect(
+      parsed.positionals[1],
+      parsed.values.json ?? false,
+      parsed.values.open ?? false,
+      failOnWarnings
+    )
 
     return
   }
 
   if (command === 'upgrade') {
-    await executeUpgrade(parsed.values.root, parsed.values.to, parsed.values.json ?? false)
+    await executeUpgrade({
+      allowNewRelease: parsed.values['allow-new-release'] ?? false,
+      dryRun: parsed.values['dry-run'] ?? false,
+      ...(parsed.values.root ? { root: parsed.values.root } : {}),
+      version: parsed.values.to ?? VERSION
+    }, parsed.values.json ?? false)
 
     return
   }

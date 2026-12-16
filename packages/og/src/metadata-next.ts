@@ -53,6 +53,7 @@ export interface NextCompatibleMetadata {
   keywords?: string[]
   metadataBase: URL
   openGraph: NextOpenGraphMetadata
+  other?: { 'twitter:url': string }
   robots: NextRobotsMetadata
   title: string
   twitter: NextTwitterMetadata
@@ -95,11 +96,11 @@ export const toNextMetadata = (
 
   const openGraphBase: NextOpenGraphBaseMetadata = {
     ...(metadata.alternateLocales.length > 0 ? { alternateLocale: [...metadata.alternateLocales] } : {}),
-    description: metadata.description,
+    description: metadata.socialDescription ?? metadata.description,
     ...(images ? { images } : {}),
     locale: metadata.locale,
     ...(metadata.siteName ? { siteName: metadata.siteName } : {}),
-    title: metadata.title,
+    title: metadata.socialTitle ?? metadata.title,
     url: metadata.canonical
   }
 
@@ -132,6 +133,7 @@ export const toNextMetadata = (
     ...(metadata.keywords.length > 0 ? { keywords: [...metadata.keywords] } : {}),
     metadataBase: new URL(metadata.siteUrl),
     openGraph,
+    other: { 'twitter:url': metadata.canonical },
     robots: {
       follow: metadata.robots.follow,
       index: metadata.robots.index,
@@ -143,10 +145,10 @@ export const toNextMetadata = (
     twitter: {
       card: metadata.twitter.card,
       ...(metadata.twitter.creator ? { creator: metadata.twitter.creator } : {}),
-      description: metadata.description,
+      description: openGraphBase.description,
       ...(images ? { images } : {}),
       ...(metadata.twitter.site ? { site: metadata.twitter.site } : {}),
-      title: metadata.title
+      title: openGraphBase.title
     }
   }
 }

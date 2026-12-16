@@ -1,4 +1,5 @@
 import { definePresetConfig } from '@santi020k/og/presets'
+import { presetExamples, sizeExamples, themeNames } from './presets.mjs'
 import { pages, site } from './site.mjs'
 
 const productImage = {
@@ -6,57 +7,41 @@ const productImage = {
   imagePresentation: { background: '#071815', fit: 'contain', padding: 15 }
 }
 
-const examples = [
-  {
-    accent: '#65f6bd',
-    badge: 'Open Graph',
-    description: 'A useful default card with no consumer-owned renderer.',
-    title: 'Start simple. Stay flexible.',
-    variant: 'simple'
-  },
-  {
-    accent: '#ff8a65',
-    badge: 'Release notes',
-    description: 'Turn Markdown and MDX frontmatter into polished social previews.',
-    title: 'Open Graph images that follow your content.',
+const galleryCards = presetExamples.map(({ data }) => ({
+  aliases: data.variant === 'product' ? ['default.webp'] : undefined,
+  data,
+  output: `presets/${data.variant}.webp`,
+  sources: data.image ? [data.image] : undefined
+}))
+
+const themeCards = themeNames.map(theme => ({
+  data: {
+    badge: theme,
+    title: 'Your words. Your palette.',
+    description: 'Start from a theme, then adjust any color.',
+    theme,
     variant: 'article'
   },
-  {
-    accent: '#65b8f6',
-    badge: 'Documentation',
-    description: 'Generate route-aware cards for guides, references, and component pages.',
-    title: 'One config for every documentation route.',
-    variant: 'docs'
-  },
-  {
-    accent: '#b58cff',
-    badge: 'Product',
-    description: 'Brand, theme, and copy stay configurable in the consumer project.',
-    ...productImage,
-    title: 'Ship the card. Delete the renderer.',
-    variant: 'product'
-  }
-]
+  output: `themes/${theme}.webp`
+}))
+
+const sizeCards = sizeExamples.map(({ data, height, output, width }) => ({ data, height, output, width }))
 
 export default definePresetConfig({
   routeManifest: { file: 'public/og/manifest.json', publicPath: '/og', cacheBust: true },
   cards: [...Object.values(pages).map(page => site.card(page, {
     data: definition => ({
       title: definition.title, description: page.cardDescription, variant: page.variant,
-      accent: '#65f6bd', badge: page.pathname === '/' ? 'Open Graph' : page.title,
+      badge: page.pathname === '/' ? 'Open Graph' : page.title,
       ...(page.variant === 'product' ? productImage : {})
     })
-  })), ...examples.map(example => ({
-    aliases: example.variant === 'product' ? ['default.webp'] : undefined,
-    data: example,
-    output: `presets/${example.variant}.webp`
-  }))],
-  cache: { sources: ['public/icon.svg', 'public/icon-512.png'] },
+  })), ...galleryCards, ...themeCards, ...sizeCards],
+  cache: { sources: ['presets.mjs', 'public/icon.svg', 'public/icon-512.png'] },
   clean: true,
   outputDirectory: 'public/og',
   preset: {
     brand: { domain: 'og.santi020k.com', logo: 'public/icon.svg', name: '@santi020k/og' },
     remoteImages: { cacheDirectory: '.og-remote-cache' },
-    theme: { background: '#07110e', foreground: '#eafff6', muted: '#9ab2a8', panel: '#11231d' }
+    theme: 'forest'
   }
 })

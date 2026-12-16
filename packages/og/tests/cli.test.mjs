@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
+import { presetVariants } from '../dist/presets.js'
 import packageManifest from '../package.json' with { type: 'json' }
 
 const run = (command, args, cwd) => new Promise((resolve, reject) => {
@@ -37,6 +38,44 @@ test('init creates a complete starter config', async () => {
     assert.match(result.stdout, /Created og\.config\.mjs/)
 
     assert.match(await readFile(path.join(root, 'og.config.mjs'), 'utf8'), /definePresetConfig/)
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
+test('init writes a working config for every preset and rejects unknown names', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-presets-'))
+  const cli = path.resolve('dist/cli.js')
+
+  try {
+    await mkdir(path.join(root, 'node_modules/@santi020k'), { recursive: true })
+
+    await symlink(process.cwd(), path.join(root, 'node_modules/@santi020k/og'), 'dir')
+
+    for (const preset of presetVariants) {
+      const config = `${preset}.config.mjs`
+      const created = await run(process.execPath, [cli, 'init', '-c', config, '--preset', preset, '--theme', 'paper'], root)
+
+      assert.equal(created.code, 0, created.stderr)
+
+      const generated = await run(process.execPath, [cli, 'generate', '-c', config, '--force'], root)
+
+      assert.equal(generated.code, 0, generated.stderr)
+    }
+
+    const preset = await run(process.execPath, [cli, 'init', '--preset', 'poster'], root)
+
+    assert.equal(preset.code, 1)
+
+    assert.match(preset.stderr, /Unknown preset "poster"\. Use article, code/u)
+
+    const theme = await run(process.execPath, [cli, 'init', '--theme', 'neon'], root)
+
+    assert.match(theme.stderr, /Unknown theme "neon"/u)
+
+    const command = await run(process.execPath, [cli, 'check', '--theme', 'paper'], root)
+
+    assert.match(command.stderr, /--theme requires the init command/u)
   } finally {
     await rm(root, { force: true, recursive: true })
   }
@@ -272,6 +311,63 @@ test('audits a built site with JSON and SARIF output', async () => {
     assert.equal(JSON.parse(sarif.stdout).version, '2.1.0')
 
     assert.equal(path.basename(JSON.parse(configured.stdout).directory), 'dist')
+
+    const launch = await run(process.execPath, [cli, 'audit', '--launch', '--json'], root)
+
+    assert.equal(launch.code, 0, launch.stderr || launch.stdout)
+
+    await writeFile(path.join(site, 'robots.txt'), 'User-agent: *\nDisallow: /\nSitemap: https://example.com/sitemap.xml\n')
+
+    const blocked = await run(process.execPath, [cli, 'audit', '--standards', '--launch', '--sarif'], root)
+
+    assert.equal(blocked.code, 1, blocked.stderr)
+
+    assert.equal(JSON.parse(blocked.stdout).runs[0].results.filter(item => item.ruleId === 'robots-blocked-route').length, 1)
+
+    await writeFile(path.join(root, 'og.audit.config.mjs'), `export default {
+      directory: 'dist',
+      launch: { requiredRoutes: ['/missing/'] },
+      siteUrl: 'https://example.com',
+    }`)
+
+    const required = await run(process.execPath, [cli, 'audit', '--launch', '--json'], root)
+
+    assert.equal(required.code, 1)
+
+    assert.ok(JSON.parse(required.stdout).issues.some(item => item.code === 'missing-indexable-route'))
+
+    const empty = await run(process.execPath, [cli, 'audit', '--site', 'missing', '--json'], root)
+
+    assert.equal(empty.code, 1)
+
+    assert.ok(JSON.parse(empty.stdout).issues.some(item => item.code === 'no-html-pages'))
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
+test('returns the original warning severity and a failing CI status on request', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-warnings-'))
+  const cli = path.resolve('dist/cli.js')
+
+  try {
+    await writeFile(path.join(root, 'index.html'), `<html lang="en"><head>
+      <title>Private</title><meta name="robots" content="noindex"><meta name="description" content="Hidden">
+      </head><body><h1>Private</h1></body></html>`)
+
+    await writeFile(path.join(root, 'og.audit.config.mjs'), `export default {
+      directory: '.',
+      rules: [({ page }) => [{ code: 'test', file: page.file, route: page.route, severity: 'warning', message: 'Review.' }]]
+    }`)
+
+    const ordinary = await run(process.execPath, [cli, 'audit', '--json'], root)
+    const strict = await run(process.execPath, [cli, 'audit', '--fail-on-warnings', '--json'], root)
+
+    assert.equal(ordinary.code, 0, ordinary.stderr)
+
+    assert.equal(strict.code, 1, strict.stderr)
+
+    assert.deepEqual(JSON.parse(strict.stdout), { ...JSON.parse(ordinary.stdout), passed: false })
   } finally {
     await rm(root, { force: true, recursive: true })
   }
@@ -315,7 +411,54 @@ test('inspects localhost metadata with machine-readable output', async () => {
   }
 })
 
-test('upgrades nested workspace manifests, pnpm catalogs, and release-age exclusions', async () => {
+test('inspect can block CI on a warning without metadata errors', async () => {
+  const { defineSite } = await import('../dist/site.js')
+
+  const server = createServer((request, response) => {
+    if (request.url === '/card.svg') {
+      response.writeHead(200, { 'content-type': 'image/svg+xml' })
+
+      response.end('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>')
+
+      return
+    }
+
+    const site = defineSite({ siteUrl: `http://${request.headers.host}` })
+
+    const head = site.html({
+      description: 'A complete page with a valid preview but no structured data.',
+      image: { alt: 'Preview', url: '/card.svg' },
+      pathname: '/',
+      title: 'Warning test'
+    })
+
+    response.writeHead(200, { 'content-type': 'text/html' })
+
+    response.end(`<html lang="en"><head>${head}</head><body><h1>Demo</h1></body></html>`)
+  })
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+
+  try {
+    const args = [path.resolve('dist/cli.js'), 'inspect', `http://127.0.0.1:${server.address().port}/`, '--json']
+    const regular = await run(process.execPath, args, process.cwd())
+    const strict = await run(process.execPath, [...args, '--fail-on-warnings'], process.cwd())
+
+    assert.equal(regular.code, 0, regular.stderr || regular.stdout)
+
+    assert.equal(strict.code, 1, strict.stderr || strict.stdout)
+
+    const { summary } = JSON.parse(strict.stdout)
+
+    assert.equal(summary.error, 0)
+
+    assert.equal(summary.warning, 1)
+  } finally {
+    await new Promise(resolve => server.close(resolve))
+  }
+})
+
+test('previews and applies workspace upgrades while preserving pnpm policy and YAML formatting', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-upgrade-'))
 
   try {
@@ -329,33 +472,58 @@ test('upgrades nested workspace manifests, pnpm catalogs, and release-age exclus
       devDependencies: { '@santi020k/og': '0.3.0' }
     }, null, 2)}\n`)
 
-    await writeFile(path.join(root, 'pnpm-workspace.yaml'), `packages:
+    const workspace = `# Keep the current release policy.
+packages:
   - apps/*
 minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@santi020k/og@0.3.0' # Earlier exception
 catalog:
+  '@santi020k/og': 0.3.0  # Default version
+  another: &shared "0.3.0"
+catalogs:
+  tools: { "@santi020k/og": '0.3.0', other: "1.2.3" }
+  shared:
+    '@santi020k/og': *shared # Only update the reference
+overrides:
   '@santi020k/og': 0.3.0
-`)
+`.replaceAll('\n', '\r\n')
 
-    const result = await run(
-      process.execPath,
-      [path.resolve('dist/cli.js'), 'upgrade', '--root', root, '--to', '0.4.0', '--json'],
-      root
-    )
+    const workspacePath = path.join(root, 'pnpm-workspace.yaml')
+    const nested = path.join(root, 'apps', 'docs', 'package.json')
+    const originalNested = await readFile(nested, 'utf8')
+
+    await writeFile(workspacePath, workspace)
+
+    const args = [path.resolve('dist/cli.js'), 'upgrade', '--root', root, '--to', '0.4.0', '--json']
+    const preview = await run(process.execPath, [...args, '--dry-run'], root)
+
+    assert.equal(preview.code, 0, preview.stderr)
+
+    assert.equal(await readFile(workspacePath, 'utf8'), workspace)
+
+    assert.equal(await readFile(nested, 'utf8'), originalNested)
+
+    const result = await run(process.execPath, args, root)
 
     assert.equal(result.code, 0, result.stderr)
 
-    const upgraded = await readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf8')
+    assert.deepEqual(JSON.parse(preview.stdout), { ...JSON.parse(result.stdout), dryRun: true })
 
-    assert.match(upgraded, /["']@santi020k\/og["']: 0\.4\.0/)
+    const expected = workspace
+      .replace('0.3.0  # Default', '0.4.0  # Default')
+      .replace('\'0.3.0\'', '\'0.4.0\'')
+      .replace('*shared', '"0.4.0"')
 
-    assert.match(upgraded, /minimumReleaseAgeExclude:\n {2}- ["']@santi020k\/og["']/)
+    assert.equal(await readFile(workspacePath, 'utf8'), expected)
 
     assert.match(await readFile(path.join(root, 'package.json'), 'utf8'), /"catalog:"/)
 
-    assert.match(await readFile(path.join(root, 'apps', 'docs', 'package.json'), 'utf8'), /"@santi020k\/og": "0\.4\.0"/)
+    assert.match(await readFile(nested, 'utf8'), /"@santi020k\/og": "0\.4\.0"/)
 
     assert.deepEqual(JSON.parse(result.stdout).changes.map(change => change.file), [
       'apps/docs/package.json',
+      'pnpm-workspace.yaml',
       'pnpm-workspace.yaml',
       'pnpm-workspace.yaml'
     ])
@@ -454,6 +622,145 @@ minimumReleaseAge: 1440
     assert.match(result.stderr, /No @santi020k\/og dependency or pnpm catalog entry was found/)
 
     assert.equal(await readFile(workspacePath, 'utf8'), workspace)
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
+test('only adds an exact pnpm exception on request and reports it in the dry run', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-policy-'))
+
+  try {
+    const manifest = JSON.stringify({ dependencies: { '@santi020k/og': '1.2.2' } })
+
+    const workspace = `minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+    - '@santi020k/og@1.2.2' # Preserve this exception
+packages: []
+`
+
+    const file = path.join(root, 'package.json')
+    const workspacePath = path.join(root, 'pnpm-workspace.yaml')
+
+    await writeFile(file, manifest)
+
+    await writeFile(workspacePath, workspace)
+
+    const args = [path.resolve('dist/cli.js'), 'upgrade', '--allow-new-release', '--to', '2.0.0-rc.1']
+    const preview = await run(process.execPath, [...args, '--dry-run'], root)
+
+    assert.equal(preview.code, 0, preview.stderr)
+
+    assert.match(preview.stdout, /Would update/u)
+
+    assert.match(preview.stdout, /@santi020k\/og@2\.0\.0-rc\.1/u)
+
+    assert.doesNotMatch(preview.stdout, /pnpm install/u)
+
+    assert.equal(await readFile(file, 'utf8'), manifest)
+
+    assert.equal(await readFile(workspacePath, 'utf8'), workspace)
+
+    const applied = await run(process.execPath, [...args, '--json'], root)
+
+    assert.equal(applied.code, 0, applied.stderr)
+
+    assert.deepEqual(JSON.parse(applied.stdout).changes.at(-1), {
+      file: 'pnpm-workspace.yaml',
+      from: '(not excluded)',
+      to: '@santi020k/og@2.0.0-rc.1'
+    })
+
+    const expected = workspace.replace('packages: []', '    - "@santi020k/og@2.0.0-rc.1"\npackages: []')
+
+    assert.equal(await readFile(workspacePath, 'utf8'), expected)
+
+    const repeated = await run(process.execPath, [...args, '--json'], root)
+
+    assert.equal(repeated.code, 0, repeated.stderr)
+
+    assert.deepEqual(JSON.parse(repeated.stdout).changes, [])
+
+    assert.equal(await readFile(workspacePath, 'utf8'), expected)
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
+test('preserves pnpm policies when only the package changes and handles explicit exceptions', async () => {
+  const { upgradeProject } = await import('../dist/upgrade.js')
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-explicit-upgrade-'))
+
+  try {
+    const file = path.join(root, 'package.json')
+    const workspacePath = path.join(root, 'pnpm-workspace.yaml')
+    const manifest = JSON.stringify({ dependencies: { '@santi020k/og': '1.2.2' } })
+    const options = { allowNewRelease: true, root, version: '2.0.0' }
+
+    await writeFile(file, manifest)
+
+    await assert.rejects(upgradeProject(options), /requires pnpm-workspace.yaml/u)
+
+    const workspace = 'packages: []\r\nminimumReleaseAge: 1440\r\n'
+
+    await writeFile(workspacePath, workspace)
+
+    for (const version of ['latest', '^2.0.0', '2.x', '2.0.0-01', '2.0.0-beta..2']) {
+      await assert.rejects(upgradeProject({ ...options, version }), /an exact version/u)
+    }
+
+    assert.equal(await readFile(file, 'utf8'), manifest)
+
+    await upgradeProject({ root, version: '2.0.0' })
+
+    assert.equal(await readFile(workspacePath, 'utf8'), workspace)
+
+    await upgradeProject(options)
+
+    assert.equal(
+      await readFile(workspacePath, 'utf8'),
+      `${workspace}minimumReleaseAgeExclude:\r\n  - "@santi020k/og@2.0.0"\r\n`
+    )
+
+    await writeFile(workspacePath, 'minimumReleaseAgeExclude: ["other"] # retained\n')
+
+    await upgradeProject(options)
+
+    assert.equal(
+      await readFile(workspacePath, 'utf8'),
+      'minimumReleaseAgeExclude: ["@santi020k/og@2.0.0", "other"] # retained\n'
+    )
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
+test('a malformed workspace member prevents earlier upgrade writes', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-partial-upgrade-'))
+
+  try {
+    const file = path.join(root, 'package.json')
+    const manifest = JSON.stringify({ dependencies: { '@santi020k/og': '1.2.2' }, workspaces: ['apps/*'] })
+
+    await writeFile(file, manifest)
+
+    await mkdir(path.join(root, 'apps', 'docs'), { recursive: true })
+
+    await writeFile(path.join(root, 'apps', 'docs', 'package.json'), '[]')
+
+    const result = await run(process.execPath, [path.resolve('dist/cli.js'), 'upgrade'], root)
+
+    assert.equal(result.code, 1)
+
+    assert.match(result.stderr, /must contain a JSON object/u)
+
+    assert.equal(await readFile(file, 'utf8'), manifest)
+
+    const invalid = await run(process.execPath, [path.resolve('dist/cli.js'), 'init', '--dry-run'], root)
+
+    assert.equal(invalid.code, 1)
+
+    assert.match(invalid.stderr, /--dry-run requires the upgrade command/u)
   } finally {
     await rm(root, { force: true, recursive: true })
   }

@@ -22,6 +22,43 @@ afterEach(async () => {
 })
 
 describe('portable generation cache', () => {
+  it('can identify workspace sources relative to a parent without expanding the output root', async () => {
+    const original = await createRoot()
+    const moved = await createRoot()
+    const renderer = vi.fn<OgRenderer<string>>(title => `<svg>${title}</svg>`)
+    const app = (workspace: string) => path.join(workspace, 'apps/docs')
+
+    await mkdir(app(original), { recursive: true })
+
+    await writeFile(path.join(original, 'shared.txt'), 'Logo')
+
+    const config = (workspace: string): OgConfig<string> => ({
+      assets: [{ output: 'copied.txt', source: '../../shared.txt' }],
+      cache: { sourceRoot: '../..', sources: ['../../shared.txt'] },
+      cards: [{ data: 'Docs', output: 'docs.svg', route: { pathname: '/' } }],
+      renderer,
+      root: app(workspace),
+      routeManifest: { cacheBust: true }
+    })
+
+    await generate(config(original))
+
+    await cp(original, moved, { recursive: true })
+
+    expect((await generate(config(moved), { check: true })).stale).toEqual([])
+
+    expect((await generate(config(moved))).skipped).toEqual(['docs.svg', 'copied.txt'])
+
+    expect(renderer).toHaveBeenCalledOnce()
+
+    await writeFile(path.join(moved, 'shared.txt'), 'Changed')
+
+    expect((await generate(config(moved), { check: true })).stale)
+      .toEqual(['docs.svg', 'copied.txt', 'public/og/manifest.json'])
+
+    await expect(generate({ ...config(moved), outputDirectory: '../outside' })).rejects.toThrow('must stay inside')
+  })
+
   it('reuses copied cards, aliases, assets and versioned URLs after a checkout moves', async () => {
     const original = await createRoot()
     const moved = await createRoot()

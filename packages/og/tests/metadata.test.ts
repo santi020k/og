@@ -94,6 +94,45 @@ describe('portable metadata', () => {
     expect(tags).toContainEqual({ content: 'es_ES', property: 'og:locale:alternate', tag: 'meta' })
   })
 
+  it('separates document and manifest text from social tags and default card data', () => {
+    const page = {
+      ...article,
+      socialDescription: 'Social summary',
+      socialTitle: 'Share this'
+    }
+
+    const social = { description: page.socialDescription, title: page.socialTitle }
+    const tags = createMetaTags(page, site)
+
+    expect(renderMetaTags(tags)).toContain('<title>Portable metadata — Example</title>')
+
+    expect(tags).toContainEqual({ content: page.description, name: 'description', tag: 'meta' })
+
+    for (const field of ['description', 'title'] as const) {
+      expect(tags).toContainEqual({ content: social[field], property: `og:${field}`, tag: 'meta' })
+
+      expect(tags).toContainEqual({ content: social[field], name: `twitter:${field}`, tag: 'meta' })
+    }
+
+    expect(toNextMetadata(page, site)).toMatchObject({
+      description: page.description,
+      openGraph: social,
+      title: 'Portable metadata — Example',
+      twitter: social
+    })
+
+    expect(createPageCard(page)).toMatchObject({
+      data: social,
+      route: { description: article.description, title: article.title }
+    })
+
+    expect(toNextMetadata({ ...article, socialDescription: 'Short' }, site).twitter.title).toBe('Portable metadata — Example')
+
+    expect(() => definePageMetadata({ ...article, socialTitle: ' ' })).toThrow('socialTitle')
+
+    expect(() => definePageMetadata({ ...article, socialDescription: '' })).toThrow('socialDescription')
+  })
+
   it('renders escaped HTML for framework-free templates', () => {
     const page = definePageMetadata({
       description: 'Design & build <safely>',
@@ -160,6 +199,8 @@ describe('portable metadata', () => {
     expect(metadata.metadataBase).toEqual(new URL('https://example.com/base/'))
 
     expect(metadata.alternates.canonical).toBe('https://example.com/articles/portable?ref=canonical')
+
+    expect(metadata.other?.['twitter:url']).toBe(metadata.alternates.canonical)
 
     expect(metadata.openGraph).toMatchObject({
       authors: ['Ada Lovelace'],

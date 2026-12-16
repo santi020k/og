@@ -6,11 +6,16 @@ import CodeTabs from '@santi020k/lumen-astro/components/CodeTabs'
 import Icon from '@santi020k/lumen-astro/components/Icon'
 import '@santi020k/lumen-astro/styles/themes/santi020k.css'
 
+import { PRESET_VERSION } from '@santi020k/og'
+
+import { presetExamples, themeNames } from '../../../presets.mjs'
 import { packageVersion, pages } from '../../../site.mjs'
 
 import PresetGallery from '../../components/PresetGallery.astro'
 import SiteFooter from '../../components/SiteFooter.astro'
 import SiteHeader from '../../components/SiteHeader.astro'
+import SizeGallery from '../../components/SizeGallery.astro'
+import ThemeGallery from '../../components/ThemeGallery.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 
 const description = pages.docs.description
@@ -18,6 +23,8 @@ const description = pages.docs.description
 const sections = [
   ['quick-start', 'Quick start'],
   ['presets', 'Visual presets'],
+  ['themes', 'Themes and sizes'],
+  ['custom-layouts', 'Custom layouts'],
   ['metadata', 'Page metadata'],
   ['site-and-audit', 'Site, schema, and audit'],
   ['content-discovery', 'Markdown content'],
@@ -30,6 +37,10 @@ const sections = [
   ['cli', 'CLI reference'],
   ['config-reference', 'Config reference']
 ] as const
+
+const sectionNumber = (id: (typeof sections)[number][0]): string => (
+  String(sections.findIndex(([section]) => section === id) + 1).padStart(2, '0')
+)
 
 const installItems = [
   { code: 'pnpm add -D @santi020k/og', label: 'pnpm', language: 'bash', value: 'pnpm' },
@@ -59,7 +70,110 @@ export default definePresetConfig({
       domain: 'example.com',
       logo: 'public/logo.png',
     },
-    theme: { accent: '#7c3aed' },
+    theme: 'midnight',
+  },
+})`
+
+const presetFieldItems = [
+  {
+    label: 'Article',
+    value: 'article',
+    code: `{
+  variant: 'article',
+  title: 'What we learned from a year of static cards',
+  description: 'Fewer moving parts, faster builds.',
+  badge: 'Engineering',
+  author: { name: 'Ada Example', avatar: 'public/ada.jpg' },
+  meta: ['Oct 24, 2026', '6 min read'],
+}`
+  },
+  {
+    label: 'Cover',
+    value: 'cover',
+    code: `{
+  variant: 'cover',
+  title: 'Walking the ridge before sunrise',
+  image: 'src/content/ridge/cover.jpg',
+  meta: ['Travel', '12 min read'],
+}`
+  },
+  {
+    label: 'Code',
+    value: 'code',
+    code: `{
+  variant: 'code',
+  title: 'Show the API, not a stock photo',
+  code: {
+    filename: 'server.ts',
+    content: "const app = createApp()\\n\\nawait app.listen(3000)",
+  },
+}`
+  },
+  {
+    label: 'Stats',
+    value: 'stats',
+    code: `{
+  variant: 'stats',
+  title: 'A year of faster builds',
+  stats: [
+    { value: '1,250', label: 'Routes covered' },
+    { value: '98%', label: 'Cards from cache' },
+  ],
+}`
+  },
+  {
+    label: 'Quote',
+    value: 'quote',
+    code: `{
+  variant: 'quote',
+  title: 'A good preview answers one question.',
+  author: { name: 'Ada Example', role: 'Staff engineer' },
+}`
+  },
+  {
+    label: 'Event',
+    value: 'event',
+    code: `{
+  variant: 'event',
+  title: 'Build-time images, live workshop',
+  event: { day: '24', month: 'Oct', time: '18:00 CET', location: 'Madrid' },
+}`
+  }
+].map(item => ({ ...item, language: 'javascript' }))
+
+const themeExample = `import { definePresetConfig, presetThemes } from '@santi020k/og/presets'
+
+export default definePresetConfig({
+  cards: [
+    { output: 'index.webp', data: { title: 'Uses the site theme' } },
+    { output: 'launch.webp', data: { title: 'Has its own', theme: 'ember' } },
+    // Square and story versions of the same data
+    { output: 'launch-square.webp', width: 1080, height: 1080, data: { title: 'Launch day' } },
+  ],
+  preset: {
+    brand: { name: 'Example' },
+    theme: { ...presetThemes.paper, accent: '#0f766e' },
+    pattern: 'dots',
+    labels: { docs: 'Référence' },
+  },
+})`
+
+const layoutExample = `import { definePresetConfig } from '@santi020k/og/presets'
+
+export default definePresetConfig({
+  cards: [{
+    output: 'pricing.webp',
+    data: { layout: 'pricing', title: 'Simple pricing', price: '€29' },
+  }],
+  preset: {
+    brand: { name: 'Example' },
+    layouts: {
+      pricing: ({ accent, copy, data, height, text, width }) =>
+        copy({ x: 72, width: 600, top: 136, bottom: height - 98 }) +
+        text(data.price, {
+          x: width - 72, y: 360, size: 150, weight: 800, align: 'right', color: accent,
+        }),
+    },
   },
 })`
 
@@ -146,7 +260,7 @@ const jsonLd = serializeJsonLd(articleSchema({
 
 // Astro: <MetadataHead page={page} site={site.options} />
 // Starlight: import Head from '@santi020k/og/astro/starlight'
-// CI: santi-og audit --site dist --site-url https://example.com --standards`
+// CI: santi-og audit --site dist --site-url https://example.com --launch`
 
 const catalogExample = `import { createCards } from '@santi020k/og'
 
@@ -259,7 +373,7 @@ const cacheExample = `export default defineConfig({
 const jsonResultExample = `{
   "command": "generate",
   "config": "/project/og.config.mjs",
-  "cacheKey": "preset-v2",
+  "cacheKey": "preset-v${PRESET_VERSION}",
   "checked": false,
   "generated": ["home.webp"],
   "skipped": ["docs.webp"],
@@ -270,7 +384,7 @@ const jsonResultExample = `{
   "elapsedMilliseconds": 184
 }`
 
-const quickStartExample = `pnpm exec santi-og init
+const quickStartExample = `pnpm exec santi-og init --preset article --theme paper
 pnpm exec santi-og generate
 pnpm exec santi-og check`
 
@@ -280,9 +394,9 @@ pnpm exec santi-og check
 pnpm exec santi-og compare --threshold 0.01
 pnpm exec santi-og inspect http://localhost:4321 --open
 pnpm exec santi-og audit --site dist --site-url https://example.com --sarif
-pnpm exec santi-og audit --site dist --site-url https://example.com --standards
+pnpm exec santi-og audit --site dist --site-url https://example.com --launch
 pnpm exec santi-og migrate --report --json
-pnpm exec santi-og upgrade --to ${packageVersion}`
+pnpm dlx @santi020k/og@${packageVersion} upgrade --root . --to ${packageVersion} --dry-run --json`
 
 const qualityExample = `quality check
 quality check --only santi-og`
@@ -304,14 +418,14 @@ quality check --only santi-og`
       <div class="docs-meta">
         <span><b>v{packageVersion}</b> Current docs</span>
         <span><b>Node.js 22.18+</b> Runtime</span>
-        <span><b>4 presets</b> Included</span>
+        <span><b>{presetExamples.length} presets</b> and {themeNames.length} themes</span>
       </div>
     </section>
 
     <div class="docs-grid shell">
       <aside class="docs-sidebar" aria-label="Documentation navigation">
         <p>On this page</p>
-        <Anchor activationOffset={124} aria-label="On this page"><ol>
+        <Anchor activationOffset={104} aria-label="On this page"><ol>
           {sections.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}
         </ol></Anchor>
         <a class="docs-source-link" href="https://github.com/santi020k/og">View source <span>↗</span></a>
@@ -321,14 +435,14 @@ quality check --only santi-og`
         <section class="docs-intro">
           <p class="docs-lead">Use a complete preset for conventional social cards, share page data with portable metadata, connect Markdown or MDX directly, or keep full visual control with a custom renderer.</p>
           <div class="choice-grid">
-            <article><span>01 / Fastest</span><h3><a href="#presets">Preset config</a></h3><p>Brand, theme, route data, and optional images. No renderer file.</p></article>
+            <article><span>01 / Fastest</span><h3><a href="#presets">Preset config</a></h3><p>Ten layouts, seven themes, and your brand. No renderer file.</p></article>
             <article><span>02 / Every framework</span><h3><a href="#metadata">Shared metadata</a></h3><p>One page definition for the image, canonical URL, hreflang, Open Graph, X, HTML, and Next.js.</p></article>
             <article><span>03 / Full control</span><h3><a href="#custom-renderers">Custom renderer</a></h3><p>Sharp, Satori, workers, or an existing encoded image function.</p></article>
           </div>
         </section>
 
         <section id="quick-start">
-          <span class="docs-section-number">01</span>
+          <span class="docs-section-number">{sectionNumber('quick-start')}</span>
           <h2>Quick start</h2>
           <p>Install the package with your preferred package manager, initialize a preset config, and generate the first image.</p>
           <CodeTabs
@@ -338,7 +452,7 @@ quality check --only santi-og`
             theme="santi020k"
           />
           <pre tabindex="0" aria-label="Code example"><code>{quickStartExample}</code></pre>
-          <p><code>santi-og init</code> now creates a preset-based configuration. It works immediately; writing SVG is optional.</p>
+          <p><code>santi-og init</code> now creates a preset-based configuration. It works immediately; writing SVG is optional. Pick a starting point with <code>--preset</code> and <code>--theme</code>.</p>
           <h3>Choose your starting point</h3>
           <CodeTabs
             ariaLabel="Open Graph configuration approaches"
@@ -349,18 +463,82 @@ quality check --only santi-og`
         </section>
 
         <section id="presets">
-          <span class="docs-section-number">02</span>
+          <span class="docs-section-number">{sectionNumber('presets')}</span>
           <h2>Visual presets</h2>
-          <p>Every preset shares the same accessible title, description, badge, brand, logo, domain, accent, and image data contract. Bundled Inter typography and glyph-aware wrapping make output portable across build machines. A config-level variant is the default; any card can override it.</p>
+          <p>Set <code>variant</code> for the whole site or on a single card. Every preset takes a title, description, badge, brand, author, and image. Some also draw their own data, such as code or figures.</p>
           <PresetGallery />
-          <div class="docs-note"><strong>Actual package output.</strong><p>These four images are rendered by this site’s <code>og.config.mjs</code> during every build.</p></div>
-          <h3>Theme and card overrides</h3>
-          <p>Set <code>preset.brand</code>, <code>preset.theme</code>, and <code>preset.variant</code> once. Override <code>accent</code>, <code>brand</code>, <code>domain</code>, <code>image</code>, or <code>variant</code> on individual cards. Pinned remote images use verified content-addressed caching, while the typed decoration slot adds a trusted product visual without replacing the preset shell.</p>
-          <p>Generated preset SVG uses portable fill and stroke opacity attributes instead of CSS <code>rgba()</code> colors, improving compatibility with SVG validators and consumer tooling.</p>
+          <div class="docs-note"><strong>Actual package output.</strong><p>This site’s <code>og.config.mjs</code> renders every example on this page.</p></div>
+          <h3>Card data by preset</h3>
+          <CodeTabs ariaLabel="Card data by preset" items={presetFieldItems} theme="santi020k" />
+          <h3>Card fields</h3>
+          <div class="docs-table-wrap" tabindex="0" role="region" aria-label="Preset card fields">
+            <table>
+              <thead><tr><th>Field</th><th>Used by</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td><code>title</code></td><td>All</td><td>Required. Wraps into balanced lines and steps down in size to fit.</td></tr>
+                <tr><td><code>description</code></td><td>All but quote</td><td>Up to two lines under the title; one on stats.</td></tr>
+                <tr><td><code>badge</code></td><td>All but quote</td><td>Category above the title. Defaults to the preset’s label; an empty string hides it.</td></tr>
+                <tr><td><code>author</code></td><td>All</td><td><code>name</code>, optional <code>role</code> and <code>avatar</code>. Shown in the footer, or as the quote’s credit. Initials stand in for a missing portrait.</td></tr>
+                <tr><td><code>meta</code></td><td>All</td><td>Short footer details, such as a date and reading time.</td></tr>
+                <tr><td><code>image</code></td><td>All but quote and stats</td><td>Replaces the artwork. Fills the canvas on cover, and the portrait on profile. Code shows it only without a snippet.</td></tr>
+                <tr><td><code>code</code></td><td>Code</td><td>A string, or <code>content</code> with a <code>filename</code>. Up to about ten short lines stay readable.</td></tr>
+                <tr><td><code>stats</code></td><td>Stats</td><td>Up to four <code>value</code> and <code>label</code> pairs.</td></tr>
+                <tr><td><code>event</code></td><td>Event</td><td><code>day</code>, <code>month</code>, and optional <code>time</code> and <code>location</code>, written the way you want them shown.</td></tr>
+                <tr><td><code>theme</code> / <code>accent</code> / <code>pattern</code></td><td>All</td><td>Card-level design overrides.</td></tr>
+                <tr><td><code>layout</code></td><td>Your layouts</td><td>Name of a project layout. It takes precedence over <code>variant</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Images</h3>
+          <p>Use <code>imagePresentation</code> to contain or crop an image and set its background and padding. Local files are tracked, so changing one regenerates its cards. Remote images need a pinned digest and are cached by content.</p>
+        </section>
+
+        <section id="themes">
+          <span class="docs-section-number">{sectionNumber('themes')}</span>
+          <h2>Themes and sizes</h2>
+          <p>Name a theme, adjust a few colors, or supply all five. A card’s own <code>theme</code> layers over the site’s. Text placed on the accent picks whichever theme color has more contrast.</p>
+          <ThemeGallery />
+          <pre tabindex="0" aria-label="Code example"><code>{themeExample}</code></pre>
+          <div class="docs-table-wrap" tabindex="0" role="region" aria-label="Preset design options">
+            <table>
+              <thead><tr><th>Option</th><th>Values</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td><code>theme</code></td><td>{themeNames.join(', ')}, or colors</td><td>Palette for every card. Defaults to midnight.</td></tr>
+                <tr><td><code>pattern</code></td><td>grid, dots, rings, none</td><td>Background texture. Each preset has its own default.</td></tr>
+                <tr><td><code>labels</code></td><td>Text by variant</td><td>Translate or rename the default badges.</td></tr>
+                <tr><td><code>typography</code></td><td><code>file</code>, <code>family</code>, <code>code</code></td><td>Your typeface, and one for code windows.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Square, portrait, and banner cards</h3>
+          <p>Set <code>width</code> and <code>height</code> on a card or the whole config. Artwork moves above the copy on tall canvases, and nothing is stretched.</p>
+          <SizeGallery />
+        </section>
+
+        <section id="custom-layouts">
+          <span class="docs-section-number">{sectionNumber('custom-layouts')}</span>
+          <h2>Custom layouts</h2>
+          <p>Add a layout when no preset fits but you still want the brand header, themes, fonts, and caching. A layout returns an SVG fragment and gets the same measured text tools as the built-in ones.</p>
+          <pre tabindex="0" aria-label="Code example"><code>{layoutExample}</code></pre>
+          <div class="docs-table-wrap" tabindex="0" role="region" aria-label="Custom layout tools">
+            <table>
+              <thead><tr><th>Tool</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td><code>width</code> / <code>height</code></td><td>Canvas in layout units: 1200 × 630 at the default shape, with more room on one side for others.</td></tr>
+                <tr><td><code>copy(region)</code></td><td>Draw the standard badge, title, and description inside a region, sized to fit.</td></tr>
+                <tr><td><code>text(value, options)</code></td><td>Draw one line with size, weight, color, alignment, and an optional monospaced face.</td></tr>
+                <tr><td><code>wrap(value, options)</code></td><td>Split copy into measured lines, optionally balanced.</td></tr>
+                <tr><td><code>theme</code> / <code>accent</code> / <code>readableOn(color)</code></td><td>Resolved colors, and a readable text color for any surface.</td></tr>
+                <tr><td><code>data</code> / <code>image</code> / <code>escape(value)</code></td><td>Your card data, its embedded image, and SVG escaping.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Use an object to control the frame: <code>{"{ render, header: false, footer: false, pattern: 'grid' }"}</code>. If layouts live in their own file, list it in <code>cache.sources</code> so edits regenerate the cards. Escape card data you place in the SVG yourself; <code>text</code> already does.</p>
+          <p>To swap only the artwork, use <code>preset.decoration</code>. For full control of the output, use a <a href="#custom-renderers">custom renderer</a>.</p>
         </section>
 
         <section id="metadata">
-          <span class="docs-section-number">03</span>
+          <span class="docs-section-number">{sectionNumber('metadata')}</span>
           <h2>Page metadata from the same source</h2>
           <p><code>definePageMetadata</code> keeps the title, description, route, localized alternates, and social image together. Derive a card with an explicit renderer mapping, portable tag descriptors, escaped HTML, or a Next.js Metadata API object without adding a framework runtime. Locale-matrix helpers reuse the same hreflang expectations in final-output audits.</p>
           <pre tabindex="0" aria-label="Code example"><code>{metadataExample}</code></pre>
@@ -387,6 +565,7 @@ quality check --only santi-og`
                 <tr><td><code>pathname</code></td><td>Yes</td><td>Page route used for its canonical URL and default image output.</td></tr>
                 <tr><td><code>title</code></td><td>Yes</td><td>Page, Open Graph, X, and default card title.</td></tr>
                 <tr><td><code>description</code></td><td>Yes</td><td>Page, Open Graph, X, and default card description.</td></tr>
+                <tr><td><code>socialTitle</code> / <code>socialDescription</code></td><td>No</td><td>Override sharing copy for Open Graph, X and default card data. The document title template applies only to the document when you supply a social title.</td></tr>
                 <tr><td><code>canonical</code></td><td>No</td><td>Canonical override as a relative or absolute HTTP(S) URL; fragments are removed.</td></tr>
                 <tr><td><code>image</code></td><td>No</td><td><code>alt</code>, public <code>url</code>, generated <code>output</code>, <code>width</code> (1200), <code>height</code> (630), and inferred or explicit MIME <code>type</code>.</td></tr>
                 <tr><td><code>type</code></td><td>No</td><td><code>website</code>, <code>article</code>, or <code>profile</code>; article data selects <code>article</code> automatically.</td></tr>
@@ -416,16 +595,18 @@ quality check --only santi-og`
         </section>
 
         <section id="site-and-audit">
-          <span class="docs-section-number">04</span>
+          <span class="docs-section-number">{sectionNumber('site-and-audit')}</span>
           <h2>One site contract, extensible schemas, and final-output auditing</h2>
           <p><code>defineSite</code> binds metadata defaults once and derives pages, cards, HTML, Astro head output, and Next.js metadata. Route manifests connect generated cards to built routes, including the JSON-LD <code>@type</code> values each route requires.</p>
           <pre tabindex="0" aria-label="Code example"><code>{siteAuditExample}</code></pre>
           <p>Built-in JSON-LD recipes cover websites, web pages, articles, software, events, FAQs, offers, images, breadcrumbs, collections, people, and organizations. Use <code>extendSchema</code> or <code>defineSchemaRecipe</code> for additional Schema.org vocabulary and domain-specific scenarios.</p>
-          <p><code>santi-og audit</code> checks final HTML, canonicals, Open Graph and X metadata, h1 and language contracts, image bytes, dimensions and MIME declarations, duplicates, manifest coverage, and route-specific schemas. Add <code>--standards</code> for sitemap, robots, hreflang, and redirects; add <code>--llms</code> for AI-readable Markdown coverage. Reusable audit configs align local and CI policy, and human reports group repeated root causes.</p>
+          <p>Validate imported JSON once with <code>parseRouteManifest</code>. Use <code>getRouteManifestRoute</code> for the full record and <code>getRouteManifestImage</code> for a specific format. Both lookups accept a trailing slash.</p>
+          <p><code>santi-og audit</code> checks final HTML, canonicals, Open Graph and X metadata, h1 and language contracts, image bytes, dimensions and MIME declarations, duplicates, manifest coverage, and route-specific schemas. Add <code>--standards</code> for sitemap, robots, hreflang, and redirects. Add <code>--llms</code> for AI-readable Markdown coverage. Reusable audit configs align local and CI policy, and human reports group repeated root causes.</p>
+          <p>Run <code>santi-og audit --launch</code> before deployment with your production site URL. It includes the standard checks and catches builds that block indexing, broken local OG or X images, conflicting tags, and social URLs that disagree with the canonical. Set <code>launch.requiredRoutes</code> in your audit config to protect key pages. Add <code>--fail-on-warnings</code> to enforce snippet length and duplicate copy warnings in CI.</p>
         </section>
 
         <section id="content-discovery">
-          <span class="docs-section-number">04</span>
+          <span class="docs-section-number">{sectionNumber('content-discovery')}</span>
           <h2>Framework-neutral Markdown and MDX</h2>
           <p><code>collectContentCards</code> reads YAML frontmatter without starting Astro, Next.js, or another framework. It understands nested <code>index.md</code> routes, excludes drafts by default, and tracks each content file as a source.</p>
           <pre tabindex="0" aria-label="Code example"><code>{contentExample}</code></pre>
@@ -451,6 +632,7 @@ quality check --only santi-og`
                 <tr><td><code>output</code></td><td>Pathname output</td><td>Override the output filename for each mapped entry.</td></tr>
                 <tr><td><code>route</code></td><td>Content path</td><td>Map an entry to its published route when URLs differ from content folders.</td></tr>
                 <tr><td><code>sources</code></td><td>Content file</td><td>Add covers or other files that invalidate the card cache.</td></tr>
+                <tr><td><code>aggregateScope</code></td><td><code>all</code></td><td>Use <code>selected</code> for the same filtered entries as archives.</td></tr>
                 <tr><td><code>aggregate</code></td><td>Omitted</td><td>Append pagination, tag, locale, or collection cards after entry mapping.</td></tr>
               </tbody>
             </table>
@@ -458,7 +640,7 @@ quality check --only santi-og`
         </section>
 
         <section id="typed-catalogs">
-          <span class="docs-section-number">05</span>
+          <span class="docs-section-number">{sectionNumber('typed-catalogs')}</span>
           <h2>Typed catalogs and derived collections</h2>
           <p><code>createCards</code> maps arrays, JSON, CMS results, products, tag archives, or pagination into typed cards without consumer-side expansion. Shared output rules, sources, dimensions, formats, and aliases stay in one place.</p>
           <pre tabindex="0" aria-label="Code example"><code>{catalogExample}</code></pre>
@@ -480,14 +662,15 @@ quality check --only santi-og`
         </section>
 
         <section id="route-cards">
-          <span class="docs-section-number">06</span>
+          <span class="docs-section-number">{sectionNumber('route-cards')}</span>
           <h2>Route-oriented cards</h2>
           <p><code>pathnameOutput</code> and <code>createPathCards</code> remove repeated slug and output mapping from route-heavy sites. URL segments are encoded into portable, deterministic filenames.</p>
           <pre tabindex="0" aria-label="Code example"><code>{pathExample}</code></pre>
+          <p>For routes like <code>/a/b</code> and <code>/a--b</code>, set <code>encoding: 'escaped'</code> to give them distinct filenames. Use the generated manifest URL in page metadata and review aliases before changing published paths.</p>
         </section>
 
         <section id="custom-renderers">
-          <span class="docs-section-number">07</span>
+          <span class="docs-section-number">{sectionNumber('custom-renderers')}</span>
           <h2>Custom renderers</h2>
           <p>Use a custom renderer for bespoke editorial art, data visualization, or strict legacy parity. The generation pipeline stays the same.</p>
           <CodeTabs
@@ -500,7 +683,7 @@ quality check --only santi-og`
         </section>
 
         <section id="outputs">
-          <span class="docs-section-number">08</span>
+          <span class="docs-section-number">{sectionNumber('outputs')}</span>
           <h2>Outputs, aliases, and assets</h2>
           <p>Define one logical card and publish WebP, PNG, JPEG, AVIF, or SVG variants. Same-format aliases reuse bytes, format aliases add encoding-specific names, and named directories support multi-app repositories.</p>
           <pre tabindex="0" aria-label="Code example"><code>{outputExample}</code></pre>
@@ -508,30 +691,30 @@ quality check --only santi-og`
         </section>
 
         <section id="typography">
-          <span class="docs-section-number">09</span>
+          <span class="docs-section-number">{sectionNumber('typography')}</span>
           <h2>Deterministic preset typography</h2>
-          <p>Presets bundle Inter Variable, embed it into generated SVG, measure real glyph advances, split long tokens at grapheme boundaries, and truncate safely. Text layout therefore stays portable across build machines, mixed-width scripts, code-heavy titles, and emoji.</p>
+          <p>Preset raster images draw glyph outlines with the same font and weight used for layout. SVG keeps selectable text with embedded fonts. Bundled Inter covers Latin, Greek, Cyrillic and Vietnamese. Supply a custom font for other scripts or missing symbols.</p>
           <pre tabindex="0" aria-label="Code example"><code>{typographyExample}</code></pre>
           <p>Set <code>preset.typography.file</code> to a local WOFF, WOFF2, TTF, or OTF font and give it a matching <code>family</code>. The file is automatically included in the preset cache fingerprint. Keep the bundled font by omitting <code>typography</code>.</p>
         </section>
 
         <section id="cache-and-cleanup">
-          <span class="docs-section-number">10</span>
+          <span class="docs-section-number">{sectionNumber('cache-and-cleanup')}</span>
           <h2>Cache and cleanup guarantees</h2>
-          <p>Fingerprints include card data, dimensions, destinations, config contents, declared sources, the generator version, and an optional semantic cache key. Presets also record their preset version.</p>
+          <p>Fingerprints include card data, dimensions, destinations, config contents, declared sources, the generator version, and an optional semantic cache key. Presets track local logo, cover and font files. Set <code>cache.sourceRoot</code> to a shared workspace directory to keep source identities portable across checkouts.</p>
           <div class="guarantee-grid">
             <div><span>Fingerprint</span><strong>Content-aware</strong><p>Only cards affected by an input change are rebuilt.</p></div>
             <div><span>Integrity</span><strong>Output digest</strong><p>Checks detect missing, edited, or corrupted generated bytes.</p></div>
             <div><span>Cleanup</span><strong>Tracked only</strong><p>Only obsolete outputs recorded by the previous manifest are removed.</p></div>
           </div>
           <h3>Semantic cache revisions</h3>
-          <p>Set <code>cache.key</code> when renderer behavior changes without a directly tracked source change. The key participates in every fingerprint and appears in human-readable and JSON summaries. Preset configs supply their own <code>preset-v2</code> key automatically.</p>
+          <p>Set <code>cache.key</code> when renderer behavior changes without a directly tracked source change. The key participates in every fingerprint and appears in human-readable and JSON summaries. Preset configs supply their own <code>preset-v{PRESET_VERSION}</code> key automatically.</p>
           <pre tabindex="0" aria-label="Code example"><code>{cacheExample}</code></pre>
           <p>Output and manifest paths remain constrained to the project root. Commit the manifest with committed images; ignore both when images are CI-only artifacts. Use <code>santi-og check</code> for verification and <code>santi-og compare</code> for non-destructive visual reports.</p>
         </section>
 
         <section id="cli">
-          <span class="docs-section-number">11</span>
+          <span class="docs-section-number">{sectionNumber('cli')}</span>
           <h2>CLI reference</h2>
           <pre tabindex="0" aria-label="Code example"><code>{cliExample}</code></pre>
           <div class="docs-table-wrap" tabindex="0" role="region" aria-label="Reference table">
@@ -545,7 +728,7 @@ quality check --only santi-og`
                 <tr><td><code>audit</code></td><td>Validate final built HTML, social images, route manifests, and required schema types.</td></tr>
                 <tr><td><code>inspect &lt;url&gt;</code></td><td>Analyze deployed or localhost metadata and social images; add <code>--open</code> for a local browser report.</td></tr>
                 <tr><td><code>migrate --report</code></td><td>Inventory cards, outputs, local renderer modules, and remaining custom responsibilities.</td></tr>
-                <tr><td><code>upgrade --to</code></td><td>Update package dependencies, pnpm catalogs, and release-age exclusions.</td></tr>
+                <tr><td><code>upgrade --to</code></td><td>Update dependencies and pnpm catalogs. Preview with <code>--dry-run</code>. Release-age settings stay intact unless you request an exact-version exception with <code>--allow-new-release</code>.</td></tr>
                 <tr><td><code>--json</code></td><td>Print machine-readable generation, check, comparison, inspection, migration, or upgrade results.</td></tr>
                 <tr><td><code>--threshold</code></td><td>Fail when the changed-pixel ratio exceeds the accepted value, or whenever an output is missing or changes dimensions.</td></tr>
                 <tr><td><code>--config, -c</code></td><td>Use a specific config file or package directory.</td></tr>
@@ -577,7 +760,7 @@ quality check --only santi-og`
         </section>
 
         <section id="config-reference">
-          <span class="docs-section-number">12</span>
+          <span class="docs-section-number">{sectionNumber('config-reference')}</span>
           <h2>Config reference</h2>
           <div class="docs-table-wrap" tabindex="0" role="region" aria-label="Reference table">
             <table>
@@ -603,7 +786,7 @@ quality check --only santi-og`
         <section class="docs-next">
           <span class="kicker">Migration guide</span>
           <h2>Upgrading from 1.x?</h2>
-          <p>Keep your current config, presets, and renderers. After upgrading, run <code>pnpm exec santi-og generate</code> once to refresh cached cards and versioned image URLs. Rebuild your site with the updated manifest.</p>
+          <p>Preview workspace edits before installing. Check for duplicate routes and run <code>pnpm exec santi-og compare</code> against existing cards before generation. Review font and rendering changes, regenerate, then rebuild your site with the refreshed manifest.</p>
           <ButtonLink class="button" variant="unstyled" href="https://github.com/santi020k/og/blob/main/packages/og/docs/migrating-existing-projects.md" showArrow>Read the migration guide</ButtonLink>
           <BackToTop class="docs-back-to-top"><Icon name="arrow-up" /> Back to top</BackToTop>
         </section>

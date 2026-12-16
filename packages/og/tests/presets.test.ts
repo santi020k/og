@@ -17,7 +17,7 @@ import {
   type PresetCardData
 } from '../src/presets.js'
 import { createMigrationReport } from '../src/report.js'
-import { wrapMeasuredText } from '../src/typography.js'
+import { createFontLoader, wrapMeasuredText } from '../src/typography.js'
 
 const directories: string[] = []
 
@@ -66,7 +66,7 @@ describe('preset renderer', () => {
     })
   })
 
-  it.each(['simple', 'article', 'docs', 'product'] as const)(
+  it.each(['simple', 'article', 'code', 'docs', 'product', 'profile'] as const)(
     'scales the complete %s layout to smaller output dimensions deterministically',
     async variant => {
       const renderer = createPresetRenderer({ brand: { domain: 'example.com', name: 'Example' } })
@@ -504,11 +504,14 @@ describe('preset renderer', () => {
       width: 1200
     })
 
-    expect(output).toContain('>Write it once. Ship it</text>')
+    if (typeof output !== 'string') throw new Error('Expected SVG output.')
 
-    expect(output).toContain('>in any framework.</text>')
+    const font = (await createFontLoader()('/tmp', output)).style(750)
+    const lines = [...output.matchAll(/<text x="72"[^>]*font-size="(\d+)" font-weight="750"[^>]*>([^<]*)<\/text>/gu)]
 
-    expect(output).not.toContain('>Write it once. Ship it in</text>')
+    expect(lines.map(line => line[2]).join(' ')).toBe('Write it once. Ship it in any framework.')
+
+    for (const line of lines) expect(72 + font.measure(line[2] ?? '', Number(line[1]))).toBeLessThan(752)
   })
 
   it('keeps joined emoji graphemes intact while splitting long tokens', () => {
@@ -517,8 +520,6 @@ describe('preset renderer', () => {
 
     const lines = wrapMeasuredText({
       font: {
-        css: '',
-        family: 'Test',
         measure: value => [...segmenter.segment(value)].length
       },
       fontSize: 1,

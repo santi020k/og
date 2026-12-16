@@ -159,6 +159,39 @@ Body
 })
 
 describe('route manifests and built-site audits', () => {
+  test.each(['/docs', '/docs/', 'docs?preview=1', '/docs/#intro'])('rejects ambiguous route %s', pathname => {
+    expect(() => createRouteManifest([
+      { data: {}, output: 'first.webp', route: { pathname: '/docs' } },
+      { data: {}, output: 'second.webp', route: { pathname } }
+    ])).toThrow(`Duplicate OG route: ${pathname}`)
+  })
+
+  test('preserves published keys and finds common route forms without scanning the manifest', () => {
+    const manifest = createRouteManifest([
+      { data: {}, output: 'docs.webp', route: { pathname: '/docs/' } },
+      { data: {}, output: 'guide.webp', route: { pathname: '/guide' } },
+      { data: {}, output: 'news.webp', route: { pathname: 'news' } }
+    ])
+
+    expect(Object.keys(manifest.routes)).toEqual(['/docs/', '/guide', 'news'])
+
+    const routes = new Proxy(manifest.routes, {
+      ownKeys() {
+        throw new Error('A direct route lookup should not enumerate every route.')
+      }
+    })
+
+    expect(getRouteManifestImage({ ...manifest, routes }, '/docs?preview=1')?.output).toBe('docs.webp')
+
+    expect(getRouteManifestImage({ ...manifest, routes }, '/guide/#intro')?.output).toBe('guide.webp')
+
+    expect(getRouteManifestImage({ ...manifest, routes }, 'news')?.output).toBe('news.webp')
+
+    expect(getRouteManifestImage(manifest, '/news/')?.output).toBe('news.webp')
+
+    expect(getRouteManifestImage(manifest, 'constructor')).toBeUndefined()
+  })
+
   test('map every format and validate built metadata and image files', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'santi-og-audit-'))
     const dist = path.join(root, 'dist')

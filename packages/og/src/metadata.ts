@@ -63,6 +63,10 @@ export interface PageMetadata {
   robots?: PageRobotsMetadata
   /** JSON-LD @type values that the built page audit should require. */
   schemaTypes?: readonly string[]
+  /** Optional copy shared by Open Graph, X and default card data. */
+  socialDescription?: string
+  /** A complete social title, without the document title template. */
+  socialTitle?: string
   title: string
   twitter?: PageTwitterMetadata
   type?: PageOpenGraphType
@@ -99,6 +103,8 @@ export interface ResolvedPageMetadata {
   robots: Required<PageRobotsMetadata>
   siteName?: string
   siteUrl: string
+  socialDescription?: string
+  socialTitle?: string
   title: string
   twitter: Required<Pick<PageTwitterMetadata, 'card'>> & Omit<PageTwitterMetadata, 'card'>
   type: PageOpenGraphType
@@ -245,6 +251,14 @@ export const definePageMetadata = <T extends PageMetadata>(page: T): T => {
 
   assertText(page.description, 'description')
 
+  if (page.socialDescription !== undefined) assertText(page.socialDescription, 'socialDescription')
+
+  if (page.socialTitle !== undefined) assertText(page.socialTitle, 'socialTitle')
+
+  if (page.type !== undefined && !['article', 'profile', 'website'].includes(page.type)) {
+    throw new Error('Open Graph type must be article, profile or website.')
+  }
+
   if (page.image) assertText(page.image.alt, 'image.alt')
 
   return page
@@ -308,6 +322,8 @@ export const resolvePageMetadata = (
     },
     ...(options.siteName ? { siteName: options.siteName } : {}),
     siteUrl: siteUrl.href,
+    ...(page.socialDescription ? { socialDescription: page.socialDescription } : {}),
+    ...(page.socialTitle ? { socialTitle: page.socialTitle } : {}),
     title: applyTitleTemplate(page.title, options.titleTemplate),
     twitter: {
       card: twitter.card ?? (image ? 'summary_large_image' : 'summary'),
@@ -335,6 +351,8 @@ export const createMetaTags = (
   options: SiteMetadataOptions
 ): MetadataTag[] => {
   const metadata = resolvePageMetadata(page, options)
+  const socialTitle = metadata.socialTitle ?? metadata.title
+  const socialDescription = metadata.socialDescription ?? metadata.description
 
   const tags: MetadataTag[] = [
     { content: metadata.title, tag: 'title' },
@@ -353,8 +371,8 @@ export const createMetaTags = (
 
   tags.push(
     metaProperty('og:type', metadata.type),
-    metaProperty('og:title', metadata.title),
-    metaProperty('og:description', metadata.description),
+    metaProperty('og:title', socialTitle),
+    metaProperty('og:description', socialDescription),
     metaProperty('og:url', metadata.canonical),
     metaProperty('og:locale', metadata.locale)
   )
@@ -403,8 +421,8 @@ export const createMetaTags = (
   tags.push(
     metaName('twitter:card', metadata.twitter.card),
     metaName('twitter:url', metadata.canonical),
-    metaName('twitter:title', metadata.title),
-    metaName('twitter:description', metadata.description)
+    metaName('twitter:title', socialTitle),
+    metaName('twitter:description', socialDescription)
   )
 
   if (metadata.twitter.site) tags.push(metaName('twitter:site', metadata.twitter.site))
@@ -434,7 +452,7 @@ export function createPageCard<T>(
 
   const data = options.data ?
     options.data(page) :
-    { description: page.description, title: page.title }
+    { description: page.socialDescription ?? page.description, title: page.socialTitle ?? page.title }
 
   const height = options.height ?? page.image?.height
   const width = options.width ?? page.image?.width

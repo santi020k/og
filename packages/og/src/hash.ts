@@ -62,46 +62,51 @@ const sourceIdentity = (sourcePath: string, root: string): string => {
   const relative = path.relative(root, sourcePath)
   const outsideRoot = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
 
-  // Keep external files distinct without making their identity depend on the checkout.
+  // Files outside the chosen identity root retain their absolute identity.
   return outsideRoot ?
     `external:${sourcePath.split(path.sep).join('/')}` :
     `project:${relative.split(path.sep).join('/')}`
 }
 
-export const hashValues = async (
-  values: readonly unknown[],
-  sourcePaths: readonly string[],
-  root: string
-): Promise<string> => {
-  const hash = createHash('sha256')
-
-  for (const value of values) {
-    hash.update(stableStringify(value))
-
-    hash.update('\0')
-  }
-
-  const sources = [...new Set(sourcePaths.map(sourcePath => path.resolve(root, sourcePath)))]
-    .map(sourcePath => ({ identity: sourceIdentity(sourcePath, root), sourcePath }))
-    .sort((left, right) => {
-      if (left.identity < right.identity) return -1
-
-      return left.identity > right.identity ? 1 : 0
-    })
-
-  for (const { identity, sourcePath } of sources) {
-    hash.update(identity)
-
-    hash.update('\0')
-
-    hash.update(await readFile(sourcePath))
-
-    hash.update('\0')
-  }
-
-  return hash.digest('hex')
-}
-
 export const hashBuffer = (value: Buffer | string | Uint8Array): string => (
   createHash('sha256').update(value).digest('hex')
 )
+
+export type Fingerprint = (
+  values: readonly unknown[],
+  sourcePaths: readonly string[]
+) => Promise<string>
+
+/** Share in-flight reads and retain only their digests for the duration of one generation. */
+export const createFingerprint = (root: string, sourceRoot: string): Fingerprint => {
+  const identityRoot = path.resolve(root, sourceRoot)
+  const digests = new Map<string, Promise<string>>()
+
+  return async (values, sourcePaths) => {
+    const hash = createHash('sha256')
+
+    for (const value of values) hash.update(stableStringify(value)).update('\0')
+
+    const sources = [...new Set(sourcePaths.map(sourcePath => path.resolve(root, sourcePath)))]
+      .map(sourcePath => ({ identity: sourceIdentity(sourcePath, identityRoot), sourcePath }))
+      .sort((left, right) => {
+        if (left.identity < right.identity) return -1
+
+        return left.identity > right.identity ? 1 : 0
+      })
+
+    for (const { identity, sourcePath } of sources) {
+      let digest = digests.get(sourcePath)
+
+      if (!digest) {
+        digest = readFile(sourcePath).then(hashBuffer)
+
+        digests.set(sourcePath, digest)
+      }
+
+      hash.update(identity).update('\0').update(await digest).update('\0')
+    }
+
+    return hash.digest('hex')
+  }
+}

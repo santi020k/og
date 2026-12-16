@@ -28,8 +28,7 @@
 </p>
 
 Use `@santi020k/og` with Astro, Next.js, plain Node.js, monorepos, Markdown collections, CMS data,
-or a static array. Start with the `simple`, `article`, `docs`, or `product` preset and add your
-content and brand. The package handles rendering, output paths, content-aware caching, bounded
+or a static array. Start with one of ten presets and seven themes, then add your content and brand. The package handles rendering, output paths, content-aware caching, bounded
 concurrency, safe cleanup, encoding, and CI verification. A custom Sharp or Satori renderer remains
 available when a project needs a unique composition. Framework-neutral metadata helpers reuse the
 same page definition for canonical, Open Graph, X, robots, plain HTML, and Next.js metadata.
@@ -43,20 +42,40 @@ detection and normalized stale-output diagnostics from `santi-og check --json`.
 
 ```bash
 pnpm add -D @santi020k/og
-pnpm exec santi-og init
+pnpm exec santi-og init --preset article --theme paper
 pnpm exec santi-og generate
 ```
 
-The generated `og.config.mjs` starts with the neutral product preset. Replace its sample cards,
-brand, and theme—there is no SVG template to maintain.
+Replace the sample card and brand in the generated `og.config.mjs`. There is no SVG template to
+maintain. Omit the flags to start with the product preset on the midnight theme.
 
 **[Upgrading from 1.x](packages/og/docs/migrating-existing-projects.md#upgrading-from-1x)?**
-Keep your config and renderers. Run generation once after upgrading to refresh the cache and
-any versioned image URLs.
+Preview workspace edits with `upgrade --dry-run`. Review the stricter audit and route checks,
+compare your existing images, then regenerate and rebuild with the refreshed manifest.
+
+## Check a site before deployment
+
+After building the site, run the [launch audit](packages/og/docs/site-metadata-and-auditing.md#block-a-broken-launch)
+against the directory you deploy. Supply the production URL even when running locally.
+
+```bash
+pnpm exec santi-og audit --site dist --site-url https://example.com --launch
+```
+
+The command exits with an error for missing pages, blocked crawling, mismatched canonical or
+social URLs, broken local cards and missing sitemap coverage. Add `--fail-on-warnings` to enforce
+snippet budgets and other recommendations. The [website config](apps/web/og.audit.config.mjs)
+runs both checks on every build.
 
 ## Visual examples
 
-See all four presets rendered with real package output in the
+| Article | Code |
+| --- | --- |
+| ![Article preset](apps/web/public/og/presets/article.webp) | ![Code preset](apps/web/public/og/presets/code.webp) |
+| **Cover** | **Stats** |
+| ![Cover preset](apps/web/public/og/presets/cover.webp) | ![Stats preset](apps/web/public/og/presets/stats.webp) |
+
+See every preset, theme, and size rendered with real package output in the
 [live gallery](https://og.santi020k.com/#examples), then open the
 [example-led documentation](https://og.santi020k.com/docs/) to copy a preset, portable metadata, Markdown content,
 Sharp, or Satori configuration. The [package guide](packages/og/README.md) also covers static

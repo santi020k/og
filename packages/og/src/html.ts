@@ -1,0 +1,128 @@
+import { type DefaultTreeAdapterTypes, parse } from 'parse5'
+
+type Attributes = Readonly<Record<string, string>>
+
+export interface ParsedHtml {
+  h1Count: number
+  invalidSchemas: number
+  language?: string
+  links: Attributes[]
+  metaTags: Attributes[]
+  schemaTypes: string[]
+  titles: string[]
+}
+
+const textContent = (element: DefaultTreeAdapterTypes.Element): string => (
+  element.childNodes.map(child => 'value' in child ? child.value : '').join('').trim()
+)
+
+const attributes = (element: DefaultTreeAdapterTypes.Element): Attributes => (
+  Object.fromEntries(element.attrs.map(({ name, value }) => [name, value.trim()]))
+)
+
+const collectSchemaTypes = (source: string, types: Set<string>): boolean => {
+  let root: unknown
+
+  try {
+    root = JSON.parse(source)
+  } catch {
+    return false
+  }
+
+  if (!root || typeof root !== 'object') return false
+
+  const pending: unknown[] = [root]
+
+  while (pending.length > 0) {
+    const node = pending.pop()
+
+    if (!node || typeof node !== 'object') continue
+
+    if ('@type' in node) {
+      const type = node['@type']
+      const values: unknown[] = Array.isArray(type) ? type : [type]
+
+      for (const value of values) {
+        if (typeof value === 'string' && value.trim()) types.add(value.trim())
+      }
+    }
+
+    for (const value of Object.values(node)) pending.push(value)
+  }
+
+  return true
+}
+
+/** Read real head elements in source order. JSON-LD may also appear in the body. */
+export const parseHtml = (source: string): ParsedHtml => {
+  const parsed: ParsedHtml = { h1Count: 0, invalidSchemas: 0, links: [], metaTags: [], schemaTypes: [], titles: [] }
+  const types = new Set<string>()
+  const pending = parse(source).childNodes.reverse()
+
+  while (pending.length > 0) {
+    const node = pending.pop()
+
+    if (!node || !('tagName' in node)) continue
+
+    for (let index = node.childNodes.length - 1; index >= 0; index -= 1) {
+      const child = node.childNodes[index]
+
+      if (child) pending.push(child)
+    }
+
+    if (node.tagName === 'html') {
+      const language = attributes(node).lang
+
+      if (language) parsed.language = language
+    }
+
+    if (node.tagName === 'h1') parsed.h1Count += 1
+
+    if (node.tagName === 'script' && attributes(node).type?.toLowerCase() === 'application/ld+json' &&
+      !collectSchemaTypes(textContent(node), types)) parsed.invalidSchemas += 1
+
+    if (node.parentNode?.nodeName !== 'head') continue
+
+    if (node.tagName === 'title') parsed.titles.push(textContent(node))
+
+    if (node.tagName === 'link') parsed.links.push(attributes(node))
+
+    if (node.tagName === 'meta') parsed.metaTags.push(attributes(node))
+  }
+
+  parsed.schemaTypes = [...types].sort()
+
+  return parsed
+}
+
+const metaKey = (tag: Attributes): string | undefined => (tag.property ?? tag.name)?.toLowerCase()
+
+export const metaValues = (parsed: ParsedHtml, key: string): string[] => (
+  parsed.metaTags.filter(tag => metaKey(tag) === key).map(tag => tag.content ?? '')
+)
+
+export const meta = (parsed: ParsedHtml, key: string): string | undefined => (
+  parsed.metaTags.find(tag => metaKey(tag) === key)?.content
+)
+
+export const canonicals = (parsed: ParsedHtml): Attributes[] => (
+  parsed.links.filter(tag => tag.rel?.toLowerCase().split(/\s+/u).includes('canonical'))
+)
+
+export const robotsContent = (parsed: ParsedHtml): string => metaValues(parsed, 'robots').filter(Boolean).join(', ')
+
+export const blocksIndexing = (robots: string): boolean => (
+  robots.toLowerCase().replaceAll(/:\s+/gu, ':').split(/[,\s]+/u).some(token => token === 'noindex' || token === 'none')
+)
+
+export const recordWithPrefix = (parsed: ParsedHtml, prefix: string): Attributes => {
+  const values: Record<string, string> = {}
+
+  for (const tag of parsed.metaTags) {
+    const key = metaKey(tag)
+
+    if (key?.startsWith(prefix)) values[key] ??= tag.content ?? ''
+  }
+
+  return values
+}

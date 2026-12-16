@@ -1,7 +1,7 @@
 ---
 import MetadataHead from '@santi020k/og/astro/head'
 import { composeJsonLd, defineSchema, serializeJsonLd } from '@santi020k/og/schema'
-import manifest from '../../public/og/manifest.json'
+import { socialImage } from '../og-manifest'
 import { pages, site } from '../../site.mjs'
 
 interface Props {
@@ -13,8 +13,7 @@ const { description, title } = Astro.props
 const pathname = Astro.url.pathname
 const definition = Object.values(pages).find(page => page.pathname === pathname)
 if (!definition) throw new Error(`Missing page metadata for ${pathname}`)
-const route = Object.values(manifest.routes).find(route => route.pathname === pathname)
-const image = route?.images.find(image => image.primary)
+const image = socialImage(pathname)
 if (!image?.url) throw new Error(`Missing generated social card for ${pathname}`)
 const page = site.page({ ...definition, description, title, image: { ...definition.image, url: image.url } })
 const canonical = new URL(page.pathname, site.options.siteUrl)

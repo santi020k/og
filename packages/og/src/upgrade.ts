@@ -1,9 +1,14 @@
-import { access, glob, readFile, writeFile } from 'node:fs/promises'
+import { access, glob, readFile, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
+import { type Document, isAlias, isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml'
+
+import { resolveInside } from './paths.js'
 
 const dependencyFields = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const
+const packageName = '@santi020k/og'
+const workspaceFile = 'pnpm-workspace.yaml'
+const exclusionKey = 'minimumReleaseAgeExclude'
 
 export interface UpgradeChange {
   file: string
@@ -13,6 +18,7 @@ export interface UpgradeChange {
 
 export interface UpgradeResult {
   changes: readonly UpgradeChange[]
+  dryRun?: true
   packageManager: 'npm' | 'pnpm' | 'yarn'
   version: string
 }
@@ -23,42 +29,146 @@ interface UpgradePlan {
   version: string
 }
 
+interface Workspace {
+  document: Document
+  source: string
+}
+
+interface Edit {
+  start: number
+  end: number
+  text: string
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
 )
 
-const updateDependency = (
-  dependencies: Record<string, unknown>,
-  file: string,
-  plan: UpgradePlan
-): void => {
-  const previous = dependencies['@santi020k/og']
-
-  if (typeof previous !== 'string' || previous.startsWith('catalog:')) return
+const needsUpdate = (previous: unknown, file: string, plan: UpgradePlan): boolean => {
+  if (typeof previous !== 'string' || previous.startsWith('catalog:')) return false
 
   plan.found = true
 
-  if (previous === plan.version) return
-
-  dependencies['@santi020k/og'] = plan.version
+  if (previous === plan.version) return false
 
   plan.changes.push({ file, from: previous, to: plan.version })
+
+  return true
 }
 
-const updateYamlCatalogs = (value: unknown, plan: UpgradePlan): void => {
-  if (Array.isArray(value)) {
-    value.forEach(entry => {
-      updateYamlCatalogs(entry, plan)
-    })
+const readWorkspace = async (root: string): Promise<Workspace | undefined> => {
+  const source = await readFile(path.join(root, workspaceFile), 'utf8').catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
 
-    return
+    throw error
+  })
+
+  if (source === undefined) return undefined
+
+  const document = parseDocument(source)
+
+  if (document.errors[0]) throw document.errors[0]
+
+  return { document, source }
+}
+
+const exactVersion = (version: string): boolean => {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z0-9.-]+))?(?:\+([a-zA-Z0-9.-]+))?$/u.exec(version)
+
+  if (!match) return false
+
+  const [, major, minor, patch, prerelease, build] = match
+  const identifiers = [major, minor, patch, ...(prerelease?.split('.') ?? [])]
+
+  return identifiers.every(value => value && !/^0\d+$/u.test(value)) && !build?.split('.').includes('')
+}
+
+const catalogEdits = ({ document }: Workspace, plan: UpgradePlan): Edit[] => {
+  const edits: Edit[] = []
+  const named = document.get('catalogs')
+  const catalogs = [document.get('catalog'), ...(isMap(named) ? named.items.map(pair => pair.value) : [])]
+
+  for (const catalog of catalogs) {
+    if (!isMap(catalog)) continue
+
+    const node: unknown = catalog.get(packageName, true)
+
+    if (!isNode(node) || !node.range) continue
+
+    // A version shared through an alias belongs to its other users too. Edit only the OG reference.
+    const version = isAlias(node) ? node.resolve(document) : node
+
+    if (!isScalar(version) || !needsUpdate(version.value, workspaceFile, plan)) continue
+
+    const [start, end] = node.range
+    let text = JSON.stringify(plan.version)
+
+    if (version.type === 'QUOTE_SINGLE') text = `'${plan.version.replaceAll(/'/gu, '\'\'')}'`
+    else if (version.type === 'PLAIN' && exactVersion(plan.version)) text = plan.version
+
+    edits.push({ end, start, text })
   }
 
-  if (!isRecord(value)) return
+  return edits
+}
 
-  updateDependency(value, 'pnpm-workspace.yaml', plan)
+const releaseException = ({ document, source }: Workspace, plan: UpgradePlan): Edit | undefined => {
+  const excluded = document.get(exclusionKey, true)
+  const target = `${packageName}@${plan.version}`
 
-  for (const entry of Object.values(value)) updateYamlCatalogs(entry, plan)
+  if (excluded !== undefined) {
+    if (!isSeq(excluded)) throw new Error(`${exclusionKey} must be a list in ${workspaceFile}.`)
+
+    if (excluded.items.some(item => isScalar(item) && (item.value === target || item.value === packageName))) {
+      return undefined
+    }
+  }
+
+  const settings = document.contents
+
+  if (!isMap(settings)) throw new Error(`${workspaceFile} must contain a mapping.`)
+
+  const range = excluded ? excluded.range : settings.range
+
+  if (!range) {
+    throw new Error(`Cannot add ${exclusionKey} to ${workspaceFile}.`)
+  }
+
+  plan.changes.push({ file: workspaceFile, from: '(not excluded)', to: target })
+
+  const [start, end] = range
+  const entry = JSON.stringify(target)
+
+  if (excluded ? excluded.flow : settings.flow) {
+    const item = excluded ? entry : `${exclusionKey}: [${entry}]`
+    const count = excluded ? excluded.items.length : settings.items.length
+    const text = count ? `${item}, ` : item
+
+    return { end: start + 1, start: start + 1, text }
+  }
+
+  const newline = source.includes('\r\n') ? '\r\n' : '\n'
+  const indent = source.slice(source.lastIndexOf('\n', start - 1) + 1, start)
+  const item = excluded ? `- ${entry}` : `${exclusionKey}:${newline}${indent}  - ${entry}`
+  const line = `${indent}${item}`
+  const text = source[end - 1] === '\n' ? `${line}${newline}` : `${newline}${line}`
+
+  return { end, start: end, text }
+}
+
+// Edit only the parsed scalar ranges so comments and unrelated workspace settings survive byte for byte.
+const editWorkspace = (source: string, edits: Edit[]): string => {
+  let result = source
+
+  for (const { start, end, text } of edits.sort((left, right) => right.start - left.start)) {
+    result = result.slice(0, start) + text + result.slice(end)
+  }
+
+  const parsed = parseDocument(result)
+
+  if (parsed.errors[0]) throw parsed.errors[0]
+
+  return result
 }
 
 const fileExists = async (filePath: string): Promise<boolean> => {
@@ -136,86 +246,81 @@ const discoverPackageManifests = async (
 }
 
 export const upgradeProject = async (parameters: {
+  /** Add an exception to the pnpm minimum release age for this exact version only. */
+  allowNewRelease?: boolean
+  /** Report the changes without writing files. */
+  dryRun?: boolean
   root?: string
   version: string
 }): Promise<UpgradeResult> => {
-  const root = path.resolve(parameters.root ?? process.cwd())
+  const { allowNewRelease, dryRun, version } = parameters
+
+  if (!version.trim() || /[\r\n]/u.test(version)) throw new Error('An upgrade target is required.')
+
+  if (allowNewRelease && !exactVersion(version)) {
+    throw new Error('--allow-new-release requires an exact version such as 2.0.0.')
+  }
+
+  const root = await realpath(parameters.root ?? process.cwd())
   const packagePath = path.join(root, 'package.json')
   const manifest: unknown = JSON.parse(await readFile(packagePath, 'utf8'))
 
   if (!isRecord(manifest)) throw new TypeError(`${packagePath} must contain a JSON object.`)
 
   const manager = await packageManager(manifest, root)
-  let pnpmWorkspace: Record<string, unknown> | undefined
+  const workspace = manager === 'pnpm' ? await readWorkspace(root) : undefined
+
+  if (allowNewRelease && !workspace) throw new Error(`--allow-new-release requires ${workspaceFile}.`)
+
   const patterns = workspacePatterns(manifest)
+  const settings: unknown = workspace?.document.toJS()
 
-  if (manager === 'pnpm') {
-    try {
-      const parsed: unknown = parseYaml(await readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf8'))
-
-      if (isRecord(parsed)) {
-        pnpmWorkspace = parsed
-
-        if (Array.isArray(parsed.packages)) {
-          patterns.push(...parsed.packages.filter((value): value is string => typeof value === 'string'))
-        }
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
+  if (isRecord(settings) && Array.isArray(settings.packages)) {
+    patterns.push(...settings.packages.filter((value): value is string => typeof value === 'string'))
   }
 
-  const changes: UpgradeChange[] = []
-  const plan: UpgradePlan = { changes, found: false, version: parameters.version }
+  const plan: UpgradePlan = { changes: [], found: false, version }
+  const writes = new Map<string, string>()
   const packageFiles = await discoverPackageManifests(root, patterns)
 
   for (const relative of packageFiles) {
-    const filePath = path.resolve(root, relative)
+    const filePath = resolveInside(root, relative, 'workspace manifest')
     const packageManifest: unknown = relative === 'package.json' ? manifest : JSON.parse(await readFile(filePath, 'utf8'))
 
     if (!isRecord(packageManifest)) throw new TypeError(`${filePath} must contain a JSON object.`)
 
-    const before = changes.length
+    const before = plan.changes.length
 
     for (const field of dependencyFields) {
       const dependencies = packageManifest[field]
 
-      if (isRecord(dependencies)) updateDependency(dependencies, relative, plan)
+      if (isRecord(dependencies) && needsUpdate(dependencies[packageName], relative, plan)) {
+        dependencies[packageName] = version
+      }
     }
 
-    if (changes.length === before) continue
-
-    await writeFile(filePath, `${JSON.stringify(packageManifest, null, 2)}\n`)
+    if (plan.changes.length > before) writes.set(filePath, `${JSON.stringify(packageManifest, null, 2)}\n`)
   }
 
-  if (pnpmWorkspace) {
-    const workspacePath = path.join(root, 'pnpm-workspace.yaml')
-
-    updateYamlCatalogs(pnpmWorkspace.catalog, plan)
-
-    updateYamlCatalogs(pnpmWorkspace.catalogs, plan)
-
-    const excluded = pnpmWorkspace.minimumReleaseAgeExclude
-    const needsUpgrade = changes.length > 0
-
-    if (needsUpgrade && Array.isArray(excluded) && !excluded.includes('@santi020k/og')) {
-      excluded.push('@santi020k/og')
-
-      changes.push({ file: 'pnpm-workspace.yaml', from: '(not excluded)', to: '@santi020k/og' })
-    } else if (needsUpgrade && pnpmWorkspace.minimumReleaseAge !== undefined && excluded === undefined) {
-      pnpmWorkspace.minimumReleaseAgeExclude = ['@santi020k/og']
-
-      changes.push({ file: 'pnpm-workspace.yaml', from: '(not excluded)', to: '@santi020k/og' })
-    }
-
-    if (changes.some(change => change.file === 'pnpm-workspace.yaml')) {
-      await writeFile(workspacePath, stringifyYaml(pnpmWorkspace, { lineWidth: 100 }))
-    }
-  }
+  const edits = workspace ? catalogEdits(workspace, plan) : []
 
   if (!plan.found) {
     throw new Error('No @santi020k/og dependency or pnpm catalog entry was found.')
   }
 
-  return { changes, packageManager: manager, version: parameters.version }
+  if (workspace) {
+    const exception = allowNewRelease ? releaseException(workspace, plan) : undefined
+
+    if (exception) edits.push(exception)
+
+    if (edits.length) writes.set(path.join(root, workspaceFile), editWorkspace(workspace.source, edits))
+  }
+
+  for (const file of writes.keys()) resolveInside(root, await realpath(file), 'workspace file')
+
+  if (!dryRun) {
+    for (const [file, contents] of writes) await writeFile(file, contents)
+  }
+
+  return { changes: plan.changes, ...(dryRun ? { dryRun: true } : {}), packageManager: manager, version }
 }

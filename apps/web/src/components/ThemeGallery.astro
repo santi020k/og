@@ -1,0 +1,22 @@
+---
+import { themeNames } from '../../presets.mjs'
+
+interface Props {
+  optionsHref?: string
+}
+
+const { optionsHref } = Astro.props
+---
+
+<ul class="theme-gallery">
+  {themeNames.map(theme => (
+    <li>
+      <img src={`/og/themes/${theme}.webp`} width="1200" height="630" loading="lazy" alt={`Article preset in the ${theme} theme`} />
+      <code>theme: '{theme}'</code>
+    </li>
+  ))}
+  <li class="theme-gallery__custom">
+    <p><strong>Or bring your own.</strong> Set any of <code>accent</code>, <code>background</code>, <code>foreground</code>, <code>muted</code>, and <code>panel</code>.</p>
+    {optionsHref && <a class="text-link" href={optionsHref}>Theme options <span aria-hidden="true">→</span></a>}
+  </li>
+</ul>
