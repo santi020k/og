@@ -8,6 +8,7 @@ import type {
   AuditSiteRule,
   AuditSiteRuleContext
 } from './audit.js'
+import { normalizeRoute } from './audit-routes.js'
 import type { PageAlternateMetadata } from './metadata.js'
 
 export interface SitemapAuditRuleOptions {
@@ -72,14 +73,6 @@ export interface StandardAuditRules {
 const standardRule = (name: keyof StandardAuditRulesOptions, run: AuditSiteRule): AuditSiteRule => (
   Object.assign(run, { standardRule: name })
 )
-
-const normalizeRoute = (value: string): string => {
-  const pathname = value.split(/[?#]/u)[0] ?? '/'
-
-  if (pathname === '/') return pathname
-
-  return pathname.endsWith('/') || path.posix.extname(pathname) ? pathname : `${pathname}/`
-}
 
 const issue = (
   file: string,

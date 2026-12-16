@@ -6,6 +6,7 @@ import { readableOn, resolveTheme } from '../src/preset-themes.js'
 import {
   createPresetRenderer,
   type PresetCardData,
+  type PresetLayout,
   type PresetRendererOptions,
   presetThemes,
   presetVariants
@@ -274,5 +275,63 @@ describe('code snippets', () => {
     expect(kinds('this.#count')).toEqual([['this', 'keyword'], ['.#', 'punctuation'], ['count', 'plain']])
 
     expect(kinds('# install')).toEqual([['# install', 'comment']])
+  })
+})
+
+describe('tight copy', () => {
+  it('marks copy as shortened when a long word was split before the lost text', () => {
+    const font = { measure: (value: string) => value.length }
+    const lines = wrapMeasuredText({ font, fontSize: 1, maximumLines: 4, maximumWidth: 2, value: 'aaaaaaaa  aa' })
+
+    expect(lines).toEqual(['aa', 'aa', 'aa', 'a…'])
+  })
+
+  it('shrinks a range of days instead of cutting it', async () => {
+    const event = { day: '24–26', month: 'Oct' }
+
+    expect(copy(await renderSvg({ event, title: 'Summit', variant: 'event' }))).toContain('24–26')
+  })
+
+  it('gives up supporting copy before overflowing its region', async () => {
+    const title = 'A long title '.repeat(20)
+
+    const layout = (bottom: number): PresetLayout => ({
+      footer: false,
+      header: false,
+      render: ({ copy: draw }) => draw({ bottom, top: 136, width: 1056, x: 72 })
+    })
+
+    const svg = await renderSvg({ description: 'gyp', layout: 'tight', title }, {
+      layouts: {
+        tight: layout(360)
+      }
+    })
+
+    expect(copy(svg)).toContain('gyp')
+
+    const tight = await renderSvg({ description: 'gyp', layout: 'tight', title }, {
+      layouts: {
+        tight: layout(240)
+      }
+    })
+
+    const baselines = [...tight.matchAll(/<text x="[^"]+" y="([^"]+)"/gu)].map(match => Number(match[1]))
+
+    expect(copy(tight)).not.toContain('gyp')
+
+    expect(Math.max(...baselines)).toBeLessThan(240)
+  })
+
+  it('loads the uppercase initial of the configured brand', async () => {
+    const draw = async (data: PresetCardData, brand: string) => {
+      const output = await createPresetRenderer({ brand: { name: brand } })(data, context('png'))
+
+      return sharp(output as Buffer).extract({ height: 90, left: 60, top: 40, width: 70 }).raw().toBuffer()
+    }
+
+    const configured = await draw({ title: 'Hello' }, 'при')
+    const perCard = await draw({ brand: { name: 'при' }, title: 'Hello' }, 'Other')
+
+    expect(configured.equals(perCard)).toBe(true)
   })
 })

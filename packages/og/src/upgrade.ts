@@ -1,7 +1,7 @@
 import { access, glob, readFile, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { type Document, isAlias, isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml'
+import { type Alias, type Document, isAlias, isMap, isNode, isScalar, isSeq, parseDocument, type Scalar, visit } from 'yaml'
 
 import { resolveInside } from './paths.js'
 
@@ -83,10 +83,50 @@ const exactVersion = (version: string): boolean => {
   return identifiers.every(value => value && !/^0\d+$/u.test(value)) && !build?.split('.').includes('')
 }
 
-const catalogEdits = ({ document }: Workspace, plan: UpgradePlan): Edit[] => {
+// Other entries can alias the OG version. Hand its anchor and old value to the first of them.
+const anchorEdits = (
+  { document, source }: Workspace,
+  version: Scalar,
+  replaced: ReadonlySet<unknown>
+): Edit[] => {
+  const start = version.range?.[0]
+
+  if (!version.anchor || start === undefined) return []
+
+  const heirs: Alias[] = []
+
+  visit(document, {
+    Alias: (_key, alias) => {
+      if (!replaced.has(alias) && alias.resolve(document) === version) heirs.push(alias)
+    }
+  })
+
+  const range = heirs[0]?.range
+
+  if (!range) return []
+
+  const anchor = `&${version.anchor}`
+  const anchorStart = source.lastIndexOf(anchor, start)
+  const spacing = /^[ \t]*/u.exec(source.slice(anchorStart + anchor.length, start))?.[0] ?? ''
+
+  return [
+    { end: anchorStart + anchor.length + spacing.length, start: anchorStart, text: '' },
+    { end: range[1], start: range[0], text: `${anchor} ${JSON.stringify(version.value)}` }
+  ]
+}
+
+const catalogEdits = (workspace: Workspace, plan: UpgradePlan): Edit[] => {
+  const { document } = workspace
   const edits: Edit[] = []
-  const named = document.get('catalogs')
-  const catalogs = [document.get('catalog'), ...(isMap(named) ? named.items.map(pair => pair.value) : [])]
+  const replaced = new Set<unknown>()
+  const resolve = (node: unknown): unknown => isAlias(node) ? node.resolve(document) : node
+  const named = resolve(document.get('catalogs'))
+
+  // Two catalogs can alias one mapping, which must be edited once.
+  const catalogs = new Set([
+    document.get('catalog'),
+    ...(isMap(named) ? named.items.map(pair => pair.value) : [])
+  ].map(resolve))
 
   for (const catalog of catalogs) {
     if (!isMap(catalog)) continue
@@ -96,7 +136,7 @@ const catalogEdits = ({ document }: Workspace, plan: UpgradePlan): Edit[] => {
     if (!isNode(node) || !node.range) continue
 
     // A version shared through an alias belongs to its other users too. Edit only the OG reference.
-    const version = isAlias(node) ? node.resolve(document) : node
+    const version = resolve(node)
 
     if (!isScalar(version) || !needsUpdate(version.value, workspaceFile, plan)) continue
 
@@ -107,6 +147,12 @@ const catalogEdits = ({ document }: Workspace, plan: UpgradePlan): Edit[] => {
     else if (version.type === 'PLAIN' && exactVersion(plan.version)) text = plan.version
 
     edits.push({ end, start, text })
+
+    replaced.add(node)
+  }
+
+  for (const node of replaced) {
+    if (isScalar(node)) edits.push(...anchorEdits(workspace, node, replaced))
   }
 
   return edits

@@ -78,7 +78,15 @@ const rule = createAlternateLinksAuditRule({
 The metadata HTML renderer emits hreflang links, the Next.js adapter emits
 `alternates.languages`, and the rule checks each language against its resolved URL. It detects
 swapped destinations and a missing `x-default` even when two entries share a URL. Language matching
-is case-insensitive. For URL-only checks, keep `expectedHrefs: createLocaleAuditHrefs(localeOptions)`.
+is case-insensitive. For URL-only checks, use `expectedHrefs` instead:
+
+```ts
+import { createLocaleAuditHrefs } from '@santi020k/og/locales'
+
+const urlRule = createAlternateLinksAuditRule({
+  expectedHrefs: createLocaleAuditHrefs(localeOptions),
+})
+```
 
 ## Astro head integration
 
@@ -348,7 +356,9 @@ export default defineAuditConfig({
   turn off repeated description warnings with `requireUniqueDescriptions: false`.
 - **Manifest copy.** Enable `matchManifestMetadata` only when the final title and description
   should match the corresponding fields supplied by the card. This option requires a manifest.
-  Leave it off when the site applies title templates or writes different social copy.
+  It compares the document title and description, not Open Graph or X copy, so it also works with
+  `socialTitle` and `socialDescription`. Leave it off when the site applies title templates or
+  intentionally publishes different document copy.
 - **CI behavior.** Errors fail the command. `failOnWarnings: true` or `--fail-on-warnings` also
   returns exit code 1 and sets `passed` to false for warnings. JSON and SARIF retain the original
   severity. `santi-og inspect` accepts the same warning flag. Use `--launch` with an existing

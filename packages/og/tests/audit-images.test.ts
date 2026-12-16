@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
 import { auditSite } from '../src/audit.js'
+import { createRouteManifest } from '../src/route-manifest.js'
 import { defineSite } from '../src/site.js'
 
 const siteUrl = 'https://example.com'
@@ -42,6 +43,11 @@ const writePage = async (image: string, twitter?: string, pathname = '/'): Promi
 }
 
 const card = (width = 1200, height = 630) => sharp({ create: { background: '#000', channels: 3, height, width } })
+
+const routeManifest = (...pathnames: string[]) => createRouteManifest(
+  pathnames.map(pathname => ({ data: {}, output: 'card.png', route: { pathname } })),
+  { routeManifest: { publicPath: '/' } }
+)
 
 describe('built social images', () => {
   test('recognizes AVIF bytes and flags a mislabeled image', async () => {
@@ -154,5 +160,58 @@ describe('built social images', () => {
       ['/next/', 'image-too-large'],
       ['/next/', 'duplicate-image']
     ])
+  })
+
+  test('finds missing local images and manifest mismatches without a site URL', async () => {
+    const relative = async (image: string) => {
+      await writePage(image)
+
+      const file = path.join(directory, 'index.html')
+
+      await writeFile(file, (await readFile(file, 'utf8')).replaceAll(`${siteUrl}${image}`, image))
+    }
+
+    const manifest = routeManifest('/')
+    const codes = async () => (await auditSite({ directory, manifest })).issues.map(item => item.code)
+
+    await writeFile(path.join(directory, 'card.png'), await card().png().toBuffer())
+
+    await relative('/card.png')
+
+    expect(await codes()).not.toContain('route-card-image-mismatch')
+
+    expect(await codes()).not.toContain('missing-image-file')
+
+    await relative('/missing.png')
+
+    expect(await codes()).toEqual(expect.arrayContaining(['route-card-image-mismatch', 'missing-image-file']))
+
+    await writePage('/card.png')
+
+    expect(await codes()).not.toContain('route-card-image-mismatch')
+  })
+
+  test('checks noindex cards without comparing them to public pages', async () => {
+    await writeFile(path.join(directory, 'card.png'), await card().png().toBuffer())
+
+    await writePage('/card.png')
+
+    await writePage('/card.png', undefined, '/private/')
+
+    const file = path.join(directory, 'private/index.html')
+
+    const audit = async () => (await auditSite({
+      allowNoindexCards: true,
+      directory,
+      manifest: routeManifest('/', '/private/'),
+      requireUniqueImages: true,
+      siteUrl
+    })).issues.map(item => item.code)
+
+    expect(await audit()).toContain('duplicate-image')
+
+    await writeFile(file, (await readFile(file, 'utf8')).replace('<head>', '<head><meta name="robots" content="noindex">'))
+
+    expect(await audit()).not.toContain('duplicate-image')
   })
 })

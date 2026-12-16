@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import path from 'node:path'
 
@@ -371,24 +371,58 @@ const selectItems = async <T>(
   return selection
 }
 
-const cleanTrackedOutputs = async (
-  obsolete: readonly Pick<Destination, 'key' | 'outputPath'>[],
-  root: string,
-  options: GenerateOptions
-): Promise<string[]> => {
-  if (obsolete.length === 0) return []
+interface ObsoleteOutput {
+  entry: OgManifestEntry
+  key: string
+  outputPath: string
+}
+
+const assertCleanable = async (obsolete: readonly ObsoleteOutput[], root: string): Promise<void> => {
+  if (obsolete.length === 0) return
 
   const physicalRoot = await realpath(root)
-  const cleaned: string[] = []
 
   for (const { key, outputPath } of obsolete) {
     const parent = path.dirname(outputPath)
 
     // A retired directory may now link to an active output tree or outside the project.
-    if (await fileExists(parent)) {
-      if (path.relative(physicalRoot, await realpath(parent)) !== path.relative(root, parent)) {
-        throw new Error(`Refusing to clean tracked output through a symbolic link: ${key}`)
-      }
+    if (await fileExists(parent) &&
+      path.relative(physicalRoot, await realpath(parent)) !== path.relative(root, parent)) {
+      throw new Error(`Refusing to clean tracked output through a symbolic link: ${key}`)
+    }
+  }
+}
+
+const fileIdentity = async (filePath: string): Promise<string | undefined> => {
+  if (!await fileExists(filePath)) return undefined
+
+  const { dev, ino } = await stat(filePath, { bigint: true })
+
+  return `${dev}:${ino}`
+}
+
+const cleanTrackedOutputs = async (
+  obsolete: readonly ObsoleteOutput[],
+  activePaths: ReadonlySet<string>,
+  root: string,
+  options: GenerateOptions
+): Promise<string[]> => {
+  if (obsolete.length === 0) return []
+
+  await assertCleanable(obsolete, root)
+
+  // Two spellings of a path can name one file when the filesystem ignores case.
+  const active = new Set(await mapConcurrent([...activePaths], 16, fileIdentity))
+  const cleaned: string[] = []
+
+  for (const { entry, key, outputPath } of obsolete) {
+    const identity = await fileIdentity(outputPath)
+
+    if (identity !== undefined) {
+      if (active.has(identity)) continue
+
+      // Another tool may have replaced the file since it was generated. Remove only our own bytes.
+      if (entry.digest && hashBuffer(await readFile(outputPath)) !== entry.digest) continue
 
       await rm(outputPath, { force: true })
     }
@@ -507,6 +541,7 @@ export const generate = async <T>(
   ).flat()
 
   const fingerprint = createFingerprint(root, cache.sourceRoot)
+  const inputs = new Set([...globalSources, ...workerSources])
   // Source I/O is independent of rendering concurrency. All formats use the same inputs.
   const sourceConcurrency = 16
 
@@ -516,6 +551,8 @@ export const generate = async <T>(
     const cardSources = await expandSources(card.sources, root, label)
     const { renderer } = config
     const rendererFiles = isWorkerRenderer(renderer) ? [] : renderer.sourceFiles?.(card.data) ?? []
+
+    for (const file of [...cardSources, ...rendererFiles]) inputs.add(path.resolve(root, file))
 
     // Keep the renderer's selection distinct even when a shared glob already lists all possible assets.
     const sourceDigest = await withSourceContext(`Unable to fingerprint OG card ${label}`, async () => {
@@ -544,6 +581,8 @@ export const generate = async <T>(
     options,
     root
   }))
+
+  for (const { sourcePath } of preparedAssets) inputs.add(sourcePath)
 
   const prepared: PreparedItem<T>[] = [...preparedCards, ...preparedAssets]
   let publicManifestPath: string | undefined
@@ -587,10 +626,12 @@ export const generate = async <T>(
     for (const { key, entry } of obsolete) nextManifest.entries[key] ??= entry
   }
 
+  // A former output can become an asset source or renderer input. It belongs to the project from then on.
+  const retired = config.clean ? obsolete.filter(({ outputPath }) => !inputs.has(outputPath)) : []
   const selection = await selectItems(prepared, previousManifest.entries, cache.enabled, options)
 
   const stale = [...new Set([
-    ...(config.clean ? obsolete.map(({ key }) => key) : []),
+    ...retired.map(({ key }) => key),
     ...selection.staleOutputs
   ])]
 
@@ -618,18 +659,23 @@ export const generate = async <T>(
     }
   }
 
-  const cleaned = config.clean ? await cleanTrackedOutputs(obsolete, outputRoot, options) : []
+  await assertCleanable(retired, outputRoot)
+
   const concurrency = Math.min(getConcurrency(config, options), Math.max(selection.stale.length, 1))
   const session = createRenderSession(config, root, concurrency)
 
   try {
     const generated = await renderItems(selection.stale, concurrency, session, nextManifest.entries, options)
 
+    if (routeManifest && publicManifestPath) await writeRouteManifest(publicManifestPath, routeManifest)
+
+    // Keep the previous cards until their replacements and public manifest exist. The cache manifest
+    // comes last, so an interrupted run still knows which files are left to clean.
+    const cleaned = await cleanTrackedOutputs(retired, activePaths, outputRoot, options)
+
     await mkdir(path.dirname(manifestPath), { recursive: true })
 
     await writeManifest(manifestPath, nextManifest)
-
-    if (routeManifest && publicManifestPath) await writeRouteManifest(publicManifestPath, routeManifest)
 
     return {
       ...(cache.key ? { cacheKey: cache.key } : {}),

@@ -195,7 +195,7 @@ const renderPresetSvg = async <T extends PresetCardData>(
   const avatar = await embed(data.author?.avatar)
   const label = options.labels?.[variant] ?? builtIn.label
   const badge = (data.badge ?? data.eyebrow ?? (custom ? '' : label)).toUpperCase()
-  const glyphs = [...collectCopy(data), brand.name, domain, badge].join(' ')
+  const glyphs = collectCopy([data, brand.name, domain, badge]).join(' ')
 
   const [font, code] = await Promise.all([
     fonts.text(context.root, glyphs),

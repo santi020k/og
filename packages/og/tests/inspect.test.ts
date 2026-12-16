@@ -104,6 +104,17 @@ describe('metadata inspector', () => {
     ]))
   })
 
+  test('resolves a relative canonical against the page and recommends an absolute URL', () => {
+    const inspect = (canonical: string) => inspectHtml(
+      completeHtml.replace('rel="canonical" href="https://example.com/final"', `rel="canonical" href="${canonical}"`),
+      'https://example.com/final'
+    ).checks.filter(item => item.status !== 'pass').map(item => [item.code, item.status])
+
+    expect(inspect('/final')).toEqual([['relative-canonical', 'warning']])
+
+    expect(inspect('mailto:hello@example.com')).toContainEqual(['invalid-canonical', 'error'])
+  })
+
   test('follows redirects and inspects social image bytes', async () => {
     const fetcher: typeof fetch = input => {
       const url = new URL(input instanceof Request ? input.url : input)
@@ -136,7 +147,11 @@ describe('metadata inspector', () => {
     ['noindex, nofollow', true],
     ['Googlebot: none', true],
     ['max-image-preview: none', false],
-    ['other: noindex', false]
+    ['other: noindex', false],
+    ['other: noindex, nofollow', false],
+    ['other: nofollow, noindex', false],
+    ['other: nofollow, googlebot: nofollow, noindex', true],
+    ['max-snippet: 20, noindex', true]
   ] as const)('checks indexing in the final X-Robots-Tag header %s', async (value, blocked) => {
     const fetcher: typeof fetch = () => Promise.resolve(new Response('<title>Example</title>', {
       headers: { 'content-type': 'text/html', 'x-robots-tag': value }
@@ -158,6 +173,10 @@ describe('metadata inspector', () => {
 
     expect(() => {
       assertPublicInspectionUrl(new URL('http://localhost:4321'))
+    }).toThrow('CLI')
+
+    expect(() => {
+      assertPublicInspectionUrl(new URL('https://localhost.'))
     }).toThrow('CLI')
 
     expect(() => {

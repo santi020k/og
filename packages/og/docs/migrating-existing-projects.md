@@ -16,7 +16,15 @@ The upgrade preserves pnpm workspace comments and existing release-age settings 
 If the release is too new, wait for your normal install window. If your project approves an
 exception, add `--allow-new-release` to both upgrade commands. This requires a pnpm workspace
 and an exact version. It adds only `@santi020k/og@2.0.0` to `minimumReleaseAgeExclude` when
-needed. The command leaves the lockfile to your package manager. An up-to-date project reports
+needed. `pnpm dlx` applies the same age limit before the CLI starts, so exclude that version for
+the download too:
+
+```bash
+pnpm dlx --minimum-release-age-exclude=@santi020k/og@2.0.0 @santi020k/og@2.0.0 upgrade --root . --to 2.0.0 --allow-new-release --dry-run --json
+pnpm dlx --minimum-release-age-exclude=@santi020k/og@2.0.0 @santi020k/og@2.0.0 upgrade --root . --to 2.0.0 --allow-new-release
+```
+
+The command leaves the lockfile to your package manager. An up-to-date project reports
 an empty `changes` array.
 
 In each app, use the existing build and generation scripts. Preserve any steps that produce input

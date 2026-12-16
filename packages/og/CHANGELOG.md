@@ -24,6 +24,11 @@
   for `getRouteManifestRoute` and `getRouteManifestImage`. Reject ambiguous routes and output
   collisions with either manifest before writing.
 - Shape preset raster text with the selected font and weight. SVG output keeps selectable text.
+- Keep previous cards until their replacements are written. Cleanup leaves files that another tool has
+  replaced or that the project now uses as inputs.
+- Match percent-encoded URLs to built folders with non-ASCII names in audits. Read robots directives
+  from the body and crawler names in `X-Robots-Tag`.
+- Preserve shared YAML anchors and support aliased catalogs when upgrading pnpm workspaces.
 - Share file digests within a generation. Configure `cache.sourceRoot` for workspace inputs.
 - Add optional `encoding: 'escaped'` filenames and `aggregateScope: 'selected'` for content counts.
 - Separate social copy from document metadata with `socialTitle` and `socialDescription`. Validate

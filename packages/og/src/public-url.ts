@@ -44,7 +44,8 @@ export const assertPublicInspectionUrl = (url: URL): void => {
 
   if (url.username || url.password) throw new Error('URLs containing credentials are not allowed.')
 
-  const hostname = url.hostname.replace(/^\[|\]$/gu, '').toLowerCase()
+  // A trailing dot names the DNS root, so "localhost." is still the local machine.
+  const hostname = url.hostname.replace(/^\[|\]$|\.$/gu, '').toLowerCase()
 
   if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local') ||
     hostname.endsWith('.internal') || hostname.endsWith('.home.arpa')) {

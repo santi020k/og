@@ -8,6 +8,9 @@ import sharp from 'sharp'
 import type { AuditedPage, AuditIssue, SiteAuditOptions } from './audit.js'
 import { resolveInside } from './paths.js'
 
+/** Resolve site-relative URLs when the audit has no site URL. */
+export const localBase = 'https://audit.invalid'
+
 type Meta = (key: string) => string | undefined
 
 interface ImageDetails {
@@ -90,9 +93,9 @@ export const createImageAuditor = (directory: string, siteUrl: URL | undefined, 
 
       if (!source || (!primary && source === page.image)) continue
 
-      const url = URL.parse(source, siteUrl?.href)
+      const url = URL.parse(source, siteUrl?.href ?? localBase)
 
-      if (!url || (siteUrl && url.origin !== siteUrl.origin)) continue
+      if (!url || (siteUrl ? url.origin !== siteUrl.origin : source.startsWith('//'))) continue
 
       const code = primary ? 'image' : 'twitter-image'
       let file: string
@@ -159,7 +162,8 @@ export const createImageAuditor = (directory: string, siteUrl: URL | undefined, 
         report('image-metadata-type-mismatch', `Declared image type ${declaredType} does not match ${image.type}.`)
       }
 
-      if (image.digest) {
+      // Cards on noindex pages are checked, but they do not compete with public pages.
+      if (image.digest && page.indexable) {
         const route = routesByDigest.get(image.digest)
 
         if (route) report('duplicate-image', `Social image duplicates ${route}.`)

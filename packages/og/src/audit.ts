@@ -1,7 +1,8 @@
 import { glob, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { createImageAuditor } from './audit-images.js'
+import { createImageAuditor, localBase } from './audit-images.js'
+import { normalizeRoute } from './audit-routes.js'
 import { withStandardRules } from './audit-standards.js'
 import { blocksIndexing, canonicals, meta, type ParsedHtml, parseHtml, robotsContent } from './html.js'
 import { characterCount, metadataProblems, metadataUrl } from './metadata-checks.js'
@@ -123,14 +124,6 @@ const routeFromFile = (file: string, directory: string): string => {
   return `/${relative}`
 }
 
-const normalizeRoute = (value: string): string => {
-  const pathname = value.split(/[?#]/u)[0] ?? '/'
-
-  if (pathname === '/') return pathname
-
-  return pathname.endsWith('/') || path.posix.extname(pathname) ? pathname : `${pathname}/`
-}
-
 const redirect = (parsed: ParsedHtml): string | undefined => {
   const refresh = parsed.metaTags.find(item => item['http-equiv']?.toLowerCase() === 'refresh')?.content
 
@@ -231,6 +224,20 @@ const launchMetadata = (page: AuditedPage, parsed: ParsedHtml, options: LaunchAu
   return issues
 }
 
+const imageMismatch = (image: string, expected: URL, siteUrl: URL | undefined): boolean => {
+  if (siteUrl) return image !== expected.href
+
+  const actual = URL.parse(image, localBase)
+
+  if (!actual) return true
+
+  // Without a site URL, an origin is only comparable when the page and manifest both name one.
+  const bothAbsolute = [actual, expected].every(url => url.origin !== localBase)
+
+  return actual.pathname + actual.search !== expected.pathname + expected.search ||
+    (bothAbsolute && actual.origin !== expected.origin)
+}
+
 const auditManifest = (
   manifest: OgRouteManifest,
   file: string,
@@ -280,16 +287,16 @@ const auditManifest = (
 
     if (launch && !manifestImage) {
       issues.push(issue(page, 'missing-route-image', 'The manifest has no primary image URL for this route.'))
-    } else if (manifestImage && page.image && siteUrl) {
-      const expectedImage = URL.parse(manifestImage, siteUrl.href)?.href
+    } else if (manifestImage && page.image) {
+      const expectedImage = URL.parse(manifestImage, siteUrl?.href ?? localBase)
 
       if (!expectedImage) {
         issues.push(issue(page, 'invalid-route-image', 'The primary image URL in the manifest is invalid.'))
-      } else if (page.image !== expectedImage) {
+      } else if (imageMismatch(page.image, expectedImage, siteUrl)) {
         issues.push(issue(
           page,
           'route-card-image-mismatch',
-          `Page social image ${page.image} does not match route manifest image ${expectedImage}.`
+          `Page social image ${page.image} does not match route manifest image ${siteUrl ? expectedImage.href : manifestImage}.`
         ))
       }
     }
@@ -390,7 +397,9 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
         } else if (launch && canonicalUrl.hash) {
           issues.push(issue(page, 'invalid-canonical', 'Remove the fragment from the canonical URL.'))
         } else if (siteUrl && canonicalUrl.origin !== siteUrl.origin) {
-          if (launch && canonicalUrl.href !== launch.externalCanonicals?.[route]) {
+          const external = launch && launch.externalCanonicals?.[route]
+
+          if (launch && (!external || canonicalUrl.href !== metadataUrl(external, true)?.href)) {
             issues.push(issue(page, 'canonical-origin-mismatch', `Expected a canonical URL on ${siteUrl.origin}.`))
           }
         } else if (normalizeRoute(canonicalUrl.pathname) !== normalizeRoute(route)) {

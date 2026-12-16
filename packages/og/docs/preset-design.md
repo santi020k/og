@@ -110,7 +110,9 @@ imagePresentation: { fit: 'contain', padding: 48, background: '#ffffff' },
 
 Set `preset.imagePresentation` to share those choices. Padding applies to the visual slot, not to
 full-canvas covers or portraits. Local WebP and AVIF assets are converted to embedded PNG before
-rendering. Local logos, images, portraits, and fonts are tracked, so editing one regenerates the
+rendering. Image paths can point anywhere the build can read, including outside the project. If
+card data comes from people you do not trust, check `image`, `brand.logo` and `author.avatar`
+before passing them on. Local logos, images, portraits, and fonts are tracked, so editing one regenerates the
 cards that use it. Remote images need a [pinned digest](../README.md#configuration).
 
 ## Square, portrait, and banner sizes
