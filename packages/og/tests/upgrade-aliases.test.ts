@@ -69,4 +69,35 @@ catalogs:
 `
     })
   })
+
+  test('moves the anchor itself when a comment repeats its name', async () => {
+    const { workspace } = await upgrade(`catalog:
+  '@santi020k/og': &shared # &shared
+    '1.2.2'
+  other: *shared
+`)
+
+    expect(workspace).toBe(`catalog:
+  '@santi020k/og': # &shared
+    '2.0.0'
+  other: &shared "1.2.2"
+`)
+  })
+
+  test.each(['\n', '\r\n'])('keeps the entry after a block scalar on its own line (%j)', async lineBreak => {
+    const source = `versions: &versions
+  '@santi020k/og': |-
+    1.2.2
+  other: 1.2.2
+catalog: *versions
+`
+
+    const { workspace } = await upgrade(source.replaceAll('\n', lineBreak))
+
+    expect(workspace).toBe(`versions: &versions
+  '@santi020k/og': "2.0.0"
+  other: 1.2.2
+catalog: *versions
+`.replaceAll('\n', lineBreak))
+  })
 })

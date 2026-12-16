@@ -364,8 +364,8 @@ const matchesRobotsPath = (pattern: string, target: string): boolean => {
 }
 
 // Evaluate the generic crawler only. Merge all wildcard groups, including groups shared with
-// named agents. Compare case-sensitive URL paths and queries as written, without crawler-specific
-// escape normalization. The longest matching rule wins, with Allow winning equivalent matches.
+// named agents. Compare case-sensitive URL paths and queries as published. Only encode literal
+// non-ASCII characters, without crawler-specific escape normalization. The longest matching rule wins, with Allow winning equivalent matches.
 const wildcardRules = (directives: readonly RobotsDirective[]): RobotsDirective[] => {
   const rules: RobotsDirective[] = []
   let wildcard = false
@@ -381,7 +381,9 @@ const wildcardRules = (directives: readonly RobotsDirective[]): RobotsDirective[
     } else if (name === 'allow' || name === 'disallow') {
       hasRules = true
 
-      if (wildcard && value.startsWith('/')) rules.push(directive)
+      if (wildcard && value.startsWith('/')) {
+        rules.push({ name, value: value.replaceAll(/[\u{80}-\u{10FFFF}]+/gu, encodeURIComponent) })
+      }
     }
   }
 
@@ -402,12 +404,13 @@ const blockedRobotsTargets = (
   for (const page of context.pages) {
     if (!page.indexable) continue
 
-    const targets = new Set([page.route])
+    const pageUrl = resolveUrl(page.route, context.siteUrl)
+    const targets = new Set([pageUrl.pathname])
 
     for (const image of [page.image, page.twitterImage]) {
       if (!image) continue
 
-      const url = URL.parse(image, resolveUrl(page.route, context.siteUrl).href)
+      const url = URL.parse(image, pageUrl.href)
 
       if (url && isLocalUrl(url, context.siteUrl)) targets.add(url.pathname + url.search)
     }
@@ -420,7 +423,7 @@ const blockedRobotsTargets = (
       issues.push(issue(
         file,
         page.route,
-        target === page.route ? 'robots-blocked-route' : 'robots-blocked-image',
+        target === pageUrl.pathname ? 'robots-blocked-route' : 'robots-blocked-image',
         `robots.txt blocks ${target} for User-agent: * with Disallow: ${rule.value}.`,
         severity
       ))
