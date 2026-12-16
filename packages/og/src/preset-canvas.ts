@@ -123,40 +123,50 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, theme
     const { bottom, maximumDescriptionLines = 2, maximumTitleLines = 3, position = 'center', top, width, x } = options
     const available = bottom - top
 
-    const descriptionLines = wrap(cardCopy.description ?? '', {
+    const wrapDescription = (maximumLines: number) => maximumLines < 1 ?
+      [] :
+      wrap(cardCopy.description ?? '', {
+        balance: true,
+        maximumLines,
+        maximumWidth: Math.min(width, 840),
+        size: DESCRIPTION_SIZE
+      })
+
+    const wrapTitle = (size: number, maximumLines: number) => wrap(cardCopy.title, {
       balance: true,
-      maximumLines: maximumDescriptionLines,
-      maximumWidth: Math.min(width, 840),
-      size: DESCRIPTION_SIZE
+      letterSpacing: size * TITLE_TRACKING,
+      maximumLines,
+      maximumWidth: width,
+      size,
+      weight: 750
     })
 
     const badgeHeight = cardCopy.badge ? BADGE_HEIGHT + 26 : 0
-
-    const descriptionHeight = descriptionLines.length ?
-      24 + descriptionLines.length * DESCRIPTION_LEADING :
-      0
-
+    let descriptionLines = wrapDescription(maximumDescriptionLines)
     let size = 0
     let titleLines: string[] = []
+
+    const copyHeight = () => badgeHeight + titleLines.length * size * TITLE_LEADING +
+      (descriptionLines.length ? 24 + descriptionLines.length * DESCRIPTION_LEADING : 0)
 
     for (const candidate of options.sizes ?? [68, 60, 54, 48]) {
       size = candidate
 
-      titleLines = wrap(cardCopy.title, {
-        balance: true,
-        letterSpacing: candidate * TITLE_TRACKING,
-        maximumLines: maximumTitleLines,
-        maximumWidth: width,
-        size: candidate,
-        weight: 750
-      })
+      titleLines = wrapTitle(candidate, maximumTitleLines)
 
-      const height = badgeHeight + titleLines.length * candidate * TITLE_LEADING + descriptionHeight
-
-      if (height <= available && !titleLines.at(-1)?.endsWith('…')) break
+      if (copyHeight() <= available && !titleLines.at(-1)?.endsWith('…')) break
     }
 
-    const height = badgeHeight + titleLines.length * size * TITLE_LEADING + descriptionHeight
+    // Even the smallest title can be too tall. Give up supporting copy before words of the title.
+    while (copyHeight() > available && descriptionLines.length > 0) {
+      descriptionLines = wrapDescription(descriptionLines.length - 1)
+    }
+
+    while (copyHeight() > available && titleLines.length > 1) {
+      titleLines = wrapTitle(size, titleLines.length - 1)
+    }
+
+    const height = copyHeight()
     const shift = { bottom: 1, center: 0.5, top: 0 }[position]
     let y = top + Math.max(0, available - height) * shift
     const parts: string[] = []

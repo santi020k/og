@@ -3,6 +3,8 @@ import { type DefaultTreeAdapterTypes, parse } from 'parse5'
 type Attributes = Readonly<Record<string, string>>
 
 export interface ParsedHtml {
+  /** Crawlers also obey robots directives placed in the body. */
+  bodyRobots: Attributes[]
   h1Count: number
   invalidSchemas: number
   language?: string
@@ -19,6 +21,12 @@ const textContent = (element: DefaultTreeAdapterTypes.Element): string => (
 const attributes = (element: DefaultTreeAdapterTypes.Element): Attributes => (
   Object.fromEntries(element.attrs.map(({ name, value }) => [name, value.trim()]))
 )
+
+const metaKeys = (tag: Attributes): string[] => (
+  [tag.property, tag.name].flatMap(key => key ? [key.toLowerCase()] : [])
+)
+
+const isRobotsKey = (key: string): boolean => key === 'robots' || key === 'googlebot'
 
 const collectSchemaTypes = (source: string, types: Set<string>): boolean => {
   let root: unknown
@@ -53,9 +61,18 @@ const collectSchemaTypes = (source: string, types: Set<string>): boolean => {
   return true
 }
 
-/** Read real head elements in source order. JSON-LD may also appear in the body. */
+/** Read real head elements in source order. JSON-LD and robots directives may also appear in the body. */
 export const parseHtml = (source: string): ParsedHtml => {
-  const parsed: ParsedHtml = { h1Count: 0, invalidSchemas: 0, links: [], metaTags: [], schemaTypes: [], titles: [] }
+  const parsed: ParsedHtml = {
+    bodyRobots: [],
+    h1Count: 0,
+    invalidSchemas: 0,
+    links: [],
+    metaTags: [],
+    schemaTypes: [],
+    titles: []
+  }
+
   const types = new Set<string>()
   const pending = parse(source).childNodes.reverse()
 
@@ -81,7 +98,11 @@ export const parseHtml = (source: string): ParsedHtml => {
     if (node.tagName === 'script' && attributes(node).type?.toLowerCase() === 'application/ld+json' &&
       !collectSchemaTypes(textContent(node), types)) parsed.invalidSchemas += 1
 
-    if (node.parentNode?.nodeName !== 'head') continue
+    if (node.parentNode?.nodeName !== 'head') {
+      if (node.tagName === 'meta' && metaKeys(attributes(node)).some(isRobotsKey)) parsed.bodyRobots.push(attributes(node))
+
+      continue
+    }
 
     if (node.tagName === 'title') parsed.titles.push(textContent(node))
 
@@ -95,14 +116,14 @@ export const parseHtml = (source: string): ParsedHtml => {
   return parsed
 }
 
-const metaKey = (tag: Attributes): string | undefined => (tag.property ?? tag.name)?.toLowerCase()
-
 export const metaValues = (parsed: ParsedHtml, key: string): string[] => (
-  parsed.metaTags.filter(tag => metaKey(tag) === key).map(tag => tag.content ?? '')
+  [...parsed.metaTags, ...(isRobotsKey(key) ? parsed.bodyRobots : [])]
+    .filter(tag => metaKeys(tag).includes(key))
+    .map(tag => tag.content ?? '')
 )
 
 export const meta = (parsed: ParsedHtml, key: string): string | undefined => (
-  parsed.metaTags.find(tag => metaKey(tag) === key)?.content
+  parsed.metaTags.find(tag => metaKeys(tag).includes(key))?.content
 )
 
 export const canonicals = (parsed: ParsedHtml): Attributes[] => (
@@ -119,9 +140,9 @@ export const recordWithPrefix = (parsed: ParsedHtml, prefix: string): Attributes
   const values: Record<string, string> = {}
 
   for (const tag of parsed.metaTags) {
-    const key = metaKey(tag)
-
-    if (key?.startsWith(prefix)) values[key] ??= tag.content ?? ''
+    for (const key of metaKeys(tag)) {
+      if (key.startsWith(prefix)) values[key] ??= tag.content ?? ''
+    }
   }
 
   return values

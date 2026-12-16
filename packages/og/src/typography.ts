@@ -288,9 +288,7 @@ export const wrapMeasuredText = (parameters: {
   maximumWidth: number
   value: string
 }): string[] => {
-  const tokens = parameters.value.trim().split(/\s+/u)
-
-  const words = tokens.flatMap(word => (
+  const words = parameters.value.trim().split(/\s+/u).flatMap(word => (
     parameters.font.measure(word, parameters.fontSize) > parameters.maximumWidth ?
       splitToken(word, parameters.maximumWidth, parameters.fontSize, parameters.font) :
       [word]
@@ -313,11 +311,12 @@ export const wrapMeasuredText = (parameters: {
     if (lines.length === parameters.maximumLines) break
   }
 
-  if (current && lines.length < parameters.maximumLines) lines.push(current)
+  // The loop stops with a word still waiting once every line is full.
+  const truncated = lines.length === parameters.maximumLines
 
-  const rendered = lines.join(' ')
+  if (current && !truncated) lines.push(current)
 
-  if (rendered.length < tokens.join(' ').length && lines.length > 0) {
+  if (truncated && lines.length > 0) {
     const last = lines.length - 1
 
     lines[last] = truncateToWidth(

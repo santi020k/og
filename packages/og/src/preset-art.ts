@@ -138,10 +138,11 @@ export const eventArt = (context: ArtContext, event: PresetCardData['event']): P
   const { color, foreground, panel } = colors(context)
   const { canvas, theme } = context
   const month = { letterSpacing: 5, size: 34, weight: 750 }
-  const day = canvas.line(event?.day ?? '', { maximumWidth: 260, size: 168, weight: 800 })
-  const dayWidth = canvas.measure(day, { size: 168, weight: 800 })
-  // Ranges such as "24–26" need a smaller face than a single day.
-  const daySize = Math.min(168, Math.floor(168 * 256 / Math.max(dayWidth, 1)))
+  const fullDay = event?.day.trim().replaceAll(/\s+/gu, ' ') ?? ''
+  const dayWidth = canvas.measure(fullDay, { size: 168, weight: 800 })
+  // Ranges such as "24–26" need a smaller face than a single day. Shorten only what would be unreadable.
+  const daySize = Math.max(40, Math.min(168, Math.floor(168 * 256 / Math.max(dayWidth, 1))))
+  const day = canvas.line(fullDay, { maximumWidth: 260, size: daySize, weight: 800 })
 
   const details = event ?
     canvas.text(canvas.line(event.month.toUpperCase(), { ...month, maximumWidth: 260 }), {

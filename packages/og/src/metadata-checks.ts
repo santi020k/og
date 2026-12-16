@@ -37,8 +37,24 @@ export const metadataUrl = (value: string, launch: boolean, image = false): URL 
   }
 }
 
+const singleValueKeys = [
+  'description',
+  'og:title',
+  'og:description',
+  'og:type',
+  'og:url',
+  'twitter:card',
+  'twitter:url',
+  'twitter:title',
+  'twitter:description'
+] as const
+
 /** Problems shared by built-site launch audits and single-page inspection. */
-export const metadataProblems = (parsed: ParsedHtml, mode: 'inspect' | 'launch'): MetadataProblem[] => {
+export const metadataProblems = (
+  parsed: ParsedHtml,
+  mode: 'inspect' | 'launch',
+  pageUrl?: string
+): MetadataProblem[] => {
   const problems: MetadataProblem[] = []
   const canonical = canonicals(parsed)
   const launch = mode === 'launch'
@@ -66,9 +82,7 @@ export const metadataProblems = (parsed: ParsedHtml, mode: 'inspect' | 'launch')
 
   checkCount('canonical', canonical.map(link => link.href ?? ''))
 
-  for (const key of ['description', 'og:title', 'og:description', 'og:type', 'og:url', 'twitter:card', 'twitter:url']) {
-    checkCount(key, metaValues(parsed, key))
-  }
+  for (const key of singleValueKeys) checkCount(key, metaValues(parsed, key))
 
   if (metaValues(parsed, 'googlebot').some(blocksIndexing)) {
     report('googlebot-noindex', 'Indexing', 'Googlebot metadata blocks indexing of this page.')
@@ -94,10 +108,16 @@ export const metadataProblems = (parsed: ParsedHtml, mode: 'inspect' | 'launch')
   }
 
   const target = canonical[0]?.href
-  const expected = target ? metadataUrl(target, launch) : undefined
+  // Search engines resolve a relative canonical against the page. A release must still publish an absolute one.
+  const resolved = launch || !target ? target : URL.parse(target, pageUrl)?.href
+  const expected = resolved ? metadataUrl(resolved, launch) : undefined
 
-  if (!launch && target && !expected) {
-    report('invalid-canonical', 'Canonical URL', 'Use an absolute HTTP or HTTPS URL for the published page.')
+  if (!launch && target) {
+    if (!expected) {
+      report('invalid-canonical', 'Canonical URL', 'Use an absolute HTTP or HTTPS URL for the published page.')
+    } else if (!/^https?:\/\//iu.test(target)) {
+      report('relative-canonical', 'Canonical URL', `Prefer the absolute URL ${expected.href}.`, 'warning')
+    }
   }
 
   for (const key of ['og:url', 'twitter:url', 'og:image', 'twitter:image']) {

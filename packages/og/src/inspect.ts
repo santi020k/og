@@ -177,7 +177,7 @@ export const inspectHtml = (html: string, finalUrl: string): Omit<UrlInspection,
 
   const checks = metadataChecks(metadata, finalUrl)
 
-  for (const { code, label, message, severity } of metadataProblems(parsed, 'inspect')) {
+  for (const { code, label, message, severity } of metadataProblems(parsed, 'inspect', finalUrl)) {
     checks.push(check(severity, code, label, message))
   }
 
@@ -186,6 +186,26 @@ export const inspectHtml = (html: string, finalUrl: string): Omit<UrlInspection,
   }
 
   return { checks, finalUrl, metadata }
+}
+
+const valuedDirectives = new Set(['max-image-preview', 'max-snippet', 'max-video-preview', 'unavailable_after'])
+
+/** A crawler name applies to every directive after it, until another name replaces it. */
+const headerBlocksIndexing = (header: string): boolean => {
+  let agent = '*'
+
+  for (const part of header.split(',')) {
+    const [, name = '', rest = ''] = /^\s*([^\s:]+)\s*:(.*)$/su.exec(part) ?? []
+    const scoped = name && !valuedDirectives.has(name.toLowerCase())
+
+    if (scoped) agent = name.toLowerCase()
+
+    const directive = (scoped ? rest : part).trim().toLowerCase()
+
+    if ((agent === '*' || agent === 'googlebot') && (directive === 'noindex' || directive === 'none')) return true
+  }
+
+  return false
 }
 
 const readLimited = async (response: Response, limit: number): Promise<Uint8Array> => {
@@ -468,7 +488,7 @@ export const inspectUrl = async (input: string | URL, options: InspectUrlOptions
     const checks = [...inspected.checks]
     const robotsHeader = response.headers.get('x-robots-tag') ?? ''
 
-    if (/(?:^|,)\s*(?:(?:googlebot|\*)\s*:\s*)?(?:noindex|none)\s*(?:,|$)/iu.test(robotsHeader)) {
+    if (headerBlocksIndexing(robotsHeader)) {
       checks.push(check('error', 'x-robots-noindex', 'Indexing', 'The X-Robots-Tag response header blocks indexing.'))
     }
 

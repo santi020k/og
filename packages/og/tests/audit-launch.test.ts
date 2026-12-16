@@ -292,4 +292,60 @@ describe('launch audits', () => {
 
     expect((await audit({ siteRules })).issues.map(item => item.code)).toEqual(['missing-x-default'])
   })
+
+  test('matches encoded sitemap and canonical URLs to built folders', async () => {
+    const encoded = site.html({ ...page, pathname: '/caf%C3%A9/' })
+
+    await savePage(encoded, '/café')
+
+    await saveSitemap(`${siteUrl}/caf%C3%A9/`)
+
+    expect((await audit()).issues).toEqual([])
+
+    await saveSitemap(`${siteUrl}/caf%C3%A9/`, `${siteUrl}/t%C3%A9/`)
+
+    expect((await audit()).issues.map(item => item.code)).toEqual(['orphan-sitemap-route'])
+  })
+
+  test('accepts an equivalent spelling of a syndicated canonical, but not another destination', async () => {
+    await savePage(head.replaceAll(`${siteUrl}/"`, 'https://publisher.example"'))
+
+    const codes = async (external: string) => (
+      (await audit({ launch: { externalCanonicals: { '/': external } } })).issues.map(item => item.code)
+    )
+
+    expect(await codes('https://publisher.example')).toEqual([])
+
+    expect(await codes('https://publisher.example/other')).toEqual(['canonical-origin-mismatch'])
+
+    expect(await codes('not a URL')).toEqual(['canonical-origin-mismatch'])
+  })
+
+  test('reports conflicting and repeated X copy', async () => {
+    await savePage(`${head}<meta name="twitter:title" content="Other">
+      <meta name="twitter:description" content="${description.replace('&', '&amp;')}">`)
+
+    expect((await audit()).issues).toMatchObject([
+      { code: 'multiple-twitter-title', severity: 'error' },
+      { code: 'multiple-twitter-description', severity: 'warning' }
+    ])
+  })
+
+  test('reads both keys of a combined tag and robots directives in the body', async () => {
+    const combined = head
+      .replace(/<meta name="description"[^>]*>/u, '')
+      .replace('<meta property="og:description"', '<meta name="description" property="og:description"')
+
+    await savePage(combined)
+
+    expect((await audit()).issues).toEqual([])
+
+    await savePage(`${head}</head><body><template><meta name="robots" content="noindex"></template>`)
+
+    expect((await audit()).pages[0]?.indexable).toBe(true)
+
+    await savePage(`${head}</head><body><meta name="robots" content="noindex">`)
+
+    expect((await audit()).pages[0]?.indexable).toBe(false)
+  })
 })

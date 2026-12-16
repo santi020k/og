@@ -602,6 +602,77 @@ describe('generate', () => {
     expect(await readFile(path.join(external, 'card.svg'), 'utf8')).toBe('untracked')
   })
 
+  it('keeps a former output that is now an asset source', async () => {
+    const root = await createRoot()
+    const config = { clean: true, outputDirectory: 'old', renderer: () => 'card', root }
+
+    await generate({ ...config, cards: [{ data: {}, output: 'card.svg' }] })
+
+    const moved = {
+      ...config,
+      assets: [{ output: 'card.svg', source: 'old/card.svg' }],
+      cards: [],
+      outputDirectory: 'new'
+    }
+
+    for (const cleaned of [[], []]) {
+      expect((await generate(moved, { force: true })).cleaned).toEqual(cleaned)
+
+      expect(await readFile(path.join(root, 'old/card.svg'), 'utf8')).toBe('card')
+
+      expect(await readFile(path.join(root, 'new/card.svg'), 'utf8')).toBe('card')
+    }
+
+    expect((await generate(moved, { check: true })).stale).toEqual([])
+  })
+
+  it('leaves a former output alone once another tool has replaced it', async () => {
+    const root = await createRoot()
+    const file = path.join(root, 'old/card.svg')
+    const config = { clean: true, renderer: () => 'card', root }
+
+    await generate({ ...config, cards: [{ data: {}, output: 'card.svg' }], outputDirectory: 'old' })
+
+    await writeFile(file, 'replacement')
+
+    expect((await generate({ ...config, cards: [], outputDirectory: 'new' })).cleaned).toEqual([])
+
+    expect(await readFile(file, 'utf8')).toBe('replacement')
+  })
+
+  it('keeps the previous card until its replacement is written', async () => {
+    const root = await createRoot()
+    const file = path.join(root, 'old/card.svg')
+    const config = { cards: [{ data: {}, output: 'card.svg' }], clean: true, root }
+
+    await generate({ ...config, outputDirectory: 'old', renderer: () => 'card' })
+
+    await expect(generate({
+      ...config,
+      outputDirectory: 'new',
+      renderer: () => {
+        throw new Error('render failed')
+      }
+    })).rejects.toThrow('render failed')
+
+    expect(await readFile(file, 'utf8')).toBe('card')
+
+    expect((await generate({ ...config, outputDirectory: 'new', renderer: () => 'card' })).cleaned).toEqual(['card.svg'])
+
+    await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('survives renaming an output by case only', async () => {
+    const root = await createRoot()
+    const config = { clean: true, renderer: () => 'card', root }
+
+    await generate({ ...config, cards: [{ data: {}, output: 'Card.svg' }] })
+
+    await generate({ ...config, cards: [{ data: {}, output: 'card.svg' }] })
+
+    expect(await readFile(path.join(root, 'public/og/card.svg'), 'utf8')).toBe('card')
+  })
+
   it('reports stale outputs in check mode without writing', async () => {
     const root = await createRoot()
     const output = path.join(root, 'public/og/index.svg')
