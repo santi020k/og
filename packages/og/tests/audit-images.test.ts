@@ -191,6 +191,33 @@ describe('built social images', () => {
     expect(await codes()).not.toContain('route-card-image-mismatch')
   })
 
+  test.each([siteUrl, undefined])('compares page-relative images with the manifest (site URL: %s)', async base => {
+    await mkdir(path.join(directory, 'docs'))
+
+    await writeFile(path.join(directory, 'docs/card.png'), await card().png().toBuffer())
+
+    const manifest = createRouteManifest(
+      [{ data: {}, output: 'docs/card.png', route: { pathname: '/docs/' } }],
+      { routeManifest: { publicPath: '/' } }
+    )
+
+    const codes = async (url: string) => {
+      await writePage('/placeholder.png', undefined, '/docs/')
+
+      const file = path.join(directory, 'docs/index.html')
+
+      await writeFile(file, (await readFile(file, 'utf8')).replaceAll(`${siteUrl}/placeholder.png`, url))
+
+      const { issues } = await auditSite({ directory, manifest, ...(base ? { siteUrl: base } : {}) })
+
+      return issues.map(item => item.code)
+    }
+
+    expect(await codes('card.png')).not.toContain('route-card-image-mismatch')
+
+    expect(await codes('/card.png')).toContain('route-card-image-mismatch')
+  })
+
   test('checks noindex cards without comparing them to public pages', async () => {
     await writeFile(path.join(directory, 'card.png'), await card().png().toBuffer())
 
