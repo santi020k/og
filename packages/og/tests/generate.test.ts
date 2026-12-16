@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -415,6 +415,193 @@ describe('generate', () => {
     await expect(readFile(path.join(root, 'public/og/untracked.txt'), 'utf8')).resolves.toBe('keep')
   })
 
+  it('cleans removed cards at their recorded default and named bases after remapping', async () => {
+    const root = await createRoot()
+
+    const config: OgConfig<CardData> = {
+      cards: [{
+        aliases: [{ directory: 'docs', output: 'alias.svg' }],
+        data: { title: 'Old' },
+        output: 'card.svg'
+      }],
+      clean: true,
+      outputDirectories: { docs: 'old/docs' },
+      outputDirectory: 'old',
+      renderer: data => data.title,
+      root
+    }
+
+    await generate(config)
+
+    await mkdir(path.join(root, 'new/docs'), { recursive: true })
+
+    const files = ['card.svg', 'docs/alias.svg']
+
+    for (const file of files) await writeFile(path.join(root, 'new', file), 'untracked')
+
+    const changed = { ...config, cards: [], outputDirectories: { docs: 'new/docs' }, outputDirectory: 'new' }
+    const keys = ['card.svg', 'docs:alias.svg']
+
+    expect((await generate(changed, { check: true })).stale).toEqual(keys)
+
+    for (const file of files) expect(await readFile(path.join(root, 'old', file), 'utf8')).toBe('Old')
+
+    expect((await generate(changed)).cleaned).toEqual(keys)
+
+    for (const file of files) {
+      await expect(readFile(path.join(root, 'old', file))).rejects.toMatchObject({ code: 'ENOENT' })
+
+      expect(await readFile(path.join(root, 'new', file), 'utf8')).toBe('untracked')
+    }
+  })
+
+  it.each([true, false])('records a moved destination on a cache hit or render (cached: %s)', async cached => {
+    const root = await createRoot()
+
+    const config: OgConfig<CardData> = {
+      cards: [{ data: { title: 'Card' }, output: 'card.svg' }],
+      clean: true,
+      outputDirectory: '.',
+      renderer: data => data.title,
+      root
+    }
+
+    await generate(config)
+
+    const moved = { ...config, outputDirectory: 'second' }
+    const firstFile = path.join(root, 'card.svg')
+    const secondFile = path.join(root, 'second/card.svg')
+
+    await mkdir(path.join(root, 'second'))
+
+    if (cached) await writeFile(secondFile, 'Card')
+
+    expect((await generate(moved, { check: true })).stale).toEqual(['card.svg'])
+
+    const result = await generate(moved)
+
+    expect(result.cleaned).toEqual(['card.svg'])
+
+    expect(cached ? result.skipped : result.generated).toEqual(['card.svg'])
+
+    await expect(readFile(firstFile)).rejects.toMatchObject({ code: 'ENOENT' })
+
+    expect((await generate(moved, { check: true })).stale).toEqual([])
+
+    await writeFile(firstFile, 'untracked')
+
+    expect((await generate({ ...config, cards: [] })).cleaned).toEqual(['card.svg'])
+
+    expect(await readFile(firstFile, 'utf8')).toBe('untracked')
+
+    await expect(readFile(secondFile)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('protects active paths when a former named output takes over the default key', async () => {
+    const root = await createRoot()
+
+    const config: OgConfig<CardData> = {
+      cards: [
+        { data: { title: 'Card' }, output: 'card.svg' },
+        { data: { title: 'Card' }, output: 'card.svg', outputDirectory: 'docs' }
+      ],
+      clean: true,
+      outputDirectories: { docs: 'docs' },
+      renderer: data => data.title,
+      root
+    }
+
+    await generate(config)
+
+    const result = await generate({
+      ...config,
+      cards: [{ data: { title: 'Card' }, output: 'card.svg' }],
+      outputDirectory: 'docs'
+    })
+
+    expect(result.skipped).toEqual(['card.svg'])
+
+    expect(result.cleaned).toEqual(['card.svg'])
+
+    expect(await readFile(path.join(root, 'docs/card.svg'), 'utf8')).toBe('Card')
+
+    await expect(readFile(path.join(root, 'public/og/card.svg'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('keeps staged cleanup inside the staging root, even when a named directory disappears', async () => {
+    const root = await createRoot()
+    const stagingDirectory = await createRoot()
+
+    const config: OgConfig<CardData> = {
+      cards: [{ data: { title: 'Stage' }, output: 'card.svg', outputDirectory: 'docs' }],
+      clean: true,
+      outputDirectories: { docs: 'public/docs' },
+      renderer: data => data.title,
+      root
+    }
+
+    await generate(config)
+
+    await generate(config, { stagingDirectory })
+
+    const result = await generate({ ...config, cards: [], outputDirectories: {} }, { stagingDirectory })
+
+    expect(result.cleaned).toEqual(['docs:card.svg'])
+
+    await expect(readFile(path.join(stagingDirectory, 'named/docs/card.svg'))).rejects.toMatchObject({ code: 'ENOENT' })
+
+    expect(await readFile(path.join(root, 'public/docs/card.svg'), 'utf8')).toBe('Stage')
+
+    await expect(generate({
+      ...config,
+      cards: [],
+      outputDirectories: { '../../escape': 'public/docs' }
+    }, { stagingDirectory })).rejects.toThrow('must stay inside')
+  })
+
+  it('does not guess a legacy cleanup path or trust a cache path outside its root', async () => {
+    const parent = await createRoot()
+    const root = path.join(parent, 'site')
+    const manifest = path.join(root, '.og-cache.json')
+    const config = { cards: [], clean: true, outputDirectory: '.', renderer: () => '', root }
+
+    await mkdir(root)
+
+    await writeFile(path.join(root, 'card.svg'), 'untracked')
+
+    await writeFile(manifest, JSON.stringify({ entries: { 'card.svg': 'legacy' }, version: 1 }))
+
+    expect((await generate(config)).cleaned).toEqual([])
+
+    expect(await readFile(path.join(root, 'card.svg'), 'utf8')).toBe('untracked')
+
+    await writeFile(manifest, JSON.stringify({
+      entries: { 'card.svg': { baseDirectory: '..', fingerprint: 'invalid' } },
+      generatorVersion: packageManifest.version,
+      version: 3
+    }))
+
+    await expect(generate(config)).rejects.toThrow('must stay inside')
+  })
+
+  it('refuses to follow a retired output directory replaced by a symlink', async () => {
+    const root = await createRoot()
+    const external = await createRoot()
+    const config = { clean: true, outputDirectory: 'old', renderer: () => 'tracked', root }
+
+    await generate({ ...config, cards: [{ data: {}, output: 'card.svg' }] })
+
+    await rename(path.join(root, 'old'), path.join(root, 'retired'))
+
+    await symlink(external, path.join(root, 'old'), 'junction')
+
+    await writeFile(path.join(external, 'card.svg'), 'untracked')
+
+    await expect(generate({ ...config, cards: [], outputDirectory: 'new' })).rejects.toThrow('symbolic link')
+
+    expect(await readFile(path.join(external, 'card.svg'), 'utf8')).toBe('untracked')
+  })
+
   it('reports stale outputs in check mode without writing', async () => {
     const root = await createRoot()
     const output = path.join(root, 'public/og/index.svg')
@@ -428,6 +615,60 @@ describe('generate', () => {
     expect(result.stale).toEqual(['index.svg'])
 
     await expect(readFile(output)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('reserves both manifest paths before writing any outputs', async () => {
+    const root = await createRoot()
+    const renderer = vi.fn(() => '<svg/>')
+
+    const config = {
+      cards: [{ data: {}, output: 'card.svg' }],
+      renderer,
+      root,
+      routeManifest: true
+    }
+
+    await writeFile(path.join(root, 'input.json'), '{}')
+
+    await expect(generate({
+      ...config,
+      assets: [{ output: 'manifest.json', source: 'input.json' }]
+    })).rejects.toThrow('Duplicate OG output')
+
+    for (const manifest of ['public/og/card.svg', 'public/og/manifest.json']) {
+      await expect(generate({ ...config, cache: { manifest } })).rejects.toThrow('Duplicate OG output')
+    }
+
+    expect(renderer).not.toHaveBeenCalled()
+
+    await expect(readFile(path.join(root, 'public/og/manifest.json'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('preserves renderer file selection even when a shared source glob includes every choice', async () => {
+    const root = await createRoot()
+    const renderer: OgRenderer<CardData> = data => `<svg>${data.title}</svg>`
+    let selected = 'example[1].txt'
+
+    renderer.sourceFiles = () => [selected]
+
+    const config = {
+      cache: { sources: ['*.txt'] },
+      cards: [{ data: { title: 'Card' }, output: 'card.svg' }],
+      renderer: createEncodedRenderer(renderer),
+      root
+    }
+
+    await writeFile(path.join(root, selected), 'first')
+
+    await writeFile(path.join(root, 'other.txt'), 'second')
+
+    await generate(config)
+
+    expect((await generate(config, { check: true })).stale).toEqual([])
+
+    selected = 'other.txt'
+
+    expect((await generate(config, { check: true })).stale).toEqual(['card.svg'])
   })
 
   it('rejects traversal and duplicate output paths', async () => {

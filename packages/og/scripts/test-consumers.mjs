@@ -29,20 +29,67 @@ const run = (command, arguments_, directory, environment = {}) => new Promise((r
 
 const writeJson = (file, value) => writeFile(file, `${JSON.stringify(value, null, 2)}\n`)
 
-// Run inside each fixture to exercise the installed inspector and the framework's final HTML.
+// Exercise both the installed inspector and the launch gate against the framework's final output.
 const verifyMetadata = `import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import { auditSite } from '@santi020k/og/audit'
 import { inspectHtml } from '@santi020k/og/inspect'
 
-const [file, title] = process.argv.slice(2)
+const [directory, title] = process.argv.slice(2)
 const site = 'https://example.com/'
-const { metadata } = inspectHtml(await readFile(file, 'utf8'), site)
+const { metadata } = inspectHtml(await readFile(directory + '/index.html', 'utf8'), site)
 assert.equal(new URL(metadata.canonical).href, site)
 assert.equal(metadata.openGraph['og:title'], title)
 assert.equal(metadata.openGraph['og:image'], site + 'og/index.webp')
 assert.equal(metadata.openGraph['og:image:alt'], 'Consumer card')
 assert.equal(metadata.twitter['twitter:card'], 'summary_large_image')
+assert.equal(metadata.twitter['twitter:url'], site)
+
+const auditOptions = {
+  directory,
+  exclude: ['404.html', '_not-found.html', '_not-found/**'],
+  launch: true,
+  manifest: directory + '/og/manifest.json',
+  siteUrl: site
+}
+const audit = await auditSite(auditOptions)
+assert.equal(audit.passed, true, JSON.stringify(audit.issues, null, 2))
+assert.deepEqual(audit.pages.map(page => page.route), ['/'])
+
+// A staging robots policy left in the deployable build must fail the launch gate.
+const robots = directory + '/robots.txt'
+await writeFile(robots, (await readFile(robots, 'utf8')).replace('Allow: /', 'Disallow: /'))
+const blocked = await auditSite(auditOptions)
+assert.equal(blocked.passed, false)
+assert.ok(blocked.issues.some(issue => issue.code === 'robots-blocked-route'))
 `
+
+const frameworkFiles = title => ({
+  'verify.mjs': verifyMetadata,
+  'public/robots.txt': 'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n',
+  'public/sitemap.xml': '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>',
+  'page.mjs': `import { definePageMetadata } from '@santi020k/og/metadata'
+
+export const page = definePageMetadata({
+  description: 'Registry-installed ${title} with a generated social card and portable metadata.',
+  image: { alt: 'Consumer card', output: 'index.webp' },
+  pathname: '/',
+  title: '${title}'
+})
+`,
+  'generate.mjs': `import { generate } from '@santi020k/og'
+import { createPageCard } from '@santi020k/og/metadata'
+import { definePresetConfig } from '@santi020k/og/presets'
+import { page } from './page.mjs'
+
+await generate(definePresetConfig({
+  cards: [createPageCard(page)],
+  outputDirectory: 'public/og',
+  preset: { brand: { name: 'Consumer' } },
+  routeManifest: true
+}))
+`
+})
 
 const installAndBuild = async (directory, manifest, files, environment = {}) => {
   await mkdir(directory, { recursive: true })
@@ -84,17 +131,22 @@ try {
   const plainDirectory = path.join(root, 'plain-node')
 
   await installAndBuild(plainDirectory, {
-    dependencies: { '@santi020k/og': packageSource },
+    dependencies: {
+      '@fontsource/inter': '5.3.2',
+      '@santi020k/og': packageSource,
+      sharp: '0.35.6'
+    },
     private: true,
     scripts: { build: 'node index.mjs' },
     type: 'module'
   }, {
     'index.mjs': `import assert from 'node:assert/strict'
-import { access } from 'node:fs/promises'
-import { generate } from '@santi020k/og'
-import { createMetaTags, definePageMetadata } from '@santi020k/og/metadata'
+import { access, readFile } from 'node:fs/promises'
+import { generate, getRouteManifestRoute, parseRouteManifest } from '@santi020k/og'
+import { createMetaTags, createPageCard, definePageMetadata } from '@santi020k/og/metadata'
 import { definePresetConfig } from '@santi020k/og/presets'
 import { createSatoriRenderer, html } from '@santi020k/og/satori'
+import sharp from 'sharp'
 
 const page = definePageMetadata({
   description: 'Registry-installed plain Node consumer.',
@@ -104,24 +156,43 @@ const page = definePageMetadata({
 })
 
 assert.ok(createMetaTags(page, { siteUrl: 'https://example.com' }).length > 10)
+assert.throws(() => definePageMetadata({ ...page, type: 'homepage' }), /Open Graph type/u)
 
 await generate(definePresetConfig({
-  cards: [{ data: { description: page.description, title: page.title }, output: 'index.webp' }],
+  cards: [createPageCard(page)],
   outputDirectory: 'public/og',
-  preset: { brand: { name: 'Consumer' } }
+  preset: { brand: { name: 'Consumer' } },
+  routeManifest: true
 }))
 
 await access('public/og/index.webp')
+const manifest = parseRouteManifest(JSON.parse(await readFile('public/og/manifest.json', 'utf8')))
+const route = getRouteManifestRoute(manifest, '/?from=consumer')
+assert.equal(route.alt, page.image.alt)
+assert.equal(route.images[0].url, '/og/index.webp')
 
+const font = await readFile(new URL(import.meta.resolve('@fontsource/inter/files/inter-latin-400-normal.woff')))
 const satoriRenderer = createSatoriRenderer({
-  satori: { fonts: [] },
-  template: () => html('<div style="display:flex;width:100%;height:100%;background:#18181b"></div>')
+  satori: { fonts: [{ name: 'Inter', data: font, weight: 400, style: 'normal' }] },
+  template: () => html(
+    '<div style="display:flex;width:100%;height:100%;background:#18181b;color:white;font-family:Inter;font-size:64px">' +
+    'Plain Node consumer</div>'
+  )
 })
-const rendered = await satoriRenderer({}, {
-  format: 'svg', height: 630, outputPath: 'consumer.svg', root: process.cwd(), width: 1200
-})
+const context = { height: 630, root: process.cwd(), width: 1200 }
+const rendered = await satoriRenderer({}, { ...context, format: 'svg', outputPath: 'consumer.svg' })
 assert.match(String(rendered), /<svg/u)
 assert.match(String(rendered), /width="1200"/u)
+assert.match(String(rendered), /<path/u)
+assert.doesNotMatch(String(rendered), /<text/u)
+
+const png = await satoriRenderer({}, { ...context, format: 'png', outputPath: 'consumer.png' })
+const raster = sharp(png)
+const { format, height, width } = await raster.metadata()
+assert.deepEqual({ format, height, width }, { format: 'png', height: 630, width: 1200 })
+const pixels = await raster.removeAlpha().greyscale().raw().toBuffer()
+assert.ok(pixels.some(value => value > 230), 'Expected visible white text')
+assert.ok(pixels.some(value => value < 40), 'Expected dark background')
 `
   })
 
@@ -133,20 +204,13 @@ assert.match(String(rendered), /width="1200"/u)
       astro: '7.5.1'
     },
     private: true,
-    scripts: { build: 'astro build' },
+    scripts: { build: 'node generate.mjs && astro build' },
     type: 'module'
   }, {
-    'verify.mjs': verifyMetadata,
+    ...frameworkFiles('Astro consumer'),
     'src/pages/index.astro': `---
 import MetadataHead from '@santi020k/og/astro/head'
-import { definePageMetadata } from '@santi020k/og/metadata'
-
-const page = definePageMetadata({
-  description: 'Registry-installed Astro consumer.',
-  image: { alt: 'Consumer card', output: 'index.webp' },
-  pathname: '/',
-  title: 'Astro consumer'
-})
+import { page } from '../../page.mjs'
 ---
 <!doctype html>
 <html lang="en">
@@ -156,7 +220,7 @@ const page = definePageMetadata({
 `
   })
 
-  await run('node', ['verify.mjs', 'dist/index.html', 'Astro consumer'], astroDirectory)
+  await run('node', ['verify.mjs', 'dist', 'Astro consumer'], astroDirectory)
 
   const nextDirectory = path.join(root, 'next')
 
@@ -168,10 +232,10 @@ const page = definePageMetadata({
       'react-dom': '19.3.1'
     },
     private: true,
-    scripts: { build: 'next build' },
+    scripts: { build: 'node generate.mjs && next build' },
     type: 'module'
   }, {
-    'verify.mjs': verifyMetadata,
+    ...frameworkFiles('Next.js consumer'),
     'next.config.mjs': 'export default { output: "export" }\n',
     'app/layout.js': `import React from 'react'
 
@@ -179,16 +243,9 @@ export default function RootLayout({ children }) {
   return React.createElement('html', { lang: 'en' }, React.createElement('body', null, children))
 }
 `,
-    'app/page.js': `import { definePageMetadata } from '@santi020k/og/metadata'
-import { toNextMetadata } from '@santi020k/og/metadata/next'
+    'app/page.js': `import { toNextMetadata } from '@santi020k/og/metadata/next'
 import React from 'react'
-
-const page = definePageMetadata({
-  description: 'Registry-installed Next.js consumer.',
-  image: { alt: 'Consumer card', output: 'index.webp' },
-  pathname: '/',
-  title: 'Next.js consumer'
-})
+import { page } from '../page.mjs'
 
 export const metadata = toNextMetadata(page, { siteUrl: 'https://example.com' })
 
@@ -198,7 +255,7 @@ export default function Page() {
 `
   }, { NEXT_TELEMETRY_DISABLED: '1' })
 
-  await run('node', ['verify.mjs', 'out/index.html', 'Next.js consumer'], nextDirectory)
+  await run('node', ['verify.mjs', 'out', 'Next.js consumer'], nextDirectory)
 
   process.stdout.write(`Consumer smoke tests passed for ${requestedVersion ?? 'the packed release candidate'}.\n`)
 } finally {

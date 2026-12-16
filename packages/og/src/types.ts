@@ -71,10 +71,11 @@ export interface OgRenderContext {
 
 export type OgRenderOutput = Buffer | string | Uint8Array
 
-export type OgRenderer<T = unknown> = (
-  data: T,
-  context: OgRenderContext
-) => Awaitable<OgRenderOutput>
+export interface OgRenderer<T = unknown> {
+  (data: T, context: OgRenderContext): Awaitable<OgRenderOutput>
+  /** Literal input files used by this renderer for a card, resolved from config.root. */
+  sourceFiles?: (data: T) => readonly string[]
+}
 
 export interface OgWorkerRenderer<T = unknown> {
   readonly exportName: string
@@ -91,9 +92,10 @@ export interface OgCacheOptions {
   enabled?: boolean
   /** Cache manifest path relative to the project root. */
   manifest?: string
-  /** Template, font, logo, or asset files shared by every card. */
   /** Paths, glob patterns, or a callback returning either. Absolute paths are supported. */
   sources?: OgSourceCollection
+  /** Base for portable source identities only. Relative to root, defaults to root. */
+  sourceRoot?: string
   /** Consumer renderer or preset revision included in every fingerprint. */
   key?: string
 }

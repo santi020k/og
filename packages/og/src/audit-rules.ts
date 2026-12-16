@@ -1,12 +1,14 @@
-import { access, glob, readFile } from 'node:fs/promises'
+import { access, glob, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 import type {
   AuditedPage,
   AuditIssue,
   AuditSeverity,
-  AuditSiteRule
+  AuditSiteRule,
+  AuditSiteRuleContext
 } from './audit.js'
+import type { PageAlternateMetadata } from './metadata.js'
 
 export interface SitemapAuditRuleOptions {
   excludeRoutes?: readonly string[]
@@ -24,6 +26,8 @@ export interface RobotsAuditRuleOptions {
 }
 
 export interface AlternateLinksAuditRuleOptions {
+  /** Match language tags and their resolved URLs together, including x-default. */
+  expectedAlternates?: (page: AuditedPage) => readonly PageAlternateMetadata[]
   expectedHrefs?: (page: AuditedPage) => readonly string[]
   requireLinks?: boolean
   requireLocalTargets?: boolean
@@ -63,6 +67,11 @@ export interface StandardAuditRulesOptions {
 export interface StandardAuditRules {
   siteRules: readonly AuditSiteRule[]
 }
+
+// Mark rules so a launch audit can fill gaps without repeating a project's configured checks.
+const standardRule = (name: keyof StandardAuditRulesOptions, run: AuditSiteRule): AuditSiteRule => (
+  Object.assign(run, { standardRule: name })
+)
 
 const normalizeRoute = (value: string): string => {
   const pathname = value.split(/[?#]/u)[0] ?? '/'
@@ -220,10 +229,24 @@ export const createLlmsAuditRule = (
   return issues
 }
 
+const sitemapFileExists = async (directory: string, url: URL): Promise<boolean> => {
+  const target = safeSiteFile(directory, decodeURIComponent(url.pathname).replace(/^\/+/, ''))
+
+  try {
+    const resolved = safeSiteFile(await realpath(directory), await realpath(target))
+
+    return (await stat(resolved)).isFile()
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) return false
+
+    throw error
+  }
+}
+
 /** Verify that sitemap XML files cover the built site's indexable routes. */
 export const createSitemapAuditRule = (
   options: SitemapAuditRuleOptions = {}
-): AuditSiteRule => async context => {
+): AuditSiteRule => standardRule('sitemap', async context => {
   const patterns = options.filePatterns ?? ['sitemap*.xml', '**/sitemap*.xml']
   const files = new Set<string>()
 
@@ -231,7 +254,7 @@ export const createSitemapAuditRule = (
     for await (const file of glob(pattern, { cwd: context.directory })) files.add(file)
   }
 
-  const severity = options.severity ?? 'warning'
+  const severity = options.severity ?? (context.launch ? 'error' : 'warning')
 
   if (files.size === 0) {
     return [issue(
@@ -248,15 +271,28 @@ export const createSitemapAuditRule = (
 
   for (const relative of [...files].sort()) {
     const file = path.resolve(context.directory, relative)
-    const contents = await readFile(file, 'utf8')
+    const contents = (await readFile(file, 'utf8')).replaceAll(/<!--[\s\S]*?-->/gu, '')
+    const index = /<sitemapindex\b/iu.test(contents)
 
     for (const match of contents.matchAll(/<loc\b[^>]*>([\s\S]*?)<\/loc>/giu)) {
       const value = decodeXml(match[1]?.trim() ?? '')
 
       try {
-        const url = resolveUrl(value, context.siteUrl)
+        const url = context.launch ? new URL(value) : resolveUrl(value, context.siteUrl)
 
-        if (url.pathname.endsWith('.xml') || !isLocalUrl(url, context.siteUrl)) continue
+        if (context.launch && (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash)) {
+          issues.push(issue(file, '/', 'invalid-sitemap-url', 'Use an absolute HTTP or HTTPS URL without credentials or fragments.', 'error'))
+
+          continue
+        }
+
+        if (!isLocalUrl(url, context.siteUrl)) continue
+
+        if (index && context.launch && !await sitemapFileExists(context.directory, url)) {
+          issues.push(issue(file, '/', 'missing-sitemap-file', `Sitemap index references a missing file at ${url.pathname}.`, severity))
+        }
+
+        if (index || url.pathname.endsWith('.xml')) continue
 
         sitemapRoutes.add(normalizeRoute(url.pathname))
       } catch {
@@ -280,12 +316,12 @@ export const createSitemapAuditRule = (
     }
   }
 
-  if (options.reportOrphans) {
+  if (options.reportOrphans ?? context.launch) {
     const routes = new Set(pages.map(page => normalizeRoute(page.route)))
     const sitemapFile = path.resolve(context.directory, [...files].sort()[0] ?? 'sitemap.xml')
 
     for (const route of sitemapRoutes) {
-      if (!routes.has(route)) {
+      if (!routes.has(route) && !excluded.has(route)) {
         issues.push(issue(
           sitemapFile,
           route,
@@ -298,12 +334,113 @@ export const createSitemapAuditRule = (
   }
 
   return issues
+})
+
+interface RobotsDirective {
+  name: string
+  value: string
 }
 
-/** Verify that the built robots.txt is parseable and advertises a sitemap. */
+const robotsDirectives = (contents: string): RobotsDirective[] => contents.split(/\r\n?|\n/u).flatMap(line => {
+  const match = /^\s*([^#:\s]+)\s*:\s*([^#]*)/u.exec(line)
+
+  return match ? [{ name: (match[1] ?? '').toLowerCase(), value: match[2]?.trim() ?? '' }] : []
+})
+
+// Match literal path segments in order instead of backtracking over arbitrary wildcard patterns.
+const matchesRobotsPath = (pattern: string, target: string): boolean => {
+  const exact = pattern.endsWith('$')
+  const [prefix = '', ...parts] = (exact ? pattern.slice(0, -1) : pattern).split('*')
+
+  if (parts.length === 0) return exact ? target === prefix : target.startsWith(prefix)
+
+  if (!target.startsWith(prefix)) return false
+
+  const suffix = exact ? parts.pop() ?? '' : ''
+  let offset = prefix.length
+
+  for (const part of parts) {
+    const index = target.indexOf(part, offset)
+
+    if (index < 0) return false
+
+    offset = index + part.length
+  }
+
+  return offset + suffix.length <= target.length && target.endsWith(suffix)
+}
+
+// Evaluate the generic crawler only. Merge all wildcard groups, including groups shared with
+// named agents. Compare case-sensitive URL paths and queries as written, without crawler-specific
+// escape normalization. The longest matching rule wins, with Allow winning equivalent matches.
+const wildcardRules = (directives: readonly RobotsDirective[]): RobotsDirective[] => {
+  const rules: RobotsDirective[] = []
+  let wildcard = false
+  let hasRules = false
+
+  for (const directive of directives) {
+    const { name, value } = directive
+
+    if (name === 'user-agent') {
+      wildcard = value === '*' || (wildcard && !hasRules)
+
+      hasRules = false
+    } else if (name === 'allow' || name === 'disallow') {
+      hasRules = true
+
+      if (wildcard && value.startsWith('/')) rules.push(directive)
+    }
+  }
+
+  return rules.sort((left, right) => right.value.length - left.value.length || left.name.localeCompare(right.name))
+}
+
+const blockedRobotsTargets = (
+  context: AuditSiteRuleContext,
+  directives: readonly RobotsDirective[],
+  file: string,
+  severity: AuditSeverity
+): AuditIssue[] => {
+  const rules = wildcardRules(directives)
+  const issues: AuditIssue[] = []
+
+  if (!rules.some(rule => rule.name === 'disallow')) return issues
+
+  for (const page of context.pages) {
+    if (!page.indexable) continue
+
+    const targets = new Set([page.route])
+
+    for (const image of [page.image, page.twitterImage]) {
+      if (!image) continue
+
+      const url = URL.parse(image, resolveUrl(page.route, context.siteUrl).href)
+
+      if (url && isLocalUrl(url, context.siteUrl)) targets.add(url.pathname + url.search)
+    }
+
+    for (const target of targets) {
+      const rule = rules.find(candidate => matchesRobotsPath(candidate.value, target))
+
+      if (rule?.name !== 'disallow') continue
+
+      issues.push(issue(
+        file,
+        page.route,
+        target === page.route ? 'robots-blocked-route' : 'robots-blocked-image',
+        `robots.txt blocks ${target} for User-agent: * with Disallow: ${rule.value}.`,
+        severity
+      ))
+    }
+  }
+
+  return issues
+}
+
+/** Verify robots.txt directives. Launch audits also check generic crawler access and local sitemap files. */
 export const createRobotsAuditRule = (
   options: RobotsAuditRuleOptions = {}
-): AuditSiteRule => async context => {
+): AuditSiteRule => standardRule('robots', async context => {
   const file = path.resolve(context.directory, options.file ?? 'robots.txt')
   const severity = options.severity ?? 'error'
   let contents: string
@@ -319,15 +456,13 @@ export const createRobotsAuditRule = (
   }
 
   const issues: AuditIssue[] = []
+  const parsedDirectives = robotsDirectives(contents)
 
-  const parsedDirectives = [...contents.matchAll(/^\s*([^#:\s]+)\s*:\s*(.*?)\s*$/gimu)].map(match => ({
-    name: (match[1] ?? '').toLowerCase(),
-    value: match[2] ?? ''
-  }))
-
-  if (!/^\s*user-agent\s*:/imu.test(contents)) {
+  if (!parsedDirectives.some(directive => directive.name === 'user-agent' && (!context.launch || directive.value))) {
     issues.push(issue(file, '/', 'missing-robots-user-agent', 'robots.txt has no User-agent directive.', severity))
   }
+
+  if (context.launch) issues.push(...blockedRobotsTargets(context, parsedDirectives, file, severity))
 
   for (const required of options.requiredDirectives ?? []) {
     const found = parsedDirectives.some(directive => directive.name === required.name.toLowerCase() &&
@@ -347,29 +482,32 @@ export const createRobotsAuditRule = (
   }
 
   if (options.requireSitemap ?? true) {
-    const directives = [...contents.matchAll(/^\s*sitemap\s*:\s*(\S+)\s*$/gimu)]
+    const directives = parsedDirectives.filter(directive => directive.name === 'sitemap')
+    const sitemapUrls = new Set<string>()
 
     if (directives.length === 0) {
       issues.push(issue(file, '/', 'missing-robots-sitemap', 'robots.txt has no Sitemap directive.', severity))
     }
 
-    for (const directive of directives) {
-      const value = directive[1] ?? ''
+    for (const { value } of directives) {
+      if (!value || (context.launch && !/^https?:\/\/[^/\s\\][^\s\\]*$/iu.test(value))) {
+        issues.push(issue(file, '/', 'invalid-robots-sitemap', `Invalid Sitemap URL: ${value}`, 'error'))
+
+        continue
+      }
 
       try {
-        resolveUrl(value, context.siteUrl)
+        const url = resolveUrl(value, context.siteUrl)
+
+        sitemapUrls.add(url.href)
+
+        if (context.launch && isLocalUrl(url, context.siteUrl) && !await sitemapFileExists(context.directory, url)) {
+          issues.push(issue(file, '/', 'missing-robots-sitemap-file', `Sitemap has no built file: ${value}`, severity))
+        }
       } catch {
         issues.push(issue(file, '/', 'invalid-robots-sitemap', `Invalid Sitemap URL: ${value}`, 'error'))
       }
     }
-
-    const sitemapUrls = new Set(directives.map(directive => {
-      try {
-        return resolveUrl(directive[1] ?? '', context.siteUrl).href
-      } catch {
-        return directive[1] ?? ''
-      }
-    }))
 
     for (const expected of options.expectedSitemaps ?? []) {
       const expectedUrl = resolveUrl(expected, context.siteUrl).href
@@ -387,45 +525,22 @@ export const createRobotsAuditRule = (
   }
 
   return issues
-}
+})
 
 /** Verify hreflang alternates, uniqueness, and optional local target coverage. */
 export const createAlternateLinksAuditRule = (
   options: AlternateLinksAuditRuleOptions = {}
-): AuditSiteRule => context => {
+): AuditSiteRule => standardRule('alternates', context => {
   const issues: AuditIssue[] = []
   const routes = localRoutes(context.pages)
   const severity = options.severity ?? 'warning'
 
   for (const page of context.pages.filter(candidate => candidate.indexable)) {
-    const alternateHrefs = new Set(page.alternates.map(alternate => {
-      try {
-        return resolveUrl(alternate.href, context.siteUrl).href
-      } catch {
-        return alternate.href
-      }
-    }))
+    const alternateHrefs = new Set<string>()
+    const hrefByLanguage = new Map<string, string>()
 
-    for (const expected of options.expectedHrefs?.(page) ?? []) {
-      const expectedUrl = resolveUrl(expected, context.siteUrl).href
-
-      if (!alternateHrefs.has(expectedUrl)) {
-        issues.push(issue(
-          page.file,
-          page.route,
-          'missing-configured-alternate',
-          `Page is missing configured alternate: ${expectedUrl}`,
-          severity
-        ))
-      }
-    }
-
-    if (page.alternates.length === 0) {
-      if (options.requireLinks) {
-        issues.push(issue(page.file, page.route, 'missing-alternate-links', 'Page has no hreflang links.', severity))
-      }
-
-      continue
+    if (page.alternates.length === 0 && options.requireLinks) {
+      issues.push(issue(page.file, page.route, 'missing-alternate-links', 'Page has no hreflang links.', severity))
     }
 
     const languages = new Set<string>()
@@ -448,6 +563,10 @@ export const createAlternateLinksAuditRule = (
       try {
         const url = resolveUrl(alternate.href, context.siteUrl)
 
+        alternateHrefs.add(url.href)
+
+        hrefByLanguage.set(language, url.href)
+
         if ((options.requireLocalTargets ?? true) && isLocalUrl(url, context.siteUrl) &&
           !routes.has(normalizeRoute(url.pathname))) {
           issues.push(issue(
@@ -469,18 +588,46 @@ export const createAlternateLinksAuditRule = (
       }
     }
 
+    for (const expected of options.expectedHrefs?.(page) ?? []) {
+      const expectedUrl = resolveUrl(expected, context.siteUrl).href
+
+      if (!alternateHrefs.has(expectedUrl)) {
+        issues.push(issue(
+          page.file,
+          page.route,
+          'missing-configured-alternate',
+          `Page is missing configured alternate: ${expectedUrl}`,
+          severity
+        ))
+      }
+    }
+
+    for (const { href, language } of options.expectedAlternates?.(page) ?? []) {
+      const expectedUrl = resolveUrl(String(href), context.siteUrl).href
+
+      if (hrefByLanguage.get(language.toLowerCase()) !== expectedUrl) {
+        issues.push(issue(
+          page.file,
+          page.route,
+          'missing-configured-alternate',
+          `Expected hreflang "${language}" to link to ${expectedUrl}.`,
+          severity
+        ))
+      }
+    }
+
     if (options.requireXDefault && !languages.has('x-default')) {
       issues.push(issue(page.file, page.route, 'missing-x-default', 'Page has no x-default alternate.', severity))
     }
   }
 
   return issues
-}
+})
 
 /** Verify redirect targets, detect loops, and optionally require local targets to exist. */
 export const createRedirectsAuditRule = (
   options: RedirectsAuditRuleOptions = {}
-): AuditSiteRule => context => {
+): AuditSiteRule => standardRule('redirects', context => {
   const issues: AuditIssue[] = []
   const routes = localRoutes(context.pages)
   const severity = options.severity ?? 'warning'
@@ -545,7 +692,7 @@ export const createRedirectsAuditRule = (
   }
 
   return issues
-}
+})
 
 /** Opt into the standard sitemap, robots, alternate-link, redirect, and optional llms rule bundle. */
 export const standardAuditRules = (

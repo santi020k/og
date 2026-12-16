@@ -17,11 +17,13 @@ words:
   - fontsource
   - miniflare
   - fontkit
+  - googlebot
   - Hrefs
   - IHDR
   - linecap
   - lock-in
   - llms
+  - jetbrains
   - Molina
   - monorepos
   - prerendered
@@ -29,6 +31,7 @@ words:
   - ratelimits
   - referrerpolicy
   - remoteip
+  - référence
   - Resvg
   - Roadscore
   - SARIF
@@ -40,6 +43,7 @@ words:
   - structured
   - subpaths
   - sitekey
+  - sitemapindex
   - unstub
   - nosniff
   - viewbox

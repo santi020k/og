@@ -1,14 +1,41 @@
 # Changelog
 
-## 2.0.0 - 2026-12-15
+## 2.0.0 - 2026-12-16
 
+- Redesign the `simple`, `article`, `docs` and `product` presets with larger type, balanced titles
+  and new artwork. Cards regenerate once with preset version 8.
+- Add `cover`, `code`, `stats`, `quote`, `profile` and `event` presets, and optional `author`,
+  `meta`, `code`, `stats` and `event` card data.
+- Add seven named themes, per-card `theme`, background `pattern` and translated `labels`.
+- Add project layouts with `preset.layouts` and measured text tools. Export `presetThemes` and
+  `presetVariants`.
+- Reflow presets for square, portrait and banner sizes instead of stretching them.
+- Add `santi-og init --preset` and `--theme`.
+- Reject unknown preset variants with the list of valid names. Stop treating line breaks and
+  repeated spaces in copy as truncated text.
+- Fix the website header cutting through content while scrolling, and add theme and size galleries.
+- Add `audit --launch` for indexable routes, crawl access, production URLs, metadata conflicts,
+  snippets and local OG and X images. Add `--fail-on-warnings` to audit and inspect.
+- Parse final HTML consistently, decode entities once and reject empty builds. Emit `twitter:url`
+  through the Next.js adapter and test the launch checks on exported Astro and Next.js sites.
+- Track effective local preset logos and covers, support literal `renderer.sourceFiles`, and
+  keep cleanup tied to recorded output locations when directories move.
+- Validate imported version 1 manifests with `parseRouteManifest` and index full routes and images
+  for `getRouteManifestRoute` and `getRouteManifestImage`. Reject ambiguous routes and output
+  collisions with either manifest before writing.
+- Shape preset raster text with the selected font and weight. SVG output keeps selectable text.
+- Share file digests within a generation. Configure `cache.sourceRoot` for workspace inputs.
+- Add optional `encoding: 'escaped'` filenames and `aggregateScope: 'selected'` for content counts.
+- Separate social copy from document metadata with `socialTitle` and `socialDescription`. Validate
+  the Open Graph type in JavaScript. Support `allowNoindexCards` and language-aware `expectedAlternates`.
+- Preview upgrades with `--dry-run`. Preserve pnpm workspace comments and install policy by default.
+  Use `--allow-new-release` for an explicit exception scoped to one version.
 - Update the project website to Lumen 6 and use the landscape logo on the site, icons and social cards.
 - Update Satori to 0.65, Fontkit to 3.1, Sharp to 0.35.6 and Inter to 5.3.2. The Satori adapter now
   uses native ESM and skips system font discovery when rasterizing outlined artwork.
 - Accept valid AVIF images when downloading and reusing pinned preset assets. Reject mislabeled bytes.
 - Make repeated `santi-og upgrade` runs succeed without rewriting current manifests or catalogs.
-- Keep the 1.x API, CLI, configuration, and preset designs compatible. The new generator version
-  invalidates cached cards once and changes versioned image URLs. See the
+- Rebuild cached cards once and refresh versioned image URLs. See the
   [upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x).
 
 ## 1.2.2 - 2026-10-25

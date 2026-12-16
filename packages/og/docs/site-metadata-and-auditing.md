@@ -39,12 +39,19 @@ export const html = site.html(docs)
 export const nextMetadata = site.next(docs)
 ```
 
+Use `socialTitle` for a complete sharing title without the document title template, or
+`socialDescription` for a shorter summary. HTML and Next.js use each override for Open Graph
+and X. Default card data follows these overrides. A custom `data` mapper receives the complete
+page, so it can select either version. The manifest retains the original title and description.
+When enabling exact matching, account for any title template in the final document.
+
 ## Localized alternates
 
 Use one locale matrix for portable metadata and built-site expectations:
 
 ```ts
-import { createLocaleAlternates, createLocaleAuditHrefs } from '@santi020k/og/locales'
+import { createAlternateLinksAuditRule } from '@santi020k/og/audit/rules'
+import { createLocaleAlternates } from '@santi020k/og/locales'
 
 const localeOptions = {
   defaultLanguage: 'es',
@@ -62,11 +69,16 @@ const page = site.page({
   title: 'Documentation',
 })
 
-const expectedHrefs = createLocaleAuditHrefs(localeOptions)
+const rule = createAlternateLinksAuditRule({
+  expectedAlternates: page => createLocaleAlternates(page.route, localeOptions),
+  severity: 'error',
+})
 ```
 
 The metadata HTML renderer emits hreflang links, the Next.js adapter emits
-`alternates.languages`, and `expectedHrefs` plugs into `createAlternateLinksAuditRule`.
+`alternates.languages`, and the rule checks each language against its resolved URL. It detects
+swapped destinations and a missing `x-default` even when two entries share a URL. Language matching
+is case-insensitive. For URL-only checks, keep `expectedHrefs: createLocaleAuditHrefs(localeOptions)`.
 
 ## Astro head integration
 
@@ -129,17 +141,24 @@ same complete fingerprint used by generation. Changes to card data, dimensions, 
 declared sources, or the generator version therefore give social crawlers a new URL instead of a
 stale cached image.
 
-Use the manifest URL in the page metadata; versioning the manifest alone cannot change a hardcoded
-`og:image` URL. `getRouteManifestImage()` selects the primary generated image for a route:
+Validate imported JSON once at module scope. The reader indexes the original route spellings
+and keeps the index out of serialized JSON. Lookups ignore surrounding slashes, query strings and
+fragments. A collision such as `/docs` and `/docs/` throws during creation or parsing.
 
 ```ts
-import manifest from './public/og/manifest.json' with { type: 'json' }
-import { getRouteManifestImage } from '@santi020k/og'
+import rawManifest from './public/og/manifest.json' with { type: 'json' }
+import { getRouteManifestImage, getRouteManifestRoute, parseRouteManifest } from '@santi020k/og'
 
-const image = getRouteManifestImage(manifest, '/docs')
-
-// Resolve image?.url against the site URL before passing it to a metadata adapter.
+const manifest = parseRouteManifest(rawManifest)
+const route = getRouteManifestRoute(manifest, '/docs')
+const image = getRouteManifestImage(manifest, '/docs', { format: 'webp' })
+if (!image?.url) throw new Error('Missing public WebP for /docs')
+const socialImage = { alt: route?.alt ?? 'Documentation', url: image.url }
 ```
+
+Pass the versioned URL to your metadata adapter. An image in a named directory needs a matching
+`publicPaths` entry to receive a URL. The selector defaults to the first primary image. Use
+`primary: false` for an alias. Treat an indexed manifest as read-only and parse again after edits.
 
 ## Extensible JSON-LD recipes
 
@@ -268,6 +287,72 @@ It checks titles, descriptions, robots, canonicals, Open Graph, X metadata, cano
 consistency, local image existence and dimensions, duplicate titles, optional duplicate images,
 manifest coverage, and orphaned route cards. `auditSite` also accepts project-specific asynchronous
 rules for product requirements that do not belong in the core library.
+
+Set `allowNoindexCards: true` in the audit config when a built `noindex` page intentionally
+has a card. The audit still checks its OG image against the manifest and verifies local files.
+Unlisted `noindex` pages need no card. Redirects and absent routes still produce orphan warnings.
+Only indexable pages count for sitemap coverage, duplicate checks and required launch routes.
+
+### Block a broken launch
+
+Run `santi-og check` to catch stale generated files. Run `santi-og audit --launch` on the
+**final build directory** before publishing it. A framework can drop a tag or omit an image
+even when generation was successful.
+
+```bash
+pnpm exec santi-og audit --site dist --site-url https://example.com --launch --json
+```
+
+Supply the production origin via `siteUrl` or `--site-url`. A launch audit is offline. It checks
+local images on disk, including a separate X image, and validates the URL syntax of external
+images. Use `santi-og inspect https://example.com` to test the deployed page and primary image.
+
+An audit with no HTML files always fails. Launch mode also fails if no page can be indexed. List
+critical routes to catch a partial build or an accidental `noindex` on one page. For example,
+a documentation site could use this `og.audit.config.mjs` and run `santi-og audit` in CI.
+
+```js
+import { defineAuditConfig } from '@santi020k/og/audit/config'
+
+export default defineAuditConfig({
+  directory: 'dist',
+  siteUrl: 'https://example.com',
+  manifest: 'dist/og/manifest.json',
+  maxImageBytes: 1_000_000,
+  launch: {
+    requiredRoutes: ['/', '/docs/'],
+    maxTitleLength: 65,
+    maxDescriptionLength: 160,
+    requireUniqueDescriptions: true,
+    matchManifestMetadata: true,
+  },
+  failOnWarnings: true,
+})
+```
+
+- **SEO and sharing.** Indexable pages need absolute public HTTP or HTTPS URLs. The canonical
+  must use the production origin and match the built route. Both `og:url` and `twitter:url` must
+  match it. For syndicated pages, set `launch.externalCanonicals` to a route-to-URL map such as
+  `{ '/essay/': 'https://publisher.example/original/' }`. Use the sitemap rule's `excludeRoutes`
+  when the original publisher owns the sitemap entry.
+- **Crawler access.** Launch mode adds any missing sitemap, robots, hreflang and redirect rules.
+  Existing configured rules of each kind keep their settings. Missing sitemap coverage and orphan
+  sitemap routes default to errors. Coverage considers local entries in shared sitemaps. The
+  robots rule checks wildcard user-agent groups against indexable paths and local image paths,
+  including queries. It supports `*`, trailing `$`, longest matches and Allow on ties. It checks
+  local sitemap destinations in robots.txt and sitemap indexes on disk. It does not simulate individual crawlers or fetch remote files.
+- **Metadata quality.** Empty values, conflicting single-value tags, bad card types, invalid
+  image dimensions, malformed JSON-LD and Googlebot indexing blocks produce errors. Repeated
+  identical social tags, repeated descriptions, long titles and long descriptions produce
+  warnings. Length targets default to 60 and 160 characters. Set project-specific budgets or
+  turn off repeated description warnings with `requireUniqueDescriptions: false`.
+- **Manifest copy.** Enable `matchManifestMetadata` only when the final title and description
+  should match the corresponding fields supplied by the card. This option requires a manifest.
+  Leave it off when the site applies title templates or writes different social copy.
+- **CI behavior.** Errors fail the command. `failOnWarnings: true` or `--fail-on-warnings` also
+  returns exit code 1 and sets `passed` to false for warnings. JSON and SARIF retain the original
+  severity. `santi-og inspect` accepts the same warning flag. Use `--launch` with an existing
+  config to try the checks without losing custom rules or launch options.
 
 For programmatic audits, `standardAuditRules()` enables sitemap, robots, hreflang alternate, and
 redirect rules together. Each rule is independently configurable:

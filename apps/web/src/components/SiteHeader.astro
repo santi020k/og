@@ -14,7 +14,7 @@ const links = [
 ]
 ---
 
-<header class="site-header" data-home={active === 'home'}>
+<header class="site-header" transition:name="site-header" transition:animate="none">
   <div class="shell header-inner">
     <a class="brand" href="/" aria-label="@santi020k/og home">
       <img src="/icon.svg" width="34" height="34" alt="" />
@@ -38,9 +38,11 @@ const links = [
 </header>
 
 <script>
+  const openMenu = () => document.querySelector<HTMLDetailsElement>('.mobile-nav[open]')
+
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return
-    const menu = document.querySelector<HTMLDetailsElement>('.mobile-nav[open]')
+    const menu = openMenu()
     if (menu) {
       menu.open = false
       menu.querySelector<HTMLElement>('summary')?.focus()
@@ -48,9 +50,8 @@ const links = [
   })
   document.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return
-    if (event.target.closest('.mobile-nav a')) {
-      const menu = event.target.closest('details')
-      if (menu instanceof HTMLDetailsElement) menu.open = false
-    }
+    const menu = openMenu()
+    // Close after choosing a link or clicking anywhere outside the menu.
+    if (menu && (event.target.closest('.mobile-nav a') || !menu.contains(event.target))) menu.open = false
   })
 </script>

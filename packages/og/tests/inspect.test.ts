@@ -72,6 +72,38 @@ describe('metadata inspector', () => {
     expect(result.checks.filter(item => item.status === 'error')).toEqual([])
   })
 
+  test('reads the actual head once and prefers the first image over fallback metadata', () => {
+    const source = completeHtml
+      .replace('<head>', `<head><!-- <meta name="robots" content="noindex"> -->
+        <script>const example = '<meta property="og:url" content="bad"><h1>Fake</h1>'</script>`)
+      .replace('<title>Portable metadata inspector</title>', '<title>Books &amp; tools &amp;lt;</title>')
+      .replace('</head>', '<meta property="og:image" content="https://cdn.example/fallback.jpg"></head>')
+      .replace('</body>', '<template><h1>Template</h1></template><svg><title>Icon</title></svg></body>')
+
+    const result = inspectHtml(source, 'https://example.com/final')
+
+    expect(result.metadata.title).toBe('Books & tools &lt;')
+
+    expect(result.metadata.openGraph['og:image']).toBe('/social.png')
+
+    expect(result.checks.filter(item => item.status !== 'pass')).toEqual([])
+  })
+
+  test('flags indexing blocks, conflicting SEO tags and broken social values', () => {
+    const source = completeHtml
+      .replace('content="1200"', 'content="0"')
+      .replace('name="twitter:url" content="https://example.com/final"', 'name="twitter:url" content="https://example.com/"')
+      .replace('</head>', `<meta name="robots" content="noindex, follow">
+        <meta name="description" content="duplicate">
+        <script type="application/ld+json">not valid</script></head>`)
+
+    const { checks } = inspectHtml(source, 'https://example.com/final')
+
+    expect(checks.filter(item => item.status === 'error').map(item => item.code)).toEqual(expect.arrayContaining([
+      'twitter-url-mismatch', 'noindex', 'multiple-description', 'invalid-json-ld', 'invalid-og-image-width'
+    ]))
+  })
+
   test('follows redirects and inspects social image bytes', async () => {
     const fetcher: typeof fetch = input => {
       const url = new URL(input instanceof Request ? input.url : input)
@@ -98,6 +130,21 @@ describe('metadata inspector', () => {
     expect(result.summary.error).toBe(0)
 
     expect(result.score).toBe(100)
+  })
+
+  test.each([
+    ['noindex, nofollow', true],
+    ['Googlebot: none', true],
+    ['max-image-preview: none', false],
+    ['other: noindex', false]
+  ] as const)('checks indexing in the final X-Robots-Tag header %s', async (value, blocked) => {
+    const fetcher: typeof fetch = () => Promise.resolve(new Response('<title>Example</title>', {
+      headers: { 'content-type': 'text/html', 'x-robots-tag': value }
+    }))
+
+    const result = await inspectUrl('https://example.com/', { fetcher })
+
+    expect(result.checks.some(item => item.code === 'x-robots-noindex' && item.status === 'error')).toBe(blocked)
   })
 
   test('accepts localhost for local CLI use and rejects it for hosted inspection', async () => {

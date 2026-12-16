@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { parse as parseYaml } from 'yaml'
 
-import { pathnameOutput } from './composition.js'
+import { type PathCardOptions, pathnameOutput } from './composition.js'
 import type { PresetCardData, PresetImage } from './presets.js'
 import type { PresetRemoteImageType } from './remote-image.js'
 import type { Awaitable, OgCard, OgRouteDescriptor, OgSourceCollection } from './types.js'
@@ -16,18 +16,19 @@ export interface ContentEntry {
   slug: string
 }
 
-export interface ContentCardOptions<T extends PresetCardData = PresetCardData> {
+export interface ContentCardOptions<T extends PresetCardData = PresetCardData> extends Pick<PathCardOptions, 'encoding' | 'extension'> {
   archives?: readonly ContentArchive<T>[]
   aggregate?: (
     entries: readonly ContentEntry[],
     cards: readonly OgCard<T>[]
   ) => Awaitable<readonly OgCard<T>[]>
+  /** Pass all parsed entries (default) or only entries that produced a card. */
+  aggregateScope?: 'all' | 'selected'
   basePath?: string
   coverFields?: readonly string[]
   directory: string
   draft?: (entry: ContentEntry) => Awaitable<boolean>
   exclude?: readonly string[]
-  extension?: string
   filter?: (entry: ContentEntry) => Awaitable<boolean>
   include?: readonly string[]
   includeDrafts?: boolean
@@ -56,7 +57,7 @@ export interface ArchivePageContext {
   totalPages: number
 }
 
-export interface PaginateArchiveOptions<T extends PresetCardData> {
+export interface PaginateArchiveOptions<T extends PresetCardData> extends Pick<PathCardOptions, 'encoding'> {
   basePath: string
   data: (context: ArchivePageContext) => Awaitable<T>
   includeFirst?: boolean
@@ -69,7 +70,7 @@ export interface GroupArchiveContext extends ArchivePageContext {
   groupSlug: string
 }
 
-export interface GroupArchiveOptions<T extends PresetCardData> {
+export interface GroupArchiveOptions<T extends PresetCardData> extends Pick<PathCardOptions, 'encoding'> {
   basePath: string
   data: (context: GroupArchiveContext) => Awaitable<T>
   field: string
@@ -243,7 +244,8 @@ export const paginateArchive = <T extends PresetCardData>(
 
       return {
         data,
-        output: options.output?.(pageContext, data) ?? pathnameOutput(pageContext.pathname),
+        output: options.output?.(pageContext, data) ??
+          pathnameOutput(pageContext.pathname, { encoding: options.encoding ?? 'legacy' }),
         route: { pathname: pageContext.pathname },
         sources: pageContext.entries.map(entry => entry.filePath)
       }
@@ -288,7 +290,8 @@ export const groupArchive = <T extends PresetCardData>(
 
       cards.push({
         data,
-        output: options.output?.(groupContext, data) ?? pathnameOutput(groupContext.pathname),
+        output: options.output?.(groupContext, data) ??
+          pathnameOutput(groupContext.pathname, { encoding: options.encoding ?? 'legacy' }),
         route: { pathname: groupContext.pathname },
         sources: pageContext.entries.map(entry => entry.filePath)
       })
@@ -325,7 +328,6 @@ export const collectContentCards = async <T extends PresetCardData = PresetCardD
   const entries = await readContent(options)
   const cards: OgCard<T>[] = []
   const selectedEntries: ContentEntry[] = []
-  const extension = options.extension?.replace(/^\./u, '') ?? 'webp'
   const basePath = options.basePath?.replace(/^\/+|\/+$/gu, '') ?? ''
 
   for (const entry of entries) {
@@ -346,7 +348,12 @@ export const collectContentCards = async <T extends PresetCardData = PresetCardD
     if (!mapped) continue
 
     const pathname = [basePath, entry.slug].filter(Boolean).join('/')
-    const output = options.output?.(entry, mapped) ?? pathnameOutput(pathname, { extension })
+
+    const output = options.output?.(entry, mapped) ?? pathnameOutput(pathname, {
+      encoding: options.encoding ?? 'legacy',
+      extension: options.extension ?? 'webp'
+    })
+
     const sources = options.sources?.(entry, mapped) ?? [entry.filePath]
     const configuredRoute = options.route?.(entry, mapped)
 
@@ -363,7 +370,11 @@ export const collectContentCards = async <T extends PresetCardData = PresetCardD
     cards.push(...await archive({ cards, entries: selectedEntries }))
   }
 
-  if (options.aggregate) cards.push(...await options.aggregate(entries, cards))
+  if (options.aggregate) {
+    const aggregated = options.aggregateScope === 'selected' ? selectedEntries : entries
+
+    cards.push(...await options.aggregate(aggregated, cards))
+  }
 
   return cards
 }

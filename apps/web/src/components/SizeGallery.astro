@@ -1,0 +1,12 @@
+---
+import { sizeExamples } from '../../presets.mjs'
+---
+
+<div class="size-gallery">
+  {sizeExamples.map(({ height, label, output, width }) => (
+    <figure style={`flex-grow: ${width / height}`}>
+      <img src={`/og/${output}`} width={width} height={height} loading="lazy" alt={`Product preset at ${width} by ${height} pixels`} />
+      <figcaption><strong>{label}</strong> {width} × {height}</figcaption>
+    </figure>
+  ))}
+</div>

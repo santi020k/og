@@ -2,24 +2,98 @@
 
 ## Upgrading from 1.x
 
-Version 2.0.0 updates the renderers and refreshes the OG project's branding. Keep your existing
-imports, CLI commands, configuration, presets, and custom renderers. To update a pnpm project,
-run the upgrade from the workspace root and review the dependency changes before installing.
+Use the target CLI from the workspace root, even when only a nested app depends on OG.
+After 2.0.0 is published, preview the dependency and catalog edits, review the JSON, then apply
+the same plan and install.
 
 ```bash
-pnpm exec santi-og upgrade --to 2.0.0
+pnpm dlx @santi020k/og@2.0.0 upgrade --root . --to 2.0.0 --dry-run --json
+pnpm dlx @santi020k/og@2.0.0 upgrade --root . --to 2.0.0
 pnpm install
+```
+
+The upgrade preserves pnpm workspace comments and existing release-age settings by default.
+If the release is too new, wait for your normal install window. If your project approves an
+exception, add `--allow-new-release` to both upgrade commands. This requires a pnpm workspace
+and an exact version. It adds only `@santi020k/og@2.0.0` to `minimumReleaseAgeExclude` when
+needed. The command leaves the lockfile to your package manager. An up-to-date project reports
+an empty `changes` array.
+
+In each app, use the existing build and generation scripts. Preserve any steps that produce input
+HTML or content. For a conventional config, run these commands from the app directory.
+
+```bash
+pnpm exec santi-og compare --threshold 0
+# Review differences before accepting the new images.
 pnpm exec santi-og generate
 pnpm exec santi-og check
 ```
 
-Run the last two commands in each project with an OG config. To check for visual differences from
-Satori, Sharp or font updates, run `pnpm exec santi-og compare` against your existing images before
-generation. Repeating the v2 upgrade for a current project leaves manifests and catalogs untouched.
+A nonzero comparison result can mean that the new renderer changed the artwork. Inspect line
+breaks, glyphs and image framing before regenerating. Presets now use the selected font's glyph
+outlines for raster text. Provide a font covering any scripts or symbols missing from bundled Inter.
 
-The generator version is part of each card's fingerprint, so the first run rebuilds cached cards.
-With `routeManifest.cacheBust` enabled, image URLs change even when the pixels stay the same.
+### Review the redesigned presets
+
+Existing preset configs work without edits, but every card looks different:
+
+- Titles and labels are larger, and copy is centered beside the artwork. The category label at the
+  bottom right is gone. Set `badge`, or `preset.labels` for a whole variant, to change the one
+  above the title.
+- A brand without a logo shows its initial instead of a generic mark.
+- Sizes other than 1.91:1 rearrange instead of stretching. Check fragments from
+  `preset.decoration` at those sizes. Their coordinates are unchanged.
+- An unknown `variant` stops generation. It used to render without artwork. Check variants that
+  come from frontmatter or a CMS.
+
+See the [preset guide](./preset-design.md) for the new presets, themes and layouts.
+
+The generator and fingerprint changes rebuild cached outputs once. With
+`routeManifest.cacheBust` enabled, image URLs change even when the pixels stay the same.
 Rebuild your site with the refreshed manifest and commit tracked outputs and manifests together.
+The manifest stays at version 1 and `check --json` keeps `stale` as an array of paths.
+
+### Check your release pipeline
+
+- Run the [launch audit](./site-metadata-and-auditing.md#block-a-broken-launch) after the framework
+  build. Standard audits now fail on zero HTML files. Verify `directory` and `exclude` if CI reports
+  `no-html-pages`. Launch policies and failing on warnings are opt-in.
+- Audit and inspection now parse HTML head elements and decode text and attribute values once.
+  Remove extra HTML decoding in custom rules. Keep JSON-LD in the head or body. The Next.js adapter
+  includes `other['twitter:url']`. Merge other custom fields without replacing that value.
+- Merge card definitions that differ only in route spelling, trailing slash, query or fragment.
+  Generation and manifest imports reject ambiguous routes and preserve the spelling of unique
+  keys. Use complete version 1 manifests for audits. Each route needs a pathname and images with
+  a matching output extension, format, primary flag and positive integer dimensions. Reserve
+  separate paths for the cache, public manifest, assets, cards and their aliases.
+- JavaScript page definitions must use a supported Open Graph type (`website`, `article` or
+  `profile`). Use `socialTitle` and `socialDescription` for distinct sharing copy.
+- Check local preset logo and cover paths relative to `config.root`. Missing files fail generation.
+  A change in their bytes refreshes the affected cards and versioned URLs automatically.
+- When moving outputs, enable `clean` during the move to remove the previously tracked files.
+  Without cleanup, a reused key follows its new destination and the old file remains. Review
+  legacy entries without recorded directories manually.
+
+### Opt in to new output names or aggregate counts
+
+The default filename encoding remains unchanged. If `/a/b` and `/a--b` share a filename, use
+`pathnameOutput(pathname, { encoding: 'escaped' })`. The two routes then produce `a--b.webp`
+and `a~2D~2Db.webp`. The root keeps `index.webp` and `/index` becomes `~index.webp`. Escaped
+names decode valid percent escapes once per segment. A literal tilde becomes `~7E`.
+
+Preview the full set before switching. Keep unambiguous old URLs as aliases. Use the manifest
+URL for metadata, or set `image.output` once so page tags and card generation agree.
+
+```js
+const pathname = '/a--b'
+const output = pathnameOutput(pathname, { encoding: 'escaped' })
+const page = site.page({ pathname, title, description, image: { alt, output } })
+```
+
+`collectContentCards` passes every parsed entry to `aggregate` by default. Set
+`aggregateScope: 'selected'` to count only entries that produced a card after filtering, draft
+checks and mapping. Archive callbacks already receive that selection. Pass `encoding` to each
+archive helper independently if you also want to rename archive cards.
 
 ## Prefer a preset for conventional cards
 

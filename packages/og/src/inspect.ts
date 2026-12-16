@@ -1,3 +1,6 @@
+import { blocksIndexing, canonicals, meta, parseHtml, recordWithPrefix, robotsContent } from './html.js'
+import { characterCount, metadataProblems } from './metadata-checks.js'
+
 export type InspectionStatus = 'error' | 'pass' | 'warning'
 
 export interface InspectionCheck {
@@ -49,102 +52,6 @@ export interface InspectUrlOptions {
   maxRedirects?: number
   timeoutMilliseconds?: number
 }
-
-interface ParsedHtml {
-  h1Count: number
-  language?: string
-  links: readonly Readonly<Record<string, string>>[]
-  metaTags: readonly Readonly<Record<string, string>>[]
-  schemas: readonly unknown[]
-  title?: string
-}
-
-const attributePattern = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu
-
-const decodeHtml = (value: string): string => value
-  .replaceAll(/&#(\d+);/gu, (_, code: string) => String.fromCodePoint(Number(code)))
-  .replaceAll(/&#x([\da-f]+);/giu, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)))
-  .replaceAll('&amp;', '&')
-  .replaceAll('&lt;', '<')
-  .replaceAll('&gt;', '>')
-  .replaceAll('&quot;', '"')
-  .replaceAll('&#39;', '\'')
-
-const attributes = (source: string): Readonly<Record<string, string>> => {
-  const values: Record<string, string> = {}
-
-  for (const match of source.matchAll(attributePattern)) {
-    const name = match[1]?.toLowerCase()
-
-    if (name) values[name] = decodeHtml(match[2] ?? match[3] ?? match[4] ?? '')
-  }
-
-  return values
-}
-
-const parseHtml = (html: string): ParsedHtml => {
-  const title = /<title\b[^>]*>([\s\S]*?)<\/title>/iu.exec(html)?.[1]?.trim()
-  const language = attributes(/<html\b([^>]*)>/iu.exec(html)?.[1] ?? '').lang
-
-  const schemas = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/giu)]
-    .filter(match => attributes(match[1] ?? '').type?.toLowerCase() === 'application/ld+json')
-    .flatMap(match => {
-      try {
-        const value: unknown = JSON.parse(match[2]?.trim() ?? '')
-
-        return value && typeof value === 'object' ? [value] : []
-      } catch {
-        return []
-      }
-    })
-
-  return {
-    h1Count: [...html.matchAll(/<h1\b/giu)].length,
-    ...(language ? { language } : {}),
-    links: [...html.matchAll(/<link\b([^>]*)>/giu)].map(match => attributes(match[1] ?? '')),
-    metaTags: [...html.matchAll(/<meta\b([^>]*)>/giu)].map(match => attributes(match[1] ?? '')),
-    schemas,
-    ...(title ? { title: decodeHtml(title.replaceAll(/<[^>]+>/gu, '')) } : {})
-  }
-}
-
-const collectSchemaTypes = (value: unknown, types = new Set<string>()): Set<string> => {
-  if (Array.isArray(value)) {
-    value.forEach(item => collectSchemaTypes(item, types))
-
-    return types
-  }
-
-  if (!value || typeof value !== 'object') return types
-
-  const node = value as Readonly<Record<string, unknown>>
-  const type = node['@type']
-
-  if (typeof type === 'string') types.add(type)
-  else if (Array.isArray(type)) type.forEach(item => {
-    if (typeof item === 'string') types.add(item)
-  })
-
-  Object.values(node).forEach(item => collectSchemaTypes(item, types))
-
-  return types
-}
-
-const meta = (parsed: ParsedHtml, key: string): string | undefined => parsed.metaTags.find(item => (
-  item.name?.toLowerCase() === key || item.property?.toLowerCase() === key
-))?.content
-
-const link = (parsed: ParsedHtml, relationship: string): string | undefined => parsed.links.find(item => (
-  item.rel?.toLowerCase().split(/\s+/u).includes(relationship)
-))?.href
-
-const recordWithPrefix = (parsed: ParsedHtml, prefix: string): Readonly<Record<string, string>> => Object.fromEntries(
-  parsed.metaTags.flatMap(item => {
-    const key = item.property ?? item.name
-
-    return key?.toLowerCase().startsWith(prefix) && item.content ? [[key.toLowerCase(), item.content]] : []
-  })
-)
 
 const resolveUrl = (value: string | undefined, base: string): string | undefined => {
   if (!value) return undefined
@@ -218,15 +125,19 @@ const metadataChecks = (metadata: InspectedMetadata, finalUrl: string): Inspecti
     check('warning', 'json-ld', 'Structured data', 'No valid JSON-LD schema was found.'))
 
   if (metadata.title) {
-    checks.push(metadata.title.length <= 60 ?
-      check('pass', 'title-length', 'Title length', `${metadata.title.length} characters.`) :
-      check('warning', 'title-length', 'Title length', `${metadata.title.length} characters; aim for 60 or fewer.`))
+    const length = characterCount(metadata.title)
+
+    checks.push(length <= 60 ?
+      check('pass', 'title-length', 'Title length', `${length} characters.`) :
+      check('warning', 'title-length', 'Title length', `${length} characters; aim for 60 or fewer.`))
   }
 
   if (metadata.description) {
-    checks.push(metadata.description.length >= 50 && metadata.description.length <= 160 ?
-      check('pass', 'description-length', 'Description length', `${metadata.description.length} characters.`) :
-      check('warning', 'description-length', 'Description length', `${metadata.description.length} characters; aim for 50–160.`))
+    const length = characterCount(metadata.description)
+
+    checks.push(length >= 50 && length <= 160 ?
+      check('pass', 'description-length', 'Description length', `${length} characters.`) :
+      check('warning', 'description-length', 'Description length', `${length} characters; aim for 50–160.`))
   }
 
   if (metadata.canonical) {
@@ -245,9 +156,10 @@ const metadataChecks = (metadata: InspectedMetadata, finalUrl: string): Inspecti
 /** Parse one HTML document into portable metadata suitable for audits and interactive tools. */
 export const inspectHtml = (html: string, finalUrl: string): Omit<UrlInspection, 'elapsedMilliseconds' | 'image' | 'redirects' | 'requestedUrl' | 'responseStatus' | 'score' | 'summary'> => {
   const parsed = parseHtml(html)
-  const canonical = link(parsed, 'canonical')
+  const canonical = canonicals(parsed)[0]?.href
+  const title = parsed.titles[0]
   const description = meta(parsed, 'description')
-  const robots = meta(parsed, 'robots')
+  const robots = robotsContent(parsed)
   const openGraph = recordWithPrefix(parsed, 'og:')
   const twitter = recordWithPrefix(parsed, 'twitter:')
 
@@ -258,12 +170,22 @@ export const inspectHtml = (html: string, finalUrl: string): Omit<UrlInspection,
     ...(parsed.language ? { language: parsed.language } : {}),
     openGraph,
     ...(robots ? { robots } : {}),
-    schemaTypes: [...collectSchemaTypes(parsed.schemas)].sort(),
-    ...(parsed.title ? { title: parsed.title } : {}),
+    schemaTypes: parsed.schemaTypes,
+    ...(title ? { title } : {}),
     twitter
   }
 
-  return { checks: metadataChecks(metadata, finalUrl), finalUrl, metadata }
+  const checks = metadataChecks(metadata, finalUrl)
+
+  for (const { code, label, message, severity } of metadataProblems(parsed, 'inspect')) {
+    checks.push(check(severity, code, label, message))
+  }
+
+  if (blocksIndexing(robots)) {
+    checks.push(check('error', 'noindex', 'Indexing', 'Robots metadata blocks indexing of this page.'))
+  }
+
+  return { checks, finalUrl, metadata }
 }
 
 const readLimited = async (response: Response, limit: number): Promise<Uint8Array> => {
@@ -379,7 +301,12 @@ const imageDimensions = (bytes: Uint8Array, contentType: string): { height: numb
   if (contentType.includes('svg')) {
     const source = new TextDecoder().decode(bytes.slice(0, Math.min(bytes.length, 65_536)))
     const tag = /<svg\b([^>]*)>/iu.exec(source)?.[1] ?? ''
-    const values = attributes(tag)
+    const values: Record<string, string> = {}
+
+    for (const match of tag.matchAll(/(?:^|\s)(width|height|viewBox)\s*=\s*(?:"([^"]*)"|'([^']*)')/giu)) {
+      if (match[1]) values[match[1].toLowerCase()] = match[2] ?? match[3] ?? ''
+    }
+
     const width = Number.parseFloat(values.width ?? '')
     const height = Number.parseFloat(values.height ?? '')
 
@@ -539,6 +466,11 @@ export const inspectUrl = async (input: string | URL, options: InspectUrlOptions
     const imageUrl = inspected.metadata.openGraph['og:image'] ?? inspected.metadata.twitter['twitter:image']
     let image: InspectedImage | undefined
     const checks = [...inspected.checks]
+    const robotsHeader = response.headers.get('x-robots-tag') ?? ''
+
+    if (/(?:^|,)\s*(?:(?:googlebot|\*)\s*:\s*)?(?:noindex|none)\s*(?:,|$)/iu.test(robotsHeader)) {
+      checks.push(check('error', 'x-robots-noindex', 'Indexing', 'The X-Robots-Tag response header blocks indexing.'))
+    }
 
     if (imageUrl) {
       try {
@@ -591,60 +523,4 @@ export const inspectUrl = async (input: string | URL, options: InspectUrlOptions
   }
 }
 
-const ipv4IsPrivate = (value: string): boolean => {
-  const parts = value.split('.').map(Number)
-
-  if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return false
-
-  const [first = 0, second = 0, third = 0] = parts
-
-  return first === 0 || first === 10 || first === 127 || first >= 224 ||
-    (first === 100 && second >= 64 && second <= 127) ||
-    (first === 169 && second === 254) ||
-    (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && ((second === 0 && [0, 2].includes(third)) || second === 168)) ||
-    (first === 198 && (second === 18 || second === 19 || (second === 51 && third === 100))) ||
-    (first === 203 && second === 0 && third === 113)
-}
-
-const ipv6IsPrivate = (value: string): boolean => {
-  if (!value.includes(':')) return false
-
-  const sections = value.split('::')
-
-  if (sections.length > 2) return true
-
-  const left = sections[0]?.split(':').filter(Boolean) ?? []
-  const right = sections[1]?.split(':').filter(Boolean) ?? []
-  const missing = 8 - left.length - right.length
-
-  if (missing < 0 || (sections.length === 1 && missing !== 0)) return true
-
-  const expanded = [...left, ...Array.from({ length: missing }, () => '0'), ...right]
-
-  if (expanded.length !== 8 || expanded.some(section => !/^[\da-f]{1,4}$/iu.test(section))) return true
-
-  const numeric = expanded.reduce((result, section) => (result << 16n) | BigInt(`0x${section}`), 0n)
-  const globalPrefix = numeric >> 125n
-  const documentation = numeric >> 96n
-
-  return globalPrefix !== 1n || documentation === 0x20010db8n
-}
-
-/** Reject obvious local hostnames and literal private addresses before applying DNS-aware policy. */
-export const assertPublicInspectionUrl = (url: URL): void => {
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS URLs are allowed.')
-
-  if (url.username || url.password) throw new Error('URLs containing credentials are not allowed.')
-
-  const hostname = url.hostname.replace(/^\[|\]$/gu, '').toLowerCase()
-
-  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local') ||
-    hostname.endsWith('.internal') || hostname.endsWith('.home.arpa')) {
-    throw new Error('Local and private hostnames can only be inspected with the CLI.')
-  }
-
-  if (ipv4IsPrivate(hostname) || ipv6IsPrivate(hostname)) {
-    throw new Error('Private and reserved addresses can only be inspected with the CLI.')
-  }
-}
+export { assertPublicInspectionUrl } from './public-url.js'

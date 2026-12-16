@@ -1,7 +1,8 @@
 # Stability and compatibility
 
-`@santi020k/og` 2.0.0 preserves the public contract established in 1.0. See the
-[upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x) for cache and manifest updates.
+Version 2 retains the 1.x entry points, version 1 route manifest and CLI result fields.
+The [upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x) covers stricter
+validation, decoded HTML, install policy and changes to generated images and caches.
 
 ## Supported runtime
 
@@ -12,8 +13,8 @@
 
 ## Build-time dependency model
 
-The package intentionally ships Sharp, Satori, Resvg, Fontkit, and the bundled Inter font as regular
-dependencies. The primary workflow installs `@santi020k/og` as a development dependency, generates
+The package intentionally ships Sharp, Satori, Resvg, Fontkit, and the bundled Inter and JetBrains
+Mono fonts as regular dependencies. The primary workflow installs `@santi020k/og` as a development dependency, generates
 static images before the application build, and deploys only the generated assets. Keeping both
 renderers available makes the CLI, presets, and custom-renderer escape hatches work immediately and
 avoids optional-native-dependency failures across package managers.

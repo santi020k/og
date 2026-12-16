@@ -5,7 +5,10 @@ import { hostedCanonicalRule } from './scripts/hosted-canonical.mjs'
 
 export default defineAuditConfig({
   directory: 'dist',
-  manifest: 'public/og/manifest.json',
+  failOnWarnings: true,
+  launch: { requiredRoutes: ['/', '/docs/', '/checker/'] },
+  manifest: 'dist/og/manifest.json',
+  maxImageBytes: 1_000_000,
   siteUrl,
   requireUniqueImages: true,
   rules: [hostedCanonicalRule],

@@ -1,10 +1,10 @@
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import path from 'node:path'
 
 import { mapConcurrent } from './concurrency.js'
 import { isWorkerRenderer } from './config.js'
-import { hashBuffer, hashValues } from './hash.js'
+import { createFingerprint, type Fingerprint, hashBuffer } from './hash.js'
 import {
   emptyManifest,
   type OgManifestEntry,
@@ -84,17 +84,14 @@ const fileExists = async (filePath: string): Promise<boolean> => {
 }
 
 const getCacheOptions = (cache: OgConfig['cache']): Required<OgCacheOptions> => {
-  if (cache === false) return { enabled: false, key: '', manifest: '.og-cache.json', sources: [] }
-
-  if (cache === true || cache === undefined) {
-    return { enabled: true, key: '', manifest: '.og-cache.json', sources: [] }
-  }
+  const options = typeof cache === 'object' ? cache : {}
 
   return {
-    enabled: cache.enabled ?? true,
-    key: cache.key ?? '',
-    manifest: cache.manifest ?? '.og-cache.json',
-    sources: cache.sources ?? []
+    enabled: options.enabled ?? (cache !== false),
+    key: options.key ?? '',
+    manifest: options.manifest ?? '.og-cache.json',
+    sourceRoot: options.sourceRoot ?? '.',
+    sources: options.sources ?? []
   }
 }
 
@@ -171,27 +168,20 @@ const outputTarget = (output: string, directory: string | undefined): OgOutputTa
 const resolveDirectories = <T>(
   config: OgConfig<T>,
   root: string,
-  stagingDirectory?: string
+  staging: boolean
 ): Map<string | undefined, string> => {
-  if (stagingDirectory) {
-    const staging = path.resolve(stagingDirectory)
-    const directories = new Map<string | undefined, string>([[undefined, path.join(staging, 'default')]])
+  const defaultDirectory = staging ?
+    path.join(root, 'default') :
+    resolveInside(root, config.outputDirectory ?? 'public/og', 'outputDirectory')
 
-    for (const name of Object.keys(config.outputDirectories ?? {})) {
-      directories.set(name, path.join(staging, 'named', name))
-    }
-
-    return directories
-  }
-
-  const directories = new Map<string | undefined, string>([
-    [undefined, resolveInside(root, config.outputDirectory ?? 'public/og', 'outputDirectory')]
-  ])
+  const directories = new Map<string | undefined, string>([[undefined, defaultDirectory]])
 
   for (const [name, directory] of Object.entries(config.outputDirectories ?? {})) {
     if (!name.trim() || name.includes(':')) throw new Error(`Invalid OG output directory name: ${name}`)
 
-    directories.set(name, resolveInside(root, directory, `outputDirectories.${name}`))
+    directories.set(name, staging ?
+      resolveInside(path.join(root, 'named'), name, 'staged directory name') :
+      resolveInside(root, directory, `outputDirectories.${name}`))
   }
 
   return directories
@@ -222,7 +212,11 @@ const resolveDestinations = (
   typeof alias === 'string' ? outputTarget(alias, primary.directory) : alias
 ))].map(target => resolveDestination(target, directories))
 
-const assertUniqueDestinations = <T>(items: readonly PreparedItem<T>[]): void => {
+const collectOutputPaths = <T>(
+  items: readonly PreparedItem<T>[],
+  manifestPath: string,
+  publicManifestPath?: string
+): Set<string> => {
   const paths = new Set<string>()
 
   for (const item of items) {
@@ -234,6 +228,16 @@ const assertUniqueDestinations = <T>(items: readonly PreparedItem<T>[]): void =>
       paths.add(destination.outputPath)
     }
   }
+
+  for (const file of [manifestPath, publicManifestPath]) {
+    if (file === undefined) continue
+
+    if (paths.has(file)) throw new Error(`Duplicate OG output: manifest at ${file}`)
+
+    paths.add(file)
+  }
+
+  return paths
 }
 
 const withSourceContext = async <T>(label: string, operation: () => Promise<T>): Promise<T> => {
@@ -251,11 +255,11 @@ const prepareCard = async <T>(parameters: {
   card: OgCard<T>
   config: OgConfig<T>
   directories: ReadonlyMap<string | undefined, string>
-  globalSources: readonly string[]
+  fingerprint: Fingerprint
   options: GenerateOptions
   output: string
   root: string
-  workerSources: readonly string[]
+  sourceDigest: string
 }): Promise<PreparedCard<T>> => {
   const { card } = parameters
   const primary = outputTarget(parameters.output, card.outputDirectory)
@@ -281,13 +285,10 @@ const prepareCard = async <T>(parameters: {
     width: card.width ?? parameters.config.width ?? 1200
   }
 
-  const cardSources = await expandSources(card.sources, parameters.root, destinationKey(primary))
-  const sources = [...parameters.globalSources, ...parameters.workerSources, ...cardSources]
-
   const fingerprint = await withSourceContext(
     `Unable to fingerprint OG card ${destinationKey(primary)}`,
-    () => hashValues([
-      'santi020k-og-cache-v3',
+    () => parameters.fingerprint([
+      'santi020k-og-cache-v4',
       GENERATOR_VERSION,
       typeof parameters.config.cache === 'object' ? parameters.config.cache.key ?? '' : '',
       parameters.options.configFingerprint ?? '',
@@ -295,8 +296,9 @@ const prepareCard = async <T>(parameters: {
       card.data,
       context.format,
       context.height,
-      context.width
-    ], sources, parameters.root)
+      context.width,
+      parameters.sourceDigest
+    ], [])
   )
 
   return { card, context, destinations, fingerprint, kind: 'card' }
@@ -305,6 +307,7 @@ const prepareCard = async <T>(parameters: {
 const prepareAsset = async (parameters: {
   asset: OgAsset
   directories: ReadonlyMap<string | undefined, string>
+  fingerprint: Fingerprint
   options: GenerateOptions
   root: string
 }): Promise<PreparedAsset> => {
@@ -314,11 +317,11 @@ const prepareAsset = async (parameters: {
 
   const fingerprint = await withSourceContext(
     `Unable to fingerprint OG asset ${destinationKey(asset)} from ${sourcePath}`,
-    () => hashValues([
-      'santi020k-og-asset-v2',
+    () => parameters.fingerprint([
+      'santi020k-og-asset-v3',
       parameters.options.configFingerprint ?? '',
       destinations.map(destination => destination.key)
-    ], [sourcePath], parameters.root)
+    ], [sourcePath])
   )
 
   return { asset, destinations, fingerprint, kind: 'asset', sourcePath }
@@ -368,41 +371,27 @@ const selectItems = async <T>(
   return selection
 }
 
-const manifestDestination = (
-  key: string,
-  entry: OgManifestEntry,
-  directories: ReadonlyMap<string | undefined, string>,
-  root: string
-): Destination => {
-  const target = outputTarget(entry.output ?? key, entry.directory)
-
-  if (entry.directory && !directories.has(entry.directory) && entry.baseDirectory) {
-    const basePath = resolveInside(root, entry.baseDirectory, `tracked output directory ${entry.directory}`)
-
-    return {
-      basePath,
-      directory: entry.directory,
-      key,
-      output: target.output,
-      outputPath: resolveInside(basePath, target.output, `tracked output ${key}`)
-    }
-  }
-
-  return resolveDestination(target, directories)
-}
-
 const cleanTrackedOutputs = async (
-  obsolete: readonly [string, OgManifestEntry][],
-  directories: ReadonlyMap<string | undefined, string>,
+  obsolete: readonly Pick<Destination, 'key' | 'outputPath'>[],
   root: string,
   options: GenerateOptions
 ): Promise<string[]> => {
+  if (obsolete.length === 0) return []
+
+  const physicalRoot = await realpath(root)
   const cleaned: string[] = []
 
-  for (const [key, entry] of obsolete) {
-    const destination = manifestDestination(key, entry, directories, root)
+  for (const { key, outputPath } of obsolete) {
+    const parent = path.dirname(outputPath)
 
-    await rm(destination.outputPath, { force: true })
+    // A retired directory may now link to an active output tree or outside the project.
+    if (await fileExists(parent)) {
+      if (path.relative(physicalRoot, await realpath(parent)) !== path.relative(root, parent)) {
+        throw new Error(`Refusing to clean tracked output through a symbolic link: ${key}`)
+      }
+
+      await rm(outputPath, { force: true })
+    }
 
     cleaned.push(key)
 
@@ -491,11 +480,12 @@ export const generate = async <T>(
 ): Promise<GenerateResult> => {
   const startedAt = performance.now()
   const root = path.resolve(config.root ?? process.cwd())
-  const directories = resolveDirectories(config, root, options.stagingDirectory)
+  const outputRoot = options.stagingDirectory ? path.resolve(options.stagingDirectory) : root
+  const directories = resolveDirectories(config, outputRoot, Boolean(options.stagingDirectory))
   const cache = getCacheOptions(config.cache)
 
   const manifestPath = options.stagingDirectory ?
-    path.join(path.resolve(options.stagingDirectory), '.og-cache.json') :
+    path.join(outputRoot, '.og-cache.json') :
     resolveInside(root, cache.manifest, 'cache manifest')
 
   const cards = typeof config.cards === 'function' ? await config.cards() : config.cards
@@ -516,37 +506,63 @@ export const generate = async <T>(
     )))
   ).flat()
 
-  const preparedCards = (await Promise.all(cards.map(async card => {
+  const fingerprint = createFingerprint(root, cache.sourceRoot)
+  // Source I/O is independent of rendering concurrency. All formats use the same inputs.
+  const sourceConcurrency = 16
+
+  const preparedCards = (await mapConcurrent(cards, sourceConcurrency, async card => {
     const primary = getFormat(card.output)
+    const label = destinationKey(outputTarget(card.output, card.outputDirectory))
+    const cardSources = await expandSources(card.sources, root, label)
+    const { renderer } = config
+    const rendererFiles = isWorkerRenderer(renderer) ? [] : renderer.sourceFiles?.(card.data) ?? []
+
+    // Keep the renderer's selection distinct even when a shared glob already lists all possible assets.
+    const sourceDigest = await withSourceContext(`Unable to fingerprint OG card ${label}`, async () => {
+      const selection = rendererFiles.length ? await fingerprint([], rendererFiles) : undefined
+
+      return fingerprint([selection], [...globalSources, ...workerSources, ...cardSources])
+    })
 
     return Promise.all(cardFormats(card).map(format => prepareCard({
       aliases: cardAliases(card, format, primary),
       card,
       config,
       directories,
-      globalSources,
+      fingerprint,
       options,
       output: format === primary ? card.output : replaceFormat(card.output, format),
       root,
-      workerSources
+      sourceDigest
     })))
-  }))).flat()
+  })).flat()
 
-  const preparedAssets = await Promise.all(assets.map(asset => prepareAsset({
+  const preparedAssets = await mapConcurrent(assets, sourceConcurrency, asset => prepareAsset({
     asset,
     directories,
+    fingerprint,
     options,
     root
-  })))
+  }))
 
   const prepared: PreparedItem<T>[] = [...preparedCards, ...preparedAssets]
+  let publicManifestPath: string | undefined
 
-  assertUniqueDestinations(prepared)
+  if (config.routeManifest) {
+    publicManifestPath = options.stagingDirectory ?
+      path.join(outputRoot, 'route-manifest.json') :
+      routeManifestPath(config, root)
+  }
+
+  const activePaths = collectOutputPaths(prepared, manifestPath, publicManifestPath)
 
   for (const item of prepared) {
     for (const destination of item.destinations) {
+      const previous = previousManifest.entries[destination.key]
+
       nextManifest.entries[destination.key] = {
-        baseDirectory: path.relative(root, destination.basePath),
+        baseDirectory: path.relative(outputRoot, destination.basePath).split(path.sep).join('/') || '.',
+        ...(previous?.digest && previous.fingerprint === item.fingerprint ? { digest: previous.digest } : {}),
         fingerprint: item.fingerprint,
         ...(destination.directory ? { directory: destination.directory } : {}),
         output: destination.output
@@ -554,45 +570,35 @@ export const generate = async <T>(
     }
   }
 
-  const outputNames = new Set(Object.keys(nextManifest.entries))
-
+  // Directory names can be remapped and different keys can refer to the same file.
+  // Never guess a legacy entry's old directory from the current configuration.
   const obsolete = Object.entries(previousManifest.entries)
-    .filter(([output]) => !outputNames.has(output))
-    .sort(([left], [right]) => left.localeCompare(right))
+    .flatMap(([key, entry]) => {
+      if (!entry.baseDirectory) return []
+
+      const base = resolveInside(outputRoot, entry.baseDirectory, `tracked output directory ${key}`)
+      const outputPath = resolveInside(base, entry.output ?? key, `tracked output ${key}`)
+
+      return activePaths.has(outputPath) ? [] : [{ entry, key, outputPath }]
+    })
+    .sort((left, right) => left.key.localeCompare(right.key))
 
   if (!config.clean) {
-    for (const [output, entry] of obsolete) nextManifest.entries[output] = entry
+    for (const { key, entry } of obsolete) nextManifest.entries[key] ??= entry
   }
 
   const selection = await selectItems(prepared, previousManifest.entries, cache.enabled, options)
 
-  for (const item of prepared) {
-    for (const destination of item.destinations) {
-      const previous = previousManifest.entries[destination.key]
-
-      if (previous?.digest && previous.fingerprint === item.fingerprint) {
-        nextManifest.entries[destination.key] = previous
-      }
-    }
-  }
-
-  const stale = [
-    ...(config.clean ? obsolete.map(([output]) => output) : []),
+  const stale = [...new Set([
+    ...(config.clean ? obsolete.map(({ key }) => key) : []),
     ...selection.staleOutputs
-  ]
+  ])]
 
   const imageVersions = Object.fromEntries(preparedCards.flatMap(item => (
     item.destinations.map(destination => [destination.key, item.fingerprint])
   )))
 
   const routeManifest = config.routeManifest ? createRouteManifest(cards, config, { imageVersions }) : undefined
-  let publicManifestPath: string | undefined
-
-  if (routeManifest) {
-    publicManifestPath = options.stagingDirectory ?
-      path.join(path.resolve(options.stagingDirectory), 'route-manifest.json') :
-      routeManifestPath(config, root)
-  }
 
   if (routeManifest && publicManifestPath && !await routeManifestIsCurrent(publicManifestPath, routeManifest)) {
     stale.push(path.relative(root, publicManifestPath))
@@ -612,7 +618,7 @@ export const generate = async <T>(
     }
   }
 
-  const cleaned = config.clean ? await cleanTrackedOutputs(obsolete, directories, root, options) : []
+  const cleaned = config.clean ? await cleanTrackedOutputs(obsolete, outputRoot, options) : []
   const concurrency = Math.min(getConcurrency(config, options), Math.max(selection.stale.length, 1))
   const session = createRenderSession(config, root, concurrency)
 

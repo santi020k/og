@@ -1,11 +1,17 @@
-import { createHash } from 'node:crypto'
-import { access, glob, readFile, stat } from 'node:fs/promises'
+import { glob, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import sharp from 'sharp'
-
-import { resolveInside } from './paths.js'
-import type { OgRouteManifest } from './route-manifest.js'
+import { createImageAuditor } from './audit-images.js'
+import { withStandardRules } from './audit-standards.js'
+import { blocksIndexing, canonicals, meta, type ParsedHtml, parseHtml, robotsContent } from './html.js'
+import { characterCount, metadataProblems, metadataUrl } from './metadata-checks.js'
+import { assertPublicInspectionUrl } from './public-url.js'
+import {
+  getRouteManifestRoute,
+  normalizePathname,
+  type OgRouteManifest,
+  parseRouteManifest
+} from './route-manifest.js'
 
 export type AuditSeverity = 'error' | 'warning'
 
@@ -28,6 +34,7 @@ export interface AuditedPage {
   route: string
   schemaTypes: readonly string[]
   title?: string
+  twitterImage?: string
 }
 
 export interface AuditedAlternateLink {
@@ -45,6 +52,7 @@ export type AuditRule = (context: AuditRuleContext) => readonly AuditIssue[] | P
 
 export interface AuditSiteRuleContext {
   directory: string
+  launch?: boolean
   pages: readonly AuditedPage[]
   siteUrl?: URL
 }
@@ -53,11 +61,32 @@ export type AuditSiteRule = (
   context: AuditSiteRuleContext
 ) => readonly AuditIssue[] | Promise<readonly AuditIssue[]>
 
+export interface LaunchAuditOptions {
+  /** Exact canonical destinations for syndicated pages, keyed by the built route. */
+  externalCanonicals?: Readonly<Record<string, string>>
+  /** Warn when a description exceeds this many characters. Defaults to 160. */
+  maxDescriptionLength?: number
+  /** Warn when a title exceeds this many characters. Defaults to 60. */
+  maxTitleLength?: number
+  /** Require final titles and descriptions to match the route manifest exactly. */
+  matchManifestMetadata?: boolean
+  /** Routes that must exist and be indexable, including the homepage if listed. */
+  requiredRoutes?: readonly string[]
+  /** Report repeated descriptions on indexable pages. Defaults to true. */
+  requireUniqueDescriptions?: boolean
+}
+
 export interface SiteAuditOptions {
+  /** Allow a manifest card for a built noindex page and check its image. Redirects remain excluded. */
+  allowNoindexCards?: boolean
   directory: string
   exclude?: readonly string[]
   expectedHeight?: number
   expectedWidth?: number
+  /** Fail CI on warnings while preserving their reported severity. */
+  failOnWarnings?: boolean
+  /** Check production metadata, indexing rules and crawler access before deployment. */
+  launch?: boolean | LaunchAuditOptions
   manifest?: OgRouteManifest | string
   maxImageBytes?: number
   requireUniqueImages?: boolean
@@ -84,79 +113,6 @@ export interface AuditIssueSummary {
   severity: AuditSeverity
 }
 
-interface ParsedHtml {
-  h1Count: number
-  language?: string
-  links: readonly Readonly<Record<string, string>>[]
-  metaTags: readonly Readonly<Record<string, string>>[]
-  schemas: readonly unknown[]
-  title?: string
-}
-
-const attributePattern = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu
-
-const attributes = (source: string): Readonly<Record<string, string>> => {
-  const values: Record<string, string> = {}
-
-  for (const match of source.matchAll(attributePattern)) {
-    const name = match[1]?.toLowerCase()
-
-    if (name) values[name] = match[2] ?? match[3] ?? match[4] ?? ''
-  }
-
-  return values
-}
-
-const parseHtml = (html: string): ParsedHtml => {
-  const title = /<title\b[^>]*>([\s\S]*?)<\/title>/iu.exec(html)?.[1]?.trim()
-  const language = attributes(/<html\b([^>]*)>/iu.exec(html)?.[1] ?? '').lang
-
-  const schemas = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/giu)]
-    .filter(match => attributes(match[1] ?? '').type?.toLowerCase() === 'application/ld+json')
-    .flatMap(match => {
-      try {
-        const value: unknown = JSON.parse(match[2]?.trim() ?? '')
-
-        if (!value || typeof value !== 'object') return []
-
-        return [value]
-      } catch {
-        return []
-      }
-    })
-
-  return {
-    h1Count: [...html.matchAll(/<h1\b/giu)].length,
-    ...(language ? { language } : {}),
-    links: [...html.matchAll(/<link\b([^>]*)>/giu)].map(match => attributes(match[1] ?? '')),
-    metaTags: [...html.matchAll(/<meta\b([^>]*)>/giu)].map(match => attributes(match[1] ?? '')),
-    schemas,
-    ...(title ? { title } : {})
-  }
-}
-
-const collectSchemaTypes = (value: unknown, types = new Set<string>()): Set<string> => {
-  if (Array.isArray(value)) {
-    value.forEach(item => collectSchemaTypes(item, types))
-
-    return types
-  }
-
-  if (!value || typeof value !== 'object') return types
-
-  const node = value as Readonly<Record<string, unknown>>
-  const type = node['@type']
-
-  if (typeof type === 'string') types.add(type)
-  else if (Array.isArray(type)) type.forEach(item => {
-    if (typeof item === 'string') types.add(item)
-  })
-
-  Object.values(node).forEach(item => collectSchemaTypes(item, types))
-
-  return types
-}
-
 const routeFromFile = (file: string, directory: string): string => {
   const relative = path.relative(directory, file).split(path.sep).join('/')
 
@@ -175,30 +131,10 @@ const normalizeRoute = (value: string): string => {
   return pathname.endsWith('/') || path.posix.extname(pathname) ? pathname : `${pathname}/`
 }
 
-const meta = (parsed: ParsedHtml, key: string): string | undefined => parsed.metaTags.find(item => (
-  item.name?.toLowerCase() === key || item.property?.toLowerCase() === key
-))?.content
-
 const redirect = (parsed: ParsedHtml): string | undefined => {
   const refresh = parsed.metaTags.find(item => item['http-equiv']?.toLowerCase() === 'refresh')?.content
 
   return /^\s*\d+\s*;\s*url=(.+)$/iu.exec(refresh ?? '')?.[1]?.trim()
-}
-
-const canonical = (parsed: ParsedHtml): string | undefined => parsed.links.find(item => (
-  item.rel?.toLowerCase().split(/\s+/u).includes('canonical')
-))?.href
-
-const fileExists = async (file: string): Promise<boolean> => {
-  try {
-    await access(file)
-
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-
-    throw error
-  }
 }
 
 const issue = (
@@ -208,41 +144,33 @@ const issue = (
   severity: AuditSeverity = 'error'
 ): AuditIssue => ({ code, file: page.file, message, route: page.route, severity })
 
-const localImagePath = (
-  image: string,
-  directory: string,
-  siteUrl: URL | undefined
-): string | undefined => {
-  let url: URL
-
-  try {
-    url = new URL(image, siteUrl)
-  } catch {
-    return undefined
-  }
-
-  if (siteUrl && url.origin !== siteUrl.origin) return undefined
-
-  return resolveInside(directory, decodeURIComponent(url.pathname).replace(/^\/+/, ''), 'social image')
-}
-
 const readRouteManifest = async (
-  value: SiteAuditOptions['manifest'],
-  root: string
-): Promise<OgRouteManifest | undefined> => {
-  if (!value) return undefined
+  value: OgRouteManifest | string,
+  file: string
+): Promise<OgRouteManifest | AuditIssue> => {
+  try {
+    const manifest: unknown = typeof value === 'string' ? JSON.parse(await readFile(file, 'utf8')) : value
 
-  if (typeof value !== 'string') return value
+    return parseRouteManifest(manifest)
+  } catch (error) {
+    const source = { file, route: '/' }
 
-  return JSON.parse(await readFile(path.resolve(root, value), 'utf8')) as OgRouteManifest
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return issue(source, 'missing-route-manifest', `No OG route manifest found at ${file}.`)
+    }
+
+    const reason = error instanceof Error ? error.message : String(error)
+
+    return issue(source, 'invalid-route-manifest', `Could not read the OG route manifest at ${file}. ${reason}`)
+  }
 }
 
-const requiredMetadata = (page: AuditedPage, parsed: ParsedHtml): AuditIssue[] => {
+const requiredMetadata = (page: AuditedPage, parsed: ParsedHtml, launch: boolean): AuditIssue[] => {
   if (page.redirect) return []
 
   const issues: AuditIssue[] = []
   const description = meta(parsed, 'description')
-  const robots = meta(parsed, 'robots')
+  const robots = robotsContent(parsed)
 
   if (!page.title) issues.push(issue(page, 'missing-title', 'Missing title element.'))
 
@@ -280,8 +208,91 @@ const requiredMetadata = (page: AuditedPage, parsed: ParsedHtml): AuditIssue[] =
     if (!value) issues.push(issue(page, `missing-${name.replaceAll(':', '-')}`, `Missing ${name} metadata.`))
   }
 
-  if (parsed.schemas.length === 0) {
+  if (!parsed.schemaTypes.length && (!launch || !parsed.invalidSchemas)) {
     issues.push(issue(page, 'missing-json-ld', 'Missing valid JSON-LD structured data.', 'warning'))
+  }
+
+  return issues
+}
+
+const launchMetadata = (page: AuditedPage, parsed: ParsedHtml, options: LaunchAuditOptions): AuditIssue[] => {
+  const issues = metadataProblems(parsed, 'launch').map(problem => (
+    issue(page, problem.code, problem.message, problem.severity)
+  ))
+
+  for (const [field, limit] of [['title', options.maxTitleLength ?? 60], ['description', options.maxDescriptionLength ?? 160]] as const) {
+    const length = characterCount(page[field] ?? '')
+
+    if (length > limit) {
+      issues.push(issue(page, `long-${field}`, `The ${field} has ${length} characters, above the ${limit} character target.`, 'warning'))
+    }
+  }
+
+  return issues
+}
+
+const auditManifest = (
+  manifest: OgRouteManifest,
+  file: string,
+  siteUrl: URL | undefined,
+  cardPages: readonly AuditedPage[],
+  launch: false | LaunchAuditOptions | undefined
+): AuditIssue[] => {
+  const issues: AuditIssue[] = []
+  const routes = new Set(cardPages.map(page => normalizePathname(page.route)))
+
+  for (const { pathname } of Object.values(manifest.routes)) {
+    if (!routes.has(normalizePathname(pathname))) {
+      issues.push({
+        code: 'orphan-route-card',
+        file,
+        message: 'Manifest route has no eligible built HTML page.',
+        route: normalizeRoute(pathname),
+        severity: 'warning'
+      })
+    }
+  }
+
+  for (const page of cardPages) {
+    const manifestRoute = getRouteManifestRoute(manifest, page.route)
+
+    if (!manifestRoute) {
+      issues.push(issue(page, 'missing-route-card', 'Indexable route is missing from the OG route manifest.'))
+
+      continue
+    }
+
+    if (launch && launch.matchManifestMetadata) {
+      for (const field of ['title', 'description'] as const) {
+        if (manifestRoute[field] && page[field] !== manifestRoute[field]) {
+          issues.push(issue(page, `route-card-${field}-mismatch`, `The final ${field} differs from the OG route manifest.`))
+        }
+      }
+    }
+
+    for (const type of manifestRoute.schemaTypes ?? []) {
+      if (!page.schemaTypes.includes(type)) {
+        issues.push(issue(page, 'missing-schema-type', `JSON-LD is missing required @type ${type}.`))
+      }
+    }
+
+    const manifestImage = manifestRoute.images.find(image => image.primary && image.url)?.url
+
+    if (launch && !manifestImage) {
+      issues.push(issue(page, 'missing-route-image', 'The manifest has no primary image URL for this route.'))
+    } else if (manifestImage && page.image && siteUrl) {
+      const expectedImage = URL.parse(manifestImage, siteUrl.href)?.href
+
+      if (!expectedImage) {
+        issues.push(issue(page, 'invalid-route-image', 'The primary image URL in the manifest is invalid.'))
+      } else if (page.image !== expectedImage) {
+        issues.push(issue(
+          page,
+          'route-card-image-mismatch',
+          `Page social image ${page.image} does not match route manifest image ${expectedImage}.`
+        ))
+      }
+    }
   }
 
   return issues
@@ -292,6 +303,22 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
   const root = path.resolve(options.root ?? process.cwd())
   const directory = path.resolve(root, options.directory)
   const siteUrl = options.siteUrl ? new URL(options.siteUrl) : undefined
+  const launch = options.launch === true ? {} : options.launch
+
+  if (launch) {
+    if (!siteUrl) throw new Error('Launch audits require a production siteUrl. Set siteUrl or pass --site-url.')
+
+    try {
+      assertPublicInspectionUrl(siteUrl)
+    } catch (error) {
+      throw new Error('Use a public HTTP or HTTPS siteUrl for launch audits.', { cause: error })
+    }
+
+    if (launch.matchManifestMetadata && !options.manifest) {
+      throw new Error('matchManifestMetadata requires an OG route manifest.')
+    }
+  }
+
   const files: string[] = []
 
   for await (const file of glob('**/*.html', { cwd: directory, exclude: options.exclude ?? [] })) {
@@ -300,18 +327,28 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
 
   files.sort()
 
+  const manifestFile = typeof options.manifest === 'string' ? path.resolve(root, options.manifest) : '(manifest)'
+  const loaded = options.manifest === undefined ? undefined : await readRouteManifest(options.manifest, manifestFile)
+  const manifest = loaded && 'routes' in loaded ? loaded : undefined
+  const cardPages: AuditedPage[] = []
   const pages: AuditedPage[] = []
   const issues: AuditIssue[] = []
-  const localImages = new Map<string, string>()
+  const auditImages = createImageAuditor(directory, siteUrl, options)
+
+  if (!files.length) {
+    issues.push(issue({ file: directory, route: '/' }, 'no-html-pages', 'No HTML pages found. Check the build directory and exclusions.'))
+  }
 
   for (const file of files) {
     const parsed = parseHtml(await readFile(file, 'utf8'))
     const route = routeFromFile(file, directory)
-    const robots = meta(parsed, 'robots')?.toLowerCase()
-    const pageCanonical = canonical(parsed)
+    const robots = robotsContent(parsed)
+    const pageCanonical = canonicals(parsed)[0]?.href
     const pageDescription = meta(parsed, 'description')
     const pageImage = meta(parsed, 'og:image')
     const pageRedirect = redirect(parsed)
+    const twitterImage = meta(parsed, 'twitter:image')
+    const title = parsed.titles[0]
 
     const alternates = parsed.links.flatMap(link => {
       const relationships = link.rel?.toLowerCase().split(/\s+/u) ?? []
@@ -330,87 +367,47 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
       ...(pageDescription ? { description: pageDescription } : {}),
       file,
       ...(pageImage ? { image: pageImage } : {}),
-      indexable: !pageRedirect && !robots?.split(',').map(value => value.trim()).includes('noindex'),
+      indexable: !pageRedirect && !blocksIndexing(robots),
       ...(pageRedirect ? { redirect: pageRedirect } : {}),
       route,
-      schemaTypes: [...collectSchemaTypes(parsed.schemas)].sort(),
-      ...(parsed.title ? { title: parsed.title } : {})
+      schemaTypes: parsed.schemaTypes,
+      ...(title ? { title } : {}),
+      ...(twitterImage ? { twitterImage } : {})
     }
 
     pages.push(page)
 
-    issues.push(...requiredMetadata(page, parsed))
+    issues.push(...requiredMetadata(page, parsed, Boolean(launch)))
 
-    if (page.indexable && page.canonical) {
-      try {
-        const canonicalUrl = new URL(page.canonical, siteUrl)
-        const canonicalRoute = normalizeRoute(canonicalUrl.pathname)
+    if (page.indexable) {
+      if (launch) issues.push(...launchMetadata(page, parsed, launch))
 
-        if ((!siteUrl || canonicalUrl.origin === siteUrl.origin) && canonicalRoute !== normalizeRoute(route)) {
-          issues.push(issue(page, 'canonical-route-mismatch', `Canonical path ${canonicalRoute} does not match ${route}.`))
+      if (page.canonical) {
+        const canonicalUrl = launch ? metadataUrl(page.canonical, true) : URL.parse(page.canonical, siteUrl?.href)
+
+        if (!canonicalUrl) {
+          issues.push(issue(page, 'invalid-canonical', 'Use a valid canonical URL for the published page.'))
+        } else if (launch && canonicalUrl.hash) {
+          issues.push(issue(page, 'invalid-canonical', 'Remove the fragment from the canonical URL.'))
+        } else if (siteUrl && canonicalUrl.origin !== siteUrl.origin) {
+          if (launch && canonicalUrl.href !== launch.externalCanonicals?.[route]) {
+            issues.push(issue(page, 'canonical-origin-mismatch', `Expected a canonical URL on ${siteUrl.origin}.`))
+          }
+        } else if (normalizeRoute(canonicalUrl.pathname) !== normalizeRoute(route)) {
+          issues.push(issue(page, 'canonical-route-mismatch', `Canonical path ${canonicalUrl.pathname} does not match ${route}.`))
         }
-      } catch {
-        issues.push(issue(page, 'invalid-canonical', `Canonical URL is invalid: ${page.canonical}`))
       }
     }
 
-    if (page.indexable && page.image) {
-      let imagePath: string | undefined
+    const trackedNoindex = !page.indexable && options.allowNoindexCards && !page.redirect &&
+      manifest && getRouteManifestRoute(manifest, route)
 
-      try {
-        imagePath = localImagePath(page.image, directory, siteUrl)
-      } catch {
-        issues.push(issue(page, 'invalid-image-path', 'Social image URL must resolve inside the built site.'))
-      }
+    if (page.indexable || trackedNoindex) {
+      cardPages.push(page)
 
-      if (imagePath) localImages.set(page.file, imagePath)
+      if (!page.indexable && !page.image) issues.push(issue(page, 'missing-og-image', 'Missing og:image metadata.'))
 
-      if (imagePath && !await fileExists(imagePath)) {
-        issues.push(issue(page, 'missing-image-file', `Social image does not exist: ${imagePath}`))
-      } else if (imagePath) {
-        const details = await sharp(imagePath).metadata()
-        const imageStats = await stat(imagePath)
-        const expectedWidth = options.expectedWidth ?? 1200
-        const expectedHeight = options.expectedHeight ?? 630
-        const declaredWidth = Number(meta(parsed, 'og:image:width'))
-        const declaredHeight = Number(meta(parsed, 'og:image:height'))
-        const declaredType = meta(parsed, 'og:image:type')
-        let actualType = `image/${details.format}`
-
-        if (details.format === 'svg') actualType = 'image/svg+xml'
-
-        if (details.width !== expectedWidth || details.height !== expectedHeight) {
-          issues.push(issue(
-            page,
-            'invalid-image-dimensions',
-            `Social image is ${details.width}x${details.height}; expected ${expectedWidth}x${expectedHeight}.`
-          ))
-        }
-
-        if (declaredWidth !== details.width || declaredHeight !== details.height) {
-          issues.push(issue(
-            page,
-            'image-metadata-dimensions-mismatch',
-            `Declared image dimensions ${declaredWidth}x${declaredHeight} do not match ${details.width}x${details.height}.`
-          ))
-        }
-
-        if (declaredType && declaredType !== actualType) {
-          issues.push(issue(
-            page,
-            'image-metadata-type-mismatch',
-            `Declared image type ${declaredType} does not match ${actualType}.`
-          ))
-        }
-
-        if (options.maxImageBytes !== undefined && imageStats.size > options.maxImageBytes) {
-          issues.push(issue(
-            page,
-            'image-too-large',
-            `Social image is ${imageStats.size} bytes; maximum is ${options.maxImageBytes}.`
-          ))
-        }
-      }
+      issues.push(...await auditImages(page, key => meta(parsed, key)))
     }
 
     for (const rule of options.rules ?? []) {
@@ -418,8 +415,11 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
     }
   }
 
+  const indexable = pages.filter(page => page.indexable)
+  const publicRoutes = new Set(indexable.map(page => normalizeRoute(page.route)))
+
   const duplicateIssues = (
-    field: 'image' | 'title',
+    field: 'description' | 'title',
     enabled: boolean,
     code: string
   ): void => {
@@ -427,10 +427,16 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
 
     const values = new Map<string, AuditedPage[]>()
 
-    for (const page of pages.filter(candidate => candidate.indexable)) {
-      const value = page[field]
+    for (const page of indexable) {
+      const value = page[field]?.replaceAll(/\s+/gu, ' ')
 
-      if (value) values.set(value, [...values.get(value) ?? [], page])
+      if (!value) continue
+
+      const duplicates = values.get(value) ?? []
+
+      duplicates.push(page)
+
+      values.set(value, duplicates)
     }
 
     for (const [value, duplicates] of values) {
@@ -444,84 +450,42 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
 
   duplicateIssues('title', options.requireUniqueTitles ?? true, 'duplicate-title')
 
-  if (options.requireUniqueImages) {
-    const digests = new Map<string, AuditedPage>()
+  if (launch) {
+    duplicateIssues('description', launch.requireUniqueDescriptions ?? true, 'duplicate-description')
 
-    for (const page of pages.filter(candidate => candidate.indexable && candidate.image)) {
-      const imagePath = localImages.get(page.file)
+    if (pages.length && !publicRoutes.size) {
+      issues.push(issue({ file: directory, route: '/' }, 'no-indexable-pages', 'Every audited page redirects or blocks indexing. Check robots metadata.'))
+    }
 
-      if (!imagePath || !await fileExists(imagePath)) continue
+    for (const route of launch.requiredRoutes ?? []) {
+      if (publicRoutes.has(normalizeRoute(route))) continue
 
-      const digest = createHash('sha256').update(await readFile(imagePath)).digest('hex')
-      const duplicate = digests.get(digest)
-
-      if (duplicate) {
-        issues.push(issue(page, 'duplicate-image', `Social image duplicates ${duplicate.route}.`))
-      } else {
-        digests.set(digest, page)
-      }
+      issues.push(issue({ file: directory, route }, 'missing-indexable-route', 'Required route is missing, excluded, redirecting or marked noindex.'))
     }
   }
 
-  const manifest = await readRouteManifest(options.manifest, root)
-
-  if (manifest) {
-    const manifestRoutes = new Set(Object.keys(manifest.routes).map(normalizeRoute))
-    const pageRoutes = new Set(pages.filter(page => page.indexable).map(page => normalizeRoute(page.route)))
-
-    for (const page of pages.filter(candidate => candidate.indexable)) {
-      if (!manifestRoutes.has(normalizeRoute(page.route))) {
-        issues.push(issue(page, 'missing-route-card', 'Indexable route is missing from the OG route manifest.'))
-      }
-    }
-
-    for (const route of manifestRoutes) {
-      if (!pageRoutes.has(route)) {
-        issues.push({
-          code: 'orphan-route-card',
-          file: typeof options.manifest === 'string' ? path.resolve(root, options.manifest) : '(manifest)',
-          message: 'Manifest route has no built indexable HTML page.',
-          route,
-          severity: 'warning'
-        })
-      }
-    }
-
-    for (const page of pages.filter(candidate => candidate.indexable)) {
-      const manifestRoute = Object.values(manifest.routes).find(candidate => (
-        normalizeRoute(candidate.pathname) === normalizeRoute(page.route)
-      ))
-
-      for (const type of manifestRoute?.schemaTypes ?? []) {
-        if (!page.schemaTypes.includes(type)) {
-          issues.push(issue(page, 'missing-schema-type', `JSON-LD is missing required @type ${type}.`))
-        }
-      }
-
-      const manifestImage = manifestRoute?.images.find(image => image.primary && image.url)?.url
-
-      if (manifestImage && page.image && siteUrl) {
-        const expectedImage = new URL(manifestImage, siteUrl).href
-
-        if (page.image !== expectedImage) {
-          issues.push(issue(
-            page,
-            'route-card-image-mismatch',
-            `Page social image ${page.image} does not match route manifest image ${expectedImage}.`
-          ))
-        }
-      }
-    }
+  if (loaded) {
+    if ('routes' in loaded) issues.push(...auditManifest(loaded, manifestFile, siteUrl, cardPages, launch))
+    else issues.push(loaded)
   }
 
-  for (const rule of options.siteRules ?? []) {
-    issues.push(...await rule({ directory, pages, ...(siteUrl ? { siteUrl } : {}) }))
+  const configured = options.siteRules ?? []
+  const rules = launch ? withStandardRules(configured) : configured
+
+  for (const rule of rules) {
+    issues.push(...await rule({
+      directory,
+      ...(launch ? { launch: true } : {}),
+      pages,
+      ...(siteUrl ? { siteUrl } : {})
+    }))
   }
 
   const errors = issues.filter(item => item.severity === 'error').length
   const warnings = issues.length - errors
+  const passed = errors === 0 && (!options.failOnWarnings || warnings === 0)
 
-  return { directory, errors, issues, pages, passed: errors === 0, warnings }
+  return { directory, errors, issues, pages, passed, warnings }
 }
 
 export interface SarifLog {
