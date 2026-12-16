@@ -749,6 +749,28 @@ describe('generate', () => {
     expect((await generate({ ...config, cards }, { check: true })).stale).toEqual([])
   })
 
+  it('keeps staged cards apart when a renderer reuses its buffer', async () => {
+    const root = await createRoot()
+    const shared = Buffer.alloc(1)
+    const config = { clean: true, concurrency: 1, root }
+
+    const renderer = (data: CardData) => {
+      shared.write(data.title)
+
+      return shared
+    }
+
+    await generate({ ...config, cards: [{ data: { title: 'O' }, output: 'card.svg' }], renderer })
+
+    const cards = ['A', 'B'].map(title => ({ data: { title }, output: `card.svg/${title}.svg` }))
+
+    await generate({ ...config, cards, renderer })
+
+    for (const title of ['A', 'B']) {
+      expect(await readFile(path.join(root, `public/og/card.svg/${title}.svg`), 'utf8')).toBe(title)
+    }
+  })
+
   it('reports stale outputs in check mode without writing', async () => {
     const root = await createRoot()
     const output = path.join(root, 'public/og/index.svg')
