@@ -488,7 +488,14 @@ const renderItems = async <T>(
   ))
 
   // Hold every output in memory only when something must happen between rendering and writing.
-  const rendered = beforeWrite ? await mapConcurrent(items, concurrency, render) : undefined
+  const rendered = beforeWrite ?
+    await mapConcurrent(items, concurrency, async item => {
+      const output = await render(item)
+
+      // A renderer can reuse one buffer for every card, so keep a copy of each result.
+      return typeof output === 'string' ? output : Buffer.from(output)
+    }) :
+    undefined
 
   await beforeWrite?.()
 

@@ -98,7 +98,7 @@ export const createImageAuditor = (directory: string, siteUrl: URL | undefined, 
 
       const url = URL.parse(source, pageUrl)
 
-      if (!url || (url.origin !== localBase && siteOrigin && url.origin !== siteOrigin)) continue
+      if (!url || (url.origin !== localBase && url.origin !== siteOrigin)) continue
 
       const code = primary ? 'image' : 'twitter-image'
       let file: string

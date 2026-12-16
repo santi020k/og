@@ -296,6 +296,10 @@ consistency, local image existence and dimensions, duplicate titles, optional du
 manifest coverage, and orphaned route cards. `auditSite` also accepts project-specific asynchronous
 rules for product requirements that do not belong in the core library.
 
+Set `siteUrl` so the audit knows which absolute image URLs belong to the site. Without it, only
+relative images and those on the same origin as the page's canonical are checked on disk. A
+syndicated page whose canonical points to another publisher needs `siteUrl` for that check.
+
 Set `allowNoindexCards: true` in the audit config when a built `noindex` page intentionally
 has a card. The audit still checks its OG image against the manifest and verifies local files.
 Unlisted `noindex` pages need no card. Redirects and absent routes still produce orphan warnings.

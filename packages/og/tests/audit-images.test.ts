@@ -265,5 +265,20 @@ describe('built social images', () => {
 
     // The canonical shows that this absolute URL belongs to the audited site.
     expect(await codes(`${siteUrl}/missing.png`)).toContain('missing-image-file')
+
+    // Without either, nothing shows whether an absolute URL is local.
+    const withoutCanonical = async (url: string) => {
+      await codes(url)
+
+      const file = path.join(directory, 'docs/index.html')
+
+      await writeFile(file, (await readFile(file, 'utf8')).replace(/<link rel="canonical"[^>]*>/u, ''))
+
+      return (await auditSite({ directory })).issues.map(item => item.code)
+    }
+
+    expect(await withoutCanonical('https://images.example/card.png')).not.toContain('missing-image-file')
+
+    expect(await withoutCanonical('missing.png')).toEqual(expect.arrayContaining(['missing-canonical', 'missing-image-file']))
   })
 })
