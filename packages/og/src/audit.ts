@@ -225,11 +225,11 @@ const launchMetadata = (page: AuditedPage, parsed: ParsedHtml, options: LaunchAu
 }
 
 const imageMismatch = (image: string, expected: URL, route: string, siteUrl: URL | undefined): boolean => {
-  if (siteUrl) return image !== expected.href
-
-  const actual = URL.parse(image, URL.parse(route, localBase)?.href)
+  const actual = URL.parse(image, URL.parse(route, siteUrl?.href ?? localBase)?.href)
 
   if (!actual) return true
+
+  if (siteUrl) return actual.href !== expected.href
 
   // Without a site URL, an origin is only comparable when the page and manifest both name one.
   const bothAbsolute = [actual, expected].every(url => url.origin !== localBase)
