@@ -673,6 +673,82 @@ describe('generate', () => {
     expect(await readFile(path.join(root, 'public/og/card.svg'), 'utf8')).toBe('card')
   })
 
+  it('keeps a former output that an asset source links to', async () => {
+    const root = await createRoot()
+    const config = { clean: true, renderer: () => 'card', root }
+
+    await generate({ ...config, cards: [{ data: {}, output: 'card.svg' }], outputDirectory: 'old' })
+
+    await symlink(path.join(root, 'old/card.svg'), path.join(root, 'source.svg'))
+
+    const moved = {
+      ...config,
+      assets: [{ output: 'card.svg', source: 'source.svg' }],
+      cards: [],
+      outputDirectory: 'new'
+    }
+
+    expect((await generate(moved)).cleaned).toEqual([])
+
+    expect((await generate(moved, { force: true })).generated).toEqual(['card.svg'])
+  })
+
+  it('releases former outputs whose path or parent folder changed type', async () => {
+    const root = await createRoot()
+    const config = { clean: true, renderer: () => 'card', root }
+    const cards = [{ data: {}, output: 'card.svg' }, { data: {}, output: 'nested/card.svg' }]
+
+    await generate({ ...config, cards, outputDirectory: 'old' })
+
+    await rm(path.join(root, 'old/card.svg'))
+
+    await mkdir(path.join(root, 'old/card.svg'))
+
+    await rm(path.join(root, 'old/nested'), { recursive: true })
+
+    await writeFile(path.join(root, 'old/nested'), 'a file')
+
+    const moved = { ...config, cards, outputDirectory: 'new' }
+
+    expect((await generate(moved)).cleaned).toEqual(['nested/card.svg'])
+
+    expect(await readFile(path.join(root, 'old/nested'), 'utf8')).toBe('a file')
+
+    expect((await generate(moved)).skipped).toEqual(['card.svg', 'nested/card.svg'])
+  })
+
+  it('replaces a card with a folder of the same name only after rendering', async () => {
+    const root = await createRoot()
+    const file = path.join(root, 'public/og/card.svg')
+    const config = { clean: true, renderer: () => 'card', root }
+    const cards = [{ data: {}, output: 'card.svg/nested.svg' }, { data: {}, output: 'other.svg' }]
+
+    await generate({ ...config, cards: [{ data: {}, output: 'card.svg' }] })
+
+    await expect(generate({
+      ...config,
+      cards,
+      renderer: () => {
+        throw new Error('render failed')
+      }
+    })).rejects.toThrow('render failed')
+
+    expect(await readFile(file, 'utf8')).toBe('card')
+
+    const renderer = vi.fn(() => 'card')
+    const result = await generate({ ...config, cards, renderer })
+
+    expect(renderer).toHaveBeenCalledTimes(2)
+
+    expect(result.cleaned).toEqual(['card.svg'])
+
+    expect([...result.generated].sort()).toEqual(['card.svg/nested.svg', 'other.svg'])
+
+    expect(await readFile(path.join(file, 'nested.svg'), 'utf8')).toBe('card')
+
+    expect((await generate({ ...config, cards }, { check: true })).stale).toEqual([])
+  })
+
   it('reports stale outputs in check mode without writing', async () => {
     const root = await createRoot()
     const output = path.join(root, 'public/og/index.svg')

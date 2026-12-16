@@ -77,7 +77,8 @@ const fileExists = async (filePath: string): Promise<boolean> => {
 
     return true
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    // ENOTDIR means that a file now sits where a parent folder used to be.
+    if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return false
 
     throw error
   }
@@ -393,17 +394,17 @@ const assertCleanable = async (obsolete: readonly ObsoleteOutput[], root: string
   }
 }
 
-const fileIdentity = async (filePath: string): Promise<string | undefined> => {
+const identifyFile = async (filePath: string): Promise<{ id: string, regular: boolean } | undefined> => {
   if (!await fileExists(filePath)) return undefined
 
-  const { dev, ino } = await stat(filePath, { bigint: true })
+  const details = await stat(filePath, { bigint: true })
 
-  return `${dev}:${ino}`
+  return { id: `${details.dev}:${details.ino}`, regular: details.isFile() }
 }
 
 const cleanTrackedOutputs = async (
   obsolete: readonly ObsoleteOutput[],
-  activePaths: ReadonlySet<string>,
+  protectedPaths: ReadonlySet<string>,
   root: string,
   options: GenerateOptions
 ): Promise<string[]> => {
@@ -411,15 +412,16 @@ const cleanTrackedOutputs = async (
 
   await assertCleanable(obsolete, root)
 
-  // Two spellings of a path can name one file when the filesystem ignores case.
-  const active = new Set(await mapConcurrent([...activePaths], 16, fileIdentity))
+  // Links, or spellings on a filesystem that ignores case, can give one file several paths.
+  const files = await mapConcurrent([...protectedPaths], 16, identifyFile)
+  const protectedFiles = new Set(files.map(file => file?.id))
   const cleaned: string[] = []
 
   for (const { entry, key, outputPath } of obsolete) {
-    const identity = await fileIdentity(outputPath)
+    const file = await identifyFile(outputPath)
 
-    if (identity !== undefined) {
-      if (active.has(identity)) continue
+    if (file) {
+      if (!file.regular || protectedFiles.has(file.id)) continue
 
       // Another tool may have replaced the file since it was generated. Remove only our own bytes.
       if (entry.digest && hashBuffer(await readFile(outputPath)) !== entry.digest) continue
@@ -466,21 +468,34 @@ const createRenderSession = <T>(
   }
 }
 
+const writeContext = <T, R>(item: PreparedItem<T>, operation: () => Promise<R>): Promise<R> => (
+  withSourceContext(
+    `Unable to write OG output ${destinationLabel(item.destinations[0] ?? { output: '(unknown)' })}`,
+    operation
+  )
+)
+
 const renderItems = async <T>(
   items: readonly PreparedItem<T>[],
   concurrency: number,
   session: RenderSession<T>,
   nextEntries: Record<string, OgManifestEntry>,
-  options: GenerateOptions
+  options: GenerateOptions,
+  beforeWrite?: () => Promise<void>
 ): Promise<string[]> => {
-  const nested = await mapConcurrent(items, concurrency, async item => {
-    const label = destinationLabel(item.destinations[0] ?? { output: '(unknown)' })
+  const render = (item: PreparedItem<T>) => writeContext(item, async () => normalizeOutput(
+    item.kind === 'asset' ? await readFile(item.sourcePath) : await session.render(item)
+  ))
 
-    return withSourceContext(`Unable to write OG output ${label}`, async () => {
-      const output = normalizeOutput(
-        item.kind === 'asset' ? await readFile(item.sourcePath) : await session.render(item)
-      )
+  // Hold every output in memory only when something must happen between rendering and writing.
+  const rendered = beforeWrite ? await mapConcurrent(items, concurrency, render) : undefined
 
+  await beforeWrite?.()
+
+  const nested = await mapConcurrent(items, concurrency, async (item, index) => {
+    const output = rendered?.[index] ?? await render(item)
+
+    return writeContext(item, async () => {
       const digest = hashBuffer(output)
 
       for (const destination of item.destinations) {
@@ -665,13 +680,34 @@ export const generate = async <T>(
   const session = createRenderSession(config, root, concurrency)
 
   try {
-    const generated = await renderItems(selection.stale, concurrency, session, nextManifest.entries, options)
+    const protectedPaths = new Set([...activePaths, ...inputs])
+    const cleaned: string[] = []
+
+    const clean = async (outputs: readonly ObsoleteOutput[]): Promise<void> => {
+      cleaned.push(...await cleanTrackedOutputs(outputs, protectedPaths, outputRoot, options))
+    }
+
+    // A retired "card.svg" file blocks a new "card.svg/nested.svg". Render those before making room.
+    const isBlocking = ({ outputPath }: ObsoleteOutput, target: string) => target.startsWith(outputPath + path.sep)
+    const blockers = retired.filter(output => [...activePaths].some(target => isBlocking(output, target)))
+
+    const isBlocked = (item: PreparedItem<T>) => item.destinations.some(({ outputPath }) => (
+      blockers.some(output => isBlocking(output, outputPath))
+    ))
+
+    const render = (items: readonly PreparedItem<T>[], beforeWrite?: () => Promise<void>) => (
+      renderItems(items, concurrency, session, nextManifest.entries, options, beforeWrite)
+    )
+
+    const generated = await render(selection.stale.filter(item => !isBlocked(item)))
+
+    if (blockers.length) generated.push(...await render(selection.stale.filter(isBlocked), () => clean(blockers)))
 
     if (routeManifest && publicManifestPath) await writeRouteManifest(publicManifestPath, routeManifest)
 
     // Keep the previous cards until their replacements and public manifest exist. The cache manifest
     // comes last, so an interrupted run still knows which files are left to clean.
-    const cleaned = await cleanTrackedOutputs(retired, activePaths, outputRoot, options)
+    await clean(retired.filter(output => !blockers.includes(output)))
 
     await mkdir(path.dirname(manifestPath), { recursive: true })
 

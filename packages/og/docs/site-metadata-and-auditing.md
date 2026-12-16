@@ -357,8 +357,8 @@ export default defineAuditConfig({
 - **Manifest copy.** Enable `matchManifestMetadata` only when the final title and description
   should match the corresponding fields supplied by the card. This option requires a manifest.
   It compares the document title and description, not Open Graph or X copy, so it also works with
-  `socialTitle` and `socialDescription`. Leave it off when the site applies title templates or
-  intentionally publishes different document copy.
+  `socialTitle` and `socialDescription`. Leave it off only when the final document copy intentionally differs from
+  the manifest, for example because a title template adds text that the card does not have.
 - **CI behavior.** Errors fail the command. `failOnWarnings: true` or `--fail-on-warnings` also
   returns exit code 1 and sets `passed` to false for warnings. JSON and SARIF retain the original
   severity. `santi-og inspect` accepts the same warning flag. Use `--launch` with an existing

@@ -214,4 +214,29 @@ describe('built social images', () => {
 
     expect(await audit()).not.toContain('duplicate-image')
   })
+
+  test('resolves page-relative images and skips external ones without a site URL', async () => {
+    const image = await card().png().toBuffer()
+
+    const codes = async (url: string) => {
+      await writePage('/placeholder.png', undefined, '/docs/')
+
+      const file = path.join(directory, 'docs/index.html')
+
+      await writeFile(file, (await readFile(file, 'utf8')).replaceAll(`${siteUrl}/placeholder.png`, url))
+
+      return (await auditSite({ directory })).issues.map(item => item.code)
+    }
+
+    expect(await codes('card.png')).toContain('missing-image-file')
+
+    await writeFile(path.join(directory, 'docs/card.png'), image)
+
+    expect(await codes('card.png')).not.toContain('missing-image-file')
+
+    expect(await codes('https://images.example/card.png')).not.toContain('missing-image-file')
+
+    // The canonical shows that this absolute URL belongs to the audited site.
+    expect(await codes(`${siteUrl}/missing.png`)).toContain('missing-image-file')
+  })
 })

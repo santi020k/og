@@ -224,10 +224,10 @@ const launchMetadata = (page: AuditedPage, parsed: ParsedHtml, options: LaunchAu
   return issues
 }
 
-const imageMismatch = (image: string, expected: URL, siteUrl: URL | undefined): boolean => {
+const imageMismatch = (image: string, expected: URL, route: string, siteUrl: URL | undefined): boolean => {
   if (siteUrl) return image !== expected.href
 
-  const actual = URL.parse(image, localBase)
+  const actual = URL.parse(image, URL.parse(route, localBase)?.href)
 
   if (!actual) return true
 
@@ -292,7 +292,7 @@ const auditManifest = (
 
       if (!expectedImage) {
         issues.push(issue(page, 'invalid-route-image', 'The primary image URL in the manifest is invalid.'))
-      } else if (imageMismatch(page.image, expectedImage, siteUrl)) {
+      } else if (imageMismatch(page.image, expectedImage, page.route, siteUrl)) {
         issues.push(issue(
           page,
           'route-card-image-mismatch',

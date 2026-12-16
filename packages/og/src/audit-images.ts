@@ -85,6 +85,9 @@ export const createImageAuditor = (directory: string, siteUrl: URL | undefined, 
       issues.push({ code, file: page.file, message, route: page.route, severity: 'error' })
     }
 
+    const pageUrl = URL.parse(page.route, siteUrl?.href ?? localBase)?.href
+    // Without a site URL, the canonical still tells the site's own absolute URLs from external ones.
+    const siteOrigin = siteUrl?.origin ?? URL.parse(page.canonical ?? '')?.origin
     let primaryFile: string | undefined
 
     for (const tag of ['og:image', 'twitter:image']) {
@@ -93,9 +96,9 @@ export const createImageAuditor = (directory: string, siteUrl: URL | undefined, 
 
       if (!source || (!primary && source === page.image)) continue
 
-      const url = URL.parse(source, siteUrl?.href ?? localBase)
+      const url = URL.parse(source, pageUrl)
 
-      if (!url || (siteUrl ? url.origin !== siteUrl.origin : source.startsWith('//'))) continue
+      if (!url || (url.origin !== localBase && siteOrigin && url.origin !== siteOrigin)) continue
 
       const code = primary ? 'image' : 'twitter-image'
       let file: string

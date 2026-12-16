@@ -348,4 +348,29 @@ describe('launch audits', () => {
 
     expect((await audit()).pages[0]?.indexable).toBe(false)
   })
+
+  test('matches robots rules against the published form of a path', async () => {
+    await savePage(site.html({ ...page, pathname: '/caf%C3%A9/' }), '/café')
+
+    await saveSitemap(`${siteUrl}/caf%C3%A9/`)
+
+    for (const rule of ['/caf%C3%A9/', '/café/']) {
+      await writeFile(
+        path.join(directory, 'robots.txt'),
+        `User-agent: *\nDisallow: ${rule}\nSitemap: ${siteUrl}/sitemap.xml\n`
+      )
+
+      expect((await audit()).issues).toMatchObject([{ code: 'robots-blocked-route', route: '/café/' }])
+    }
+  })
+
+  test('reports a Googlebot block in the body instead of silently dropping the page', async () => {
+    await savePage(`${head}</head><body><meta name="googlebot" content="noindex">`)
+
+    const result = await audit()
+
+    expect(result.issues.map(item => item.code)).toEqual(['googlebot-noindex'])
+
+    expect(result.pages[0]?.indexable).toBe(true)
+  })
 })

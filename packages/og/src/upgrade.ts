@@ -1,7 +1,7 @@
 import { access, glob, readFile, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { type Alias, type Document, isAlias, isMap, isNode, isScalar, isSeq, parseDocument, type Scalar, visit } from 'yaml'
+import { type Alias, type Document, isAlias, isMap, isNode, isScalar, isSeq, type Pair, parseDocument, visit } from 'yaml'
 
 import { resolveInside } from './paths.js'
 
@@ -65,7 +65,7 @@ const readWorkspace = async (root: string): Promise<Workspace | undefined> => {
 
   if (source === undefined) return undefined
 
-  const document = parseDocument(source)
+  const document = parseDocument(source, { keepSourceTokens: true })
 
   if (document.errors[0]) throw document.errors[0]
 
@@ -86,12 +86,12 @@ const exactVersion = (version: string): boolean => {
 // Other entries can alias the OG version. Hand its anchor and old value to the first of them.
 const anchorEdits = (
   { document, source }: Workspace,
-  version: Scalar,
+  { srcToken, value: version }: Pair,
   replaced: ReadonlySet<unknown>
 ): Edit[] => {
-  const start = version.range?.[0]
+  const anchor = srcToken?.sep?.find(token => token.type === 'anchor')
 
-  if (!version.anchor || start === undefined) return []
+  if (!anchor || !isScalar(version)) return []
 
   const heirs: Alias[] = []
 
@@ -105,19 +105,19 @@ const anchorEdits = (
 
   if (!range) return []
 
-  const anchor = `&${version.anchor}`
-  const anchorStart = source.lastIndexOf(anchor, start)
-  const spacing = /^[ \t]*/u.exec(source.slice(anchorStart + anchor.length, start))?.[0] ?? ''
+  const anchorEnd = anchor.offset + anchor.source.length
+  const spacing = /^[ \t]*/u.exec(source.slice(anchorEnd))?.[0] ?? ''
 
   return [
-    { end: anchorStart + anchor.length + spacing.length, start: anchorStart, text: '' },
-    { end: range[1], start: range[0], text: `${anchor} ${JSON.stringify(version.value)}` }
+    { end: anchorEnd + spacing.length, start: anchor.offset, text: '' },
+    { end: range[1], start: range[0], text: `${anchor.source} ${JSON.stringify(version.value)}` }
   ]
 }
 
 const catalogEdits = (workspace: Workspace, plan: UpgradePlan): Edit[] => {
-  const { document } = workspace
+  const { document, source } = workspace
   const edits: Edit[] = []
+  const pairs: Pair[] = []
   const replaced = new Set<unknown>()
   const resolve = (node: unknown): unknown => isAlias(node) ? node.resolve(document) : node
   const named = resolve(document.get('catalogs'))
@@ -131,9 +131,10 @@ const catalogEdits = (workspace: Workspace, plan: UpgradePlan): Edit[] => {
   for (const catalog of catalogs) {
     if (!isMap(catalog)) continue
 
-    const node: unknown = catalog.get(packageName, true)
+    const pair = catalog.items.find(({ key }) => (isScalar(key) ? key.value : key) === packageName)
+    const node = pair?.value
 
-    if (!isNode(node) || !node.range) continue
+    if (!pair || !isNode(node) || !node.range) continue
 
     // A version shared through an alias belongs to its other users too. Edit only the OG reference.
     const version = resolve(node)
@@ -146,16 +147,17 @@ const catalogEdits = (workspace: Workspace, plan: UpgradePlan): Edit[] => {
     if (version.type === 'QUOTE_SINGLE') text = `'${plan.version.replaceAll(/'/gu, '\'\'')}'`
     else if (version.type === 'PLAIN' && exactVersion(plan.version)) text = plan.version
 
-    edits.push({ end, start, text })
+    // Block scalars end with the line break that separates them from the next entry.
+    const lineBreak = /[\r\n]+$/u.exec(source.slice(start, end))?.[0] ?? ''
+
+    edits.push({ end, start, text: text + lineBreak })
+
+    pairs.push(pair)
 
     replaced.add(node)
   }
 
-  for (const node of replaced) {
-    if (isScalar(node)) edits.push(...anchorEdits(workspace, node, replaced))
-  }
-
-  return edits
+  return [...edits, ...pairs.flatMap(pair => anchorEdits(workspace, pair, replaced))]
 }
 
 const releaseException = ({ document, source }: Workspace, plan: UpgradePlan): Edit | undefined => {
