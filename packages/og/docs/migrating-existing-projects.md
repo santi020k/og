@@ -81,6 +81,12 @@ The manifest stays at version 1 and `check --json` keeps `stale` as an array of 
 - When moving outputs, enable `clean` during the move to remove the previously tracked files.
   Without cleanup, a reused key follows its new destination and the old file remains. Review
   legacy entries without recorded directories manually.
+- Cleanup deletes the old files in the same run, so pages that still use their URLs lose the image.
+  Publish the moved cards together with pages built from the new manifest. If old pages stay live
+  for a while, or the pages build might fail in the same folder, move without `clean` and delete the
+  old files yourself once nothing uses them. A later `clean` no longer tracks a reused key's old file.
+- The route manifest follows `outputDirectory` unless you set `routeManifest.file`. Cleanup leaves the
+  previous manifest in the old directory, so point its readers to the new file and delete the old one.
 
 ### Opt in to new output names or aggregate counts
 
