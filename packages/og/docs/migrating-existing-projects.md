@@ -64,7 +64,7 @@ The manifest stays at version 1 and `check --json` keeps `stale` as an array of 
 ### Check custom Satori templates
 
 This applies to configs that use `createSatoriRenderer` or `createSatoriWorkerRenderer`. Version 2
-moves from Satori 0.36 to 0.65, which follows two browser layout rules that 0.36 ignored. Affected
+moves from Satori 0.36 to 0.66, which follows two browser layout rules that 0.36 ignored. Affected
 cards still generate without an error, so look at the images:
 
 - Padding and borders now add to `width` and `height`. An element with `width:100%` and padding

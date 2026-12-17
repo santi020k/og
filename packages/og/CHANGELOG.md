@@ -170,7 +170,7 @@
 
 ### Dependencies
 
-- Update Satori to 0.65, Fontkit to 3.1, Sharp to 0.35.6 and Inter to 5.3.2. The Satori adapter now
+- Update Satori to 0.66, Fontkit to 3.1, Sharp to 0.35.6 and Inter to 5.3.2. The Satori adapter now
   uses native ESM and skips system font discovery when rasterizing outlined artwork.
 
 ## 1.2.2 - 2026-10-25

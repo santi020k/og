@@ -21,8 +21,8 @@
   "devDependencies": {
     "@santi020k/commitprompt": "1.1.0",
     "cspell": "^10.7.0",
-    "turbo": "^2.11.14",
-    "wrangler": "^4.173.1"
+    "turbo": "^2.11.16",
+    "wrangler": "^4.174.0"
   },
   "engines": {
     "node": ">=22.23.4"
