@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1 - 2026-12-17
+
+- `santi-og inspect` reads the size of every WebP social image. It decoded the start of the file as
+  UTF-8 text, so when the bytes of the RIFF size also formed a UTF-8 character, such as `dc bb` in
+  a 48 KB image, it missed the WebP signature and warned that the image dimensions could not be
+  determined. Signatures are now compared byte by byte.
+- Cards regenerate once, because the generator version is part of their cache key.
+
 ## 2.0.0 - 2026-12-17
 
 ### Upgrade notes

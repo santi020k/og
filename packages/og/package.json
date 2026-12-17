@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/og",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Generate deterministic Open Graph images with reusable presets or project-owned renderers.",
   "type": "module",
   "sideEffects": false,
