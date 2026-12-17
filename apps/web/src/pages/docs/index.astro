@@ -445,6 +445,7 @@ pnpm exec santi-og compare --threshold 0.01
 pnpm exec santi-og inspect http://localhost:4321 --open
 pnpm exec santi-og audit --site dist --site-url https://example.com --sarif
 pnpm exec santi-og audit --site dist --site-url https://example.com --launch
+pnpm exec santi-og diff base/dist dist --markdown
 pnpm exec santi-og migrate --report --json
 pnpm dlx @santi020k/og@${packageVersion} upgrade --root . --to ${packageVersion} --dry-run --json`
 
@@ -486,7 +487,7 @@ quality check --only santi-og`
           <p class="docs-lead">Use a complete preset for conventional social cards, share page data with portable metadata, connect Markdown or MDX directly, or keep full visual control with a custom renderer.</p>
           <div class="choice-grid">
             <article><span>01 / Fastest</span><h3><a href="#presets">Preset config</a></h3><p>Sixteen layouts, seven themes, and your brand. No renderer file.</p></article>
-            <article><span>02 / Every framework</span><h3><a href="#metadata">Shared metadata</a></h3><p>One page definition for the image, canonical URL, hreflang, Open Graph, X, HTML, and Next.js.</p></article>
+            <article><span>02 / Every framework</span><h3><a href="#metadata">Shared metadata</a></h3><p>One page definition for the image, canonical URL, hreflang, Open Graph, X, HTML, Next.js, React, and Vue.</p></article>
             <article><span>03 / Full control</span><h3><a href="#custom-renderers">Custom renderer</a></h3><p>Sharp, Satori, workers, or an existing encoded image function.</p></article>
           </div>
         </section>
@@ -608,9 +609,17 @@ quality check --only santi-og`
                 <tr><td><code>createMetaTags</code></td><td>Create renderer-neutral title, link, Open Graph, article, robots, and X tag descriptors.</td></tr>
                 <tr><td><code>renderMetaTags</code></td><td>Escape and render descriptors as HTML for static templates, Astro, Eleventy, or server output.</td></tr>
                 <tr><td><code>toNextMetadata</code></td><td>Create the dependency-free structural object accepted by the Next.js App Router Metadata API.</td></tr>
+                <tr><td><code>toNextViewport</code></td><td>Create the Next.js <code>viewport</code> export with the site's browser colors.</td></tr>
+                <tr><td><code>MetadataHead</code> (React)</td><td>Render the tags from any React 19 component; React moves them into the head. Import from <code>@santi020k/og/react</code>.</td></tr>
+                <tr><td><code>toUnhead</code></td><td>Create the input for <code>useHead()</code> in Vue, Nuxt, and other Unhead projects. Import from <code>@santi020k/og/metadata/unhead</code>.</td></tr>
+                <tr><td><code>createJsonLd</code></td><td>Build the page's Schema.org graph: website, publisher, page, article, breadcrumbs, and extra nodes. Set <code>jsonLd</code> in the site options to add it to every head output. Import from <code>@santi020k/og/metadata/json-ld</code>.</td></tr>
               </tbody>
             </table>
           </div>
+          <h3>Vite apps</h3>
+          <p>Add <code>og()</code> from <code>@santi020k/og/vite</code> to the plugins of a React, Vue, Svelte, or Solid app. It generates images, writes each page's tags into its HTML file, such as <code>index.html</code>, and audits the build. Social apps don't run JavaScript, so tags set only in the browser never reach them; render on the server, prerender, or let the plugin write the HTML.</p>
+          <h3>Icons and browser colors</h3>
+          <p>Set <code>icons: true</code>, <code>manifest: true</code>, and <code>themeColor</code> in <code>defineSite</code> to add matching head tags in HTML, Astro, and Next.js. The <code>icons</code> config option generates the files they link to.</p>
           <h3>Page definition</h3>
           <div class="docs-table-wrap" tabindex="0" role="region" aria-label="Reference table">
             <table>
@@ -655,8 +664,9 @@ quality check --only santi-og`
           <pre tabindex="0" aria-label="Code example"><code>{siteAuditExample}</code></pre>
           <p>Built-in JSON-LD recipes cover websites, web pages, articles, software, events, FAQs, offers, images, breadcrumbs, collections, people, and organizations. Use <code>extendSchema</code> or <code>defineSchemaRecipe</code> for additional Schema.org vocabulary and domain-specific scenarios.</p>
           <p>Validate imported JSON once with <code>parseRouteManifest</code>. Use <code>getRouteManifestRoute</code> for the full record and <code>getRouteManifestImage</code> for a specific format. Both lookups accept a trailing slash.</p>
-          <p><code>santi-og audit</code> checks final HTML, canonicals, Open Graph and X metadata, h1 and language contracts, image bytes, dimensions and MIME declarations, duplicates, manifest coverage, and route-specific schemas. Add <code>--standards</code> for sitemap, robots, hreflang, and redirects. Add <code>--llms</code> for AI-readable Markdown coverage. Reusable audit configs align local and CI policy, and human reports group repeated root causes.</p>
-          <p>Run <code>santi-og audit --launch</code> before deployment with your production site URL. It includes the standard checks and catches builds that block indexing, broken local OG or X images, conflicting tags, and social URLs that disagree with the canonical. Set <code>launch.requiredRoutes</code> in your audit config to protect key pages. Add <code>--fail-on-warnings</code> to enforce snippet length and duplicate copy warnings in CI.</p>
+          <p><code>santi-og audit</code> checks final HTML, canonicals, Open Graph and X metadata, h1 and language contracts, image bytes, dimensions and MIME declarations, duplicates, manifest coverage, and route-specific schemas. Add <code>--standards</code> for sitemap, robots, hreflang, redirects, favicons, the web app manifest, and browser tags. Add <code>--llms</code> for AI-readable Markdown coverage. Reusable audit configs align local and CI policy, and human reports group repeated root causes.</p>
+          <p>Run <code>santi-og audit --launch</code> before deployment with your production site URL. It includes the standard checks and catches builds that block indexing, broken local OG or X images, broken icon links, conflicting tags, and social URLs that disagree with the canonical. Set <code>launch.requiredRoutes</code> in your audit config to protect key pages. Add <code>--fail-on-warnings</code> to enforce snippet length and duplicate copy warnings in CI.</p>
+          <p>In Astro, add <code>og()</code> from <code>@santi020k/og/astro/integration</code> to <code>integrations</code>. It generates images before <code>astro dev</code> and <code>astro build</code>, audits every build with your audit config, and fails the build on errors. After deployment, run <code>santi-og inspect https://example.com --sitemap</code> to check every page in production.</p>
         </section>
 
         <section id="content-discovery">
@@ -679,7 +689,9 @@ quality check --only santi-og`
                 <tr><td><code>includeDrafts</code></td><td><code>false</code></td><td>Include entries identified as drafts.</td></tr>
                 <tr><td><code>map</code></td><td>Preset frontmatter mapping</td><td>Map an entry to typed card data or return <code>null</code> to omit it.</td></tr>
                 <tr><td><code>coverFields</code></td><td>image, cover, heroImage</td><td>Preferred frontmatter image fields for the default mapper.</td></tr>
-                <tr><td><code>resolveCover</code></td><td><code>false</code></td><td>Resolve content-relative local cover paths and track the selected asset.</td></tr>
+                <tr><td><code>resolveCover</code></td><td><code>false</code></td><td>Resolve every local cover beside the content file, or in the public folder for <code>/</code> paths, and pass the absolute path.</td></tr>
+                <tr><td><code>publicDirectory</code></td><td><code>public</code></td><td>Folder that serves cover URLs starting with <code>/</code>.</td></tr>
+                <tr><td><code>onWarning</code></td><td>Node.js process warning</td><td>Receives covers that name no file. The card is generated without an image.</td></tr>
                 <tr><td><code>archives</code></td><td><code>[]</code></td><td>Declarative <code>paginateArchive</code> and <code>groupArchive</code> recipes.</td></tr>
                 <tr><td><code>basePath</code></td><td>Empty</td><td>Route prefix used by deterministic output mapping.</td></tr>
                 <tr><td><code>extension</code></td><td><code>webp</code></td><td>Default generated image extension.</td></tr>
@@ -781,6 +793,8 @@ quality check --only santi-og`
                 <tr><td><code>compare</code></td><td>Report dimensions, format, size, and pixel differences without replacing files.</td></tr>
                 <tr><td><code>audit</code></td><td>Validate final built HTML, social images, route manifests, and required schema types.</td></tr>
                 <tr><td><code>inspect &lt;url&gt;</code></td><td>Analyze deployed or localhost metadata and social images; add <code>--open</code> for a local browser report.</td></tr>
+                <tr><td><code>inspect &lt;url&gt; --sitemap</code></td><td>Inspect up to 50 pages from the site's sitemap (change with <code>--limit</code>) and fail on titles, descriptions, or canonicals that pages share.</td></tr>
+                <tr><td><code>diff &lt;base&gt; &lt;head&gt;</code></td><td>Compare the metadata of two builds route by route, such as main and a pull request, and fail on lost social tags, removed pages, or new noindex pages. Add <code>--markdown</code> for a pull request comment.</td></tr>
                 <tr><td><code>migrate --report</code></td><td>Inventory cards, outputs, local renderer modules, and remaining custom responsibilities.</td></tr>
                 <tr><td><code>upgrade --to</code></td><td>Update dependencies and pnpm catalogs. Preview with <code>--dry-run</code>. Release-age settings stay intact unless you request an exact-version exception with <code>--allow-new-release</code>.</td></tr>
                 <tr><td><code>--json</code></td><td>Print machine-readable generation, check, comparison, inspection, migration, or upgrade results.</td></tr>
@@ -808,7 +822,7 @@ quality check --only santi-og`
             </table>
           </div>
           <h3>Native Quality integration</h3>
-          <p><a href="https://quality.santi020k.com/adapters/"><code>quality</code></a> automatically detects each JavaScript workspace that declares <code>@santi020k/og</code> and converts <code>santi-og check --json</code> results into terminal, JSON, SARIF, GitHub annotation, and baseline findings.</p>
+          <p><a href="https://quality.santi020k.com/adapters/"><code>quality</code></a> automatically detects each JavaScript workspace that declares <code>@santi020k/og</code> and converts <code>santi-og check --json</code> results into terminal, JSON, SARIF, GitHub annotation, and baseline findings. Repository tasks with the <code>santi-og-json</code> parser add <code>audit --json</code> issues with their route and <code>inspect --json</code> checks with their page URL.</p>
           <pre tabindex="0" aria-label="Code example"><code>{qualityExample}</code></pre>
           <div class="docs-note"><strong>Hooks verify; commands generate.</strong><p>A pre-push validation command may include <code>quality check</code>. Keep <code>santi-og generate</code> explicit so a hook never silently modifies tracked assets.</p></div>
         </section>
@@ -824,6 +838,7 @@ quality check --only santi-og`
                 <tr><td><code>preset</code></td><td>Neutral</td><td>Brand, theme, typography, variant, and Sharp options for <code>definePresetConfig</code>.</td></tr>
                 <tr><td><code>renderer</code></td><td>Custom configs only</td><td>A function or worker descriptor used by <code>defineConfig</code>.</td></tr>
                 <tr><td><code>assets</code></td><td><code>[]</code></td><td>Static files copied and tracked alongside cards.</td></tr>
+                <tr><td><code>icons</code></td><td>Off</td><td>Generate favicons, app icons, and a web app manifest from one SVG. Existing handmade icons are never replaced.</td></tr>
                 <tr><td><code>outputDirectory</code></td><td><code>public/og</code></td><td>Primary output directory relative to the project root.</td></tr>
                 <tr><td><code>outputDirectories</code></td><td><code>{`{}`}</code></td><td>Additional named output directories.</td></tr>
                 <tr><td><code>routeManifest</code></td><td><code>false</code></td><td>Publish and check a deterministic route-to-image and schema contract.</td></tr>

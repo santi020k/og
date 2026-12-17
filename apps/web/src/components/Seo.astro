@@ -34,12 +34,5 @@ const structuredData = composeJsonLd(website, webPage, context)
 <MetadataHead {page} site={site.options} />
 <meta name="author" content="Santiago Molina" />
 <meta name="generator" content={Astro.generator} />
-<meta name="theme-color" content="#07110e" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#f5faf7" media="(prefers-color-scheme: light)" />
-<meta name="color-scheme" content="light dark" />
 <link rel="sitemap" href="/sitemap-index.xml" />
-<link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
-<link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-<link rel="manifest" href="/site.webmanifest" />
 <script type="application/ld+json" set:html={serializeJsonLd(structuredData)} is:inline />

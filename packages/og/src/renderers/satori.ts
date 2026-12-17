@@ -33,7 +33,11 @@ export const html = (
 }
 
 export interface SatoriRendererOptions<T> {
-  /** Satori font definitions and other renderer options. Width and height come from each card. */
+  /**
+   * Satori font definitions and other renderer options. Width and height come from each card.
+   * `embedFont: false` keeps live text in SVG output only. Raster formats always draw glyph outlines
+   * from these fonts, so their pixels never depend on the fonts installed on the machine.
+   */
   satori: Omit<SatoriOptions, 'height' | 'width'>
   sharp?: Omit<SharpRendererOptions<never>, 'renderSvg'>
   template: (data: T, context: OgRenderContext) => Promise<SatoriNode> | SatoriNode
@@ -43,17 +47,19 @@ export const createSatoriRenderer = <T>(options: SatoriRendererOptions<T>): OgRe
   async (data, context) => {
     const svg = await satori(await options.template(data, context), {
       ...options.satori,
+      // Resvg cannot read Satori's font bytes and would draw live text with a host font instead.
+      ...(context.format === 'svg' ? {} : { embedFont: true }),
       height: context.height,
       width: context.width
     })
 
     if (context.format === 'svg') return svg
 
-    // Satori normally outlines glyphs. Only live text or a nested SVG can need host fonts.
+    // Satori outlines glyphs here. Only a nested SVG with live text can need host fonts.
     const loadSystemFonts = svg.includes('<text') || svg.includes('image/svg+xml')
     const png = new Resvg(svg, { font: { loadSystemFonts } }).render().asPng()
 
-    if (context.format === 'png') return png
+    if (context.format === 'png' && !options.sharp?.png) return png
 
     const image = sharp(png)
 
@@ -64,6 +70,9 @@ export const createSatoriRenderer = <T>(options: SatoriRendererOptions<T>): OgRe
     switch (context.format) {
       case 'avif':
         return image.avif(options.sharp?.avif).toBuffer()
+
+      case 'png':
+        return image.png(options.sharp?.png).toBuffer()
 
       case 'webp':
         return image.webp(options.sharp?.webp).toBuffer()

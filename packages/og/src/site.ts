@@ -9,8 +9,9 @@ import {
   type ResolvedPageMetadata,
   resolvePageMetadata,
   type SiteMetadataOptions } from './metadata.js'
-import { renderMetaTags } from './metadata-html.js'
-import { type NextCompatibleMetadata, toNextMetadata } from './metadata-next.js'
+import { renderJsonLdScript, renderMetaTags } from './metadata-html.js'
+import { type JsonLdDocument, selectJsonLd } from './metadata-jsonld.js'
+import { type NextCompatibleMetadata, type NextCompatibleViewport, toNextMetadata, toNextViewport } from './metadata-next.js'
 import type { OgCard } from './types.js'
 
 export interface SiteDefinitionOptions extends SiteMetadataOptions {
@@ -25,9 +26,14 @@ export interface SiteDefinition {
       data: (page: PageMetadata) => T
     }): OgCard<T>
   }
+  /** Head tags, plus a JSON-LD script when the site or page enables it. */
   html: (page: PageMetadata) => string
   imageUrl: (page: PageMetadata) => string | undefined
   next: (page: PageMetadata) => NextCompatibleMetadata
+  /** The page's JSON-LD, or undefined when neither the site nor the page enables it. */
+  jsonLd: (page: PageMetadata) => JsonLdDocument | undefined
+  /** Browser colors for the viewport export of a Next.js layout. */
+  nextViewport: () => NextCompatibleViewport
   options: Readonly<SiteDefinitionOptions>
   page: <T extends PageMetadata>(page: T) => T
   resolve: (page: PageMetadata) => ResolvedPageMetadata
@@ -93,9 +99,15 @@ export const defineSite = (options: SiteDefinitionOptions): SiteDefinition => {
 
   return {
     card,
-    html: definition => renderMetaTags(tags(definition)),
+    html: definition => {
+      const jsonLd = selectJsonLd(page(definition), options)
+
+      return [renderMetaTags(tags(definition)), ...(jsonLd ? [renderJsonLdScript(jsonLd)] : [])].join('\n')
+    },
     imageUrl: definition => resolve(definition).image?.url,
+    jsonLd: definition => selectJsonLd(page(definition), options),
     next: definition => toNextMetadata(page(definition), options),
+    nextViewport: () => toNextViewport(options),
     options,
     page,
     resolve,

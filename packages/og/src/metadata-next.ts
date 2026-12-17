@@ -1,3 +1,4 @@
+import { resolveBrowserTags, type SiteBrowserOptions, type SiteColorScheme, type SiteIcon } from './browser-tags.js'
 import {
   type PageMetadata,
   type PageOpenGraphType,
@@ -46,11 +47,25 @@ export interface NextTwitterMetadata {
   title: string
 }
 
+export interface NextIconDescriptor {
+  sizes?: string
+  type?: string
+  url: string
+}
+
+/** Next.js reads browser colors from the viewport export instead of metadata. */
+export interface NextCompatibleViewport {
+  colorScheme?: SiteColorScheme
+  themeColor?: { color: string, media?: string }[]
+}
+
 export interface NextCompatibleMetadata {
   alternates: { canonical: string, languages?: Readonly<Record<string, string>> }
   authors?: { name: string }[]
   description: string
+  icons?: { apple?: NextIconDescriptor[], icon?: NextIconDescriptor[] }
   keywords?: string[]
+  manifest?: string
   metadataBase: URL
   openGraph: NextOpenGraphMetadata
   other?: { 'twitter:url': string }
@@ -77,12 +92,27 @@ const formattedDate = (value: Date | string | undefined): string | undefined => 
   return date.toISOString()
 }
 
+const nextIcons = (icons: readonly SiteIcon[]): NextIconDescriptor[] => (
+  icons.map(({ href, ...icon }) => ({ ...icon, url: href }))
+)
+
+/** Create the Next.js viewport export for the site's browser colors. */
+export const toNextViewport = (options: SiteBrowserOptions): NextCompatibleViewport => {
+  const { colorScheme, themeColors } = resolveBrowserTags(options)
+
+  return {
+    ...(colorScheme ? { colorScheme } : {}),
+    ...(themeColors.length > 0 ? { themeColor: themeColors.map(color => ({ ...color })) } : {})
+  }
+}
+
 /** Convert a portable page definition to the shape accepted by the Next.js Metadata API. */
 export const toNextMetadata = (
   page: PageMetadata,
   options: SiteMetadataOptions
 ): NextCompatibleMetadata => {
   const metadata = resolvePageMetadata(page, options)
+  const { appleIcons, icons, manifest } = resolveBrowserTags(options)
 
   const images: NextImageMetadata[] | undefined = metadata.image ?
     [{
@@ -130,7 +160,16 @@ export const toNextMetadata = (
     },
     ...(metadata.authors.length > 0 ? { authors: metadata.authors.map(name => ({ name })) } : {}),
     description: metadata.description,
+    ...(icons.length > 0 || appleIcons.length > 0 ?
+      {
+        icons: {
+          ...(appleIcons.length > 0 ? { apple: nextIcons(appleIcons) } : {}),
+          ...(icons.length > 0 ? { icon: nextIcons(icons) } : {})
+        }
+      } :
+      {}),
     ...(metadata.keywords.length > 0 ? { keywords: [...metadata.keywords] } : {}),
+    ...(manifest ? { manifest } : {}),
     metadataBase: new URL(metadata.siteUrl),
     openGraph,
     other: { 'twitter:url': metadata.canonical },

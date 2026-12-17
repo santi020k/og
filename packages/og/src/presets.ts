@@ -1,12 +1,13 @@
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import sharp from 'sharp'
 
 import { createSharpRenderer } from './renderers/sharp.js'
 import { defineConfig } from './config.js'
+import { fileExists } from './files.js'
 import { createCanvas, escapeXml, round } from './preset-canvas.js'
-import { type FooterOptions, type LayoutScene, renderFooter, renderHeader } from './preset-frame.js'
+import { type DroppedItems, type FooterOptions, type LayoutScene, renderFooter, renderHeader } from './preset-frame.js'
 import { builtInLayouts, renderPattern } from './preset-layouts.js'
 import { markPresetRenderer } from './preset-marker.js'
 import { readableOn, resolveTheme } from './preset-themes.js'
@@ -19,11 +20,12 @@ import type {
   PresetLayout,
   PresetLayoutDefinition,
   PresetRendererOptions,
-  PresetVariant
+  PresetVariant,
+  PresetWarning
 } from './preset-types.js'
 import { materializeRemoteImage } from './remote-image.js'
 import type { OgConfig, OgRenderContext, OgRenderer } from './types.js'
-import { createFontLoader } from './typography.js'
+import { createFontLoader, type FontFileCache, type PresetFontOptions } from './typography.js'
 import { PRESET_VERSION } from './version.js'
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -46,18 +48,6 @@ const remoteUrl = /^https?:\/\//iu
 const effectiveBrand = (brand: PresetBrand | undefined, data: PresetCardData): PresetBrand => ({
   name: 'Open Graph', ...brand, ...data.brand
 })
-
-const exists = async (filePath: string): Promise<boolean> => {
-  try {
-    await access(filePath)
-
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-
-    throw error
-  }
-}
 
 const resolveImage = async (
   source: PresetImage | undefined,
@@ -95,7 +85,7 @@ const resolveImage = async (
 
   const filePath = path.isAbsolute(source) ? source : path.resolve(context.root, source)
 
-  if (!await exists(filePath)) return source
+  if (!await fileExists(filePath)) return source
 
   const mime = MIME_TYPES[path.extname(filePath).toLowerCase()]
 
@@ -151,6 +141,49 @@ interface PresetFonts {
   text: ReturnType<typeof createFontLoader>
 }
 
+const MAXIMUM_LISTED_GRAPHEMES = 20
+
+const codePoints = (grapheme: string): string => Array.from(grapheme, character => (
+  `U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
+)).join(' ')
+
+const cardName = (context: OgRenderContext): string => {
+  const relative = path.relative(context.root, context.outputPath)
+
+  return relative && !relative.startsWith('..') && !path.isAbsolute(relative) ? relative : context.outputPath
+}
+
+const missingGlyphsWarning = (context: OgRenderContext, characters: readonly string[]): PresetWarning => {
+  const listed = characters.slice(0, MAXIMUM_LISTED_GRAPHEMES).map(grapheme => `${grapheme} (${codePoints(grapheme)})`)
+  const more = characters.length - listed.length
+  const one = characters.length === 1
+
+  return {
+    characters,
+    message: `${cardName(context)}: no preset font has a glyph for ${listed.join(', ')}${more ? ` and ${more} more` : ''}, ` +
+      `so ${one ? 'it renders as an empty box' : 'they render as empty boxes'}. ` +
+      `Add a font that covers ${one ? 'it' : 'them'} to preset.typography.fallbacks.`,
+    outputPath: context.outputPath,
+    type: 'missing-glyphs'
+  }
+}
+
+const droppedItemsWarning = (context: OgRenderContext, dropped: DroppedItems): PresetWarning => ({
+  ...dropped,
+  message: `${cardName(context)}: the ${dropped.layout} layout shows up to ${dropped.limit} items from ${dropped.field}, ` +
+    `so ${dropped.dropped} more ${dropped.dropped === 1 ? 'was' : 'were'} left out.`,
+  outputPath: context.outputPath,
+  type: 'dropped-items'
+})
+
+/** Surface warnings where Node.js shows them by default. process.on('warning') can collect them too. */
+const emitPresetWarning = (warning: PresetWarning): void => {
+  process.emitWarning(warning.message, {
+    code: warning.type === 'missing-glyphs' ? 'OG_PRESET_MISSING_GLYPHS' : 'OG_PRESET_DROPPED_ITEMS',
+    type: 'PresetWarning'
+  })
+}
+
 const resolvePresentation = (
   data: PresetCardData,
   options: PresetRendererOptions<never>,
@@ -201,13 +234,16 @@ const renderPresetSvg = async <T extends PresetCardData>(
   const scale = Math.min(context.width / 1200, context.height / 630)
   const width = round(context.width / scale)
   const height = round(context.height / scale)
+  const missing = new Set<string>()
+  const warn = options.onWarning ?? emitPresetWarning
 
   const paint: LayoutScene['paint'] = colors => createCanvas({
     ...colors,
     code,
     copy: { badge, description: data.description, title: data.title },
     font,
-    format: context.format
+    format: context.format,
+    missing
   })
 
   const canvas = paint({ accent, theme })
@@ -229,6 +265,9 @@ const renderPresetSvg = async <T extends PresetCardData>(
     presentation: resolvePresentation(data, options, theme.panel),
     suppressArt: decoration !== undefined,
     theme,
+    warn: dropped => {
+      warn(droppedItemsWarning(context, dropped))
+    },
     width
   }
 
@@ -262,6 +301,8 @@ const renderPresetSvg = async <T extends PresetCardData>(
     footer ? renderFooter(scene, footer) : ''
   ].join('')
 
+  if (missing.size) warn(missingGlyphsWarning(context, [...missing]))
+
   const background = escapeXml(theme.background)
   const color = escapeXml(accent)
 
@@ -294,14 +335,17 @@ const isLocalFile = (source: PresetImage | undefined): source is string => (
  * checkouts. The remote image cache and its limits never reach the output.
  */
 const fingerprintOptions = <T extends PresetCardData>(options: PresetRendererOptions<T>): unknown => {
-  const { brand, remoteImages, typography, ...visual } = options
+  const { brand, onWarning: _onWarning, remoteImages, typography, ...visual } = options
+  // Fallback files are tracked by content too. Their count and order still change which font draws a character.
+  const fallbacks = (fonts: PresetFontOptions['fallbacks']) => fonts?.map(() => 'file')
 
   return {
     ...visual,
     brand: { ...brand, logo: isLocalFile(brand?.logo) ? undefined : brand?.logo },
     typography: {
       ...typography,
-      code: { ...typography?.code, file: undefined },
+      code: { ...typography?.code, fallbacks: fallbacks(typography?.code?.fallbacks), file: undefined },
+      fallbacks: fallbacks(typography?.fallbacks),
       file: undefined
     }
   }
@@ -310,9 +354,11 @@ const fingerprintOptions = <T extends PresetCardData>(options: PresetRendererOpt
 export const createPresetRenderer = <T extends PresetCardData = PresetCardData>(
   options: PresetRendererOptions<T> = {}
 ): OgRenderer<T> => {
+  const files: FontFileCache = new Map()
+
   const fonts: PresetFonts = {
-    code: createFontLoader(options.typography?.code, 'code'),
-    text: createFontLoader(options.typography)
+    code: createFontLoader(options.typography?.code, 'code', options.typography?.fallbacks, files),
+    text: createFontLoader(options.typography, 'text', [], files)
   }
 
   const renderer = createSharpRenderer<T>({
@@ -326,7 +372,9 @@ export const createPresetRenderer = <T extends PresetCardData = PresetCardData>(
     data.image,
     data.author?.avatar,
     options.typography?.file,
-    options.typography?.code?.file
+    options.typography?.code?.file,
+    ...(options.typography?.fallbacks ?? []).map(font => font.file),
+    ...(options.typography?.code?.fallbacks ?? []).map(font => font.file)
   ].filter(isLocalFile)
 
   return markPresetRenderer(renderer, fingerprintOptions(options))
@@ -372,6 +420,7 @@ export {
   type PresetConfig,
   type PresetCopyOptions,
   type PresetDecorationContext,
+  type PresetDroppedItemsWarning,
   type PresetEvent,
   type PresetImage,
   type PresetImageFit,
@@ -380,6 +429,7 @@ export {
   type PresetLayoutContext,
   type PresetLayoutDefinition,
   type PresetLayoutRenderer,
+  type PresetMissingGlyphsWarning,
   type PresetPattern,
   type PresetRelease,
   type PresetRendererOptions,
@@ -387,6 +437,7 @@ export {
   type PresetTextOptions,
   type PresetVariant,
   presetVariants,
+  type PresetWarning,
   type PresetWrapOptions
 } from './preset-types.js'
 export type {
@@ -395,4 +446,4 @@ export type {
   PresetRemoteImageType
 } from './remote-image.js'
 export { materializeRemoteImage } from './remote-image.js'
-export type { PresetFontOptions, PresetTypographyOptions } from './typography.js'
+export type { PresetFallbackFont, PresetFontOptions, PresetTypographyOptions } from './typography.js'

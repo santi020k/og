@@ -229,6 +229,34 @@ export interface PresetLayoutDefinition<T extends PresetCardData = PresetCardDat
 export type PresetLayout<T extends PresetCardData = PresetCardData> =
   PresetLayoutDefinition<T> | PresetLayoutRenderer<T>
 
+interface PresetWarningBase {
+  /** Readable summary that names the card. */
+  message: string
+  /** Output file of the card, as the renderer received it. */
+  outputPath: string
+}
+
+/** Copy that renders as empty boxes, because no configured font has an outline for it. */
+export interface PresetMissingGlyphsWarning extends PresetWarningBase {
+  /** Each grapheme once, in the order the card draws them. */
+  characters: readonly string[]
+  type: 'missing-glyphs'
+}
+
+/** Items beyond what a built-in layout can show. */
+export interface PresetDroppedItemsWarning extends PresetWarningBase {
+  /** Number of items left out. */
+  dropped: number
+  /** Card data field, such as "stats" or "release.changes". */
+  field: string
+  layout: PresetVariant
+  /** Most items the layout draws from the field. */
+  limit: number
+  type: 'dropped-items'
+}
+
+export type PresetWarning = PresetDroppedItemsWarning | PresetMissingGlyphsWarning
+
 export interface PresetRendererOptions<T extends PresetCardData = PresetCardData> {
   brand?: PresetBrand
   /** Trusted SVG fragment rendered in the visual slot instead of the built-in decoration. */
@@ -245,6 +273,11 @@ export interface PresetRendererOptions<T extends PresetCardData = PresetCardData
   labels?: Partial<Record<PresetVariant, string>>
   /** Project-owned layouts, selected by a card's layout field. */
   layouts?: Readonly<Record<string, PresetLayout<T>>>
+  /**
+   * Receives problems that still produce a card, such as missing glyphs or items a layout leaves out.
+   * Defaults to a Node.js process warning. Warnings never change the output or its cache key.
+   */
+  onWarning?: (warning: PresetWarning) => void
   /** Background pattern for every card. Each variant has its own default. */
   pattern?: PresetPattern
   sharp?: Omit<SharpRendererOptions<never>, 'renderSvg'>

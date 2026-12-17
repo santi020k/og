@@ -57,18 +57,24 @@ analyzer used by the [website checker](https://og.santi020k.com/checker):
 pnpm exec santi-og inspect https://example.com
 pnpm exec santi-og inspect http://localhost:4321 --open
 pnpm exec santi-og inspect https://example.com --json --fail-on-warnings
+pnpm exec santi-og inspect https://example.com --sitemap --fail-on-warnings
 ```
 
+`--sitemap` inspects up to 50 pages from the sitemap listed in `robots.txt`, or from `/sitemap-index.xml`
+or `/sitemap.xml`, and fails when pages share a title, description or canonical URL. Change the number with
+`--limit`, or list the pages to check instead: `santi-og inspect https://example.com/ https://example.com/docs/`.
+Run it on a schedule to catch problems in production. With `--json`, `scope` is `page` for one page and
+`site` for `--sitemap` or several URLs. Scripts can call `inspectUrl()` and `inspectSite()` instead.
+
 The report checks canonical, robots, HTML language and heading structure, Open Graph, X metadata,
-JSON-LD, indexing blocks in the X-Robots-Tag response header, image reachability, content type,
-dimensions, and file size. `--open` serves a private
-report on `127.0.0.1`; stop it with Ctrl+C. The command exits unsuccessfully when required metadata
+JSON-LD, `og:site_name`, `og:locale`, article dates, card image proportions, favicon and browser tags, icon and manifest downloads, indexing blocks in the X-Robots-Tag
+response header, image reachability, content type, dimensions, and file size. `--open` serves a private report on `127.0.0.1`; stop it with Ctrl+C. The command exits unsuccessfully when required metadata
 has errors. Add `--fail-on-warnings` to make warnings fail CI too. Its 0–100 score gives passes full credit,
 warnings half credit, and errors no credit; the individual checks remain the source of truth.
 
 Programmatic consumers can call `inspectHtml()` or `inspectUrl()` from
 `@santi020k/og/inspect`. `inspectUrl()` accepts a custom Fetch implementation, byte and timeout
-limits, and an authorization callback that runs before the initial request and every redirect.
+limits, and an authorization callback that runs before every request and redirect, including icons.
 
 Hosted services must supply an `authorizeUrl` callback that applies their DNS resolution and
 network-egress policy to every URL in the redirect chain. `assertPublicInspectionUrl` rejects
@@ -319,6 +325,63 @@ Run `santi-og generate` before `next build` so every referenced static image alr
 Astro, use `MetadataHead` from `@santi020k/og/astro/head`. Other frameworks can consume the
 descriptors directly instead of parsing HTML.
 
+### React, Vue and other frameworks
+
+| Framework | Import |
+| --- | --- |
+| Next.js App Router | `toNextMetadata`, `toNextViewport` from `@santi020k/og/metadata/next` |
+| Astro | `MetadataHead` from `@santi020k/og/astro/head` |
+| React 19, such as React Router or TanStack Start | `MetadataHead` from `@santi020k/og/react` |
+| Vue, Nuxt and other Unhead projects | `toUnhead` from `@santi020k/og/metadata/unhead` |
+| Svelte, Solid and plain HTML | `renderMetaTags` from `@santi020k/og/metadata/html` |
+
+```jsx
+// React 19 moves these tags into the document head.
+import { MetadataHead } from '@santi020k/og/react'
+
+export const Page = () => <><MetadataHead page={page} site={site} /><h1>{page.title}</h1></>
+```
+
+```js
+// Vue or Nuxt
+import { toUnhead } from '@santi020k/og/metadata/unhead'
+
+useHead(toUnhead(page, site))
+```
+
+The React component and `toUnhead` accept the same `noindexPolicy`, `extra` and `transform` options as the
+Astro component. All of them write the same tags in the same order. For another framework, `selectHeadTags`
+from `@santi020k/og/metadata` returns those tags with the options applied.
+
+Social apps and most crawlers don't run JavaScript, so they only see tags in the HTML the server sends.
+Render pages on the server or prerender them. For an app rendered only in the browser, let the Vite plugin
+write each page's tags into its HTML file.
+
+### Vite plugin
+
+The Vite plugin works with React, Vue, Svelte, Solid and other Vite apps. It generates images when Vite
+starts, writes page metadata into HTML entries such as `index.html`, and audits the build:
+
+```js
+// vite.config.js
+import og from '@santi020k/og/vite'
+import { page, site } from './metadata.js'
+
+export default defineConfig({
+  plugins: [og({
+    head: { site, page: route => route === '/' ? page : undefined },
+  })],
+})
+```
+
+`page` receives the route of each HTML file, such as `/` for `index.html`, `/about/` for
+`about/index.html` and `/contact.html` for `contact.html`, the same routes the build audit checks. Return
+`undefined` to leave a file as it is. The generated tags replace the template's own title, and any
+description, icon or other head tag that the page also defines. Like the Astro integration, the plugin reads `og.config.mjs` and
+`og.audit.config.mjs` when they exist, and accepts `generate` and `audit` options. Set
+`audit: { directory }` when the framework writes its HTML somewhere other than `build.outDir`, or
+`audit: false` when it prerenders pages after Vite finishes, and run `santi-og audit` afterwards.
+
 Starlight sites can wrap their `Head` override with `@santi020k/og/astro/starlight`. It preserves
 Starlight's head descriptors and adds the route-mapped Open Graph and X image metadata expected by
 `collectContentCards`.
@@ -357,9 +420,9 @@ export default definePresetConfig({
 
 Draft entries are excluded by default. Use `map`, `output`, `route`, and `sources` callbacks for custom
 frontmatter schemas, output conventions, published routes, and cover images. Use `include`, `exclude`, `filter`,
-`draft`, `coverFields`, and `aggregate` for project-specific collections. Existing Astro consumers
-can keep using `collectAstroContentCards` and `readAstroContent` from `@santi020k/og/astro`; those
-names are compatibility aliases for the same framework-neutral implementation.
+`draft`, `coverFields`, and `aggregate` for project-specific collections. `collectAstroContentCards` and
+`readAstroContent` from `@santi020k/og/astro` still work, but they are deprecated aliases and will be
+removed in 3.0. Import `collectContentCards` and `readContent` from `@santi020k/og/content` instead.
 
 `include` and `exclude` run before files are parsed. `filter` and `draft` operate on parsed entries,
 `coverFields` defines image-field preference, and `aggregate(entries, cards)` can append tag,
@@ -368,6 +431,11 @@ default. Use `aggregateScope: 'selected'` to include only entries that produced 
 the archive helpers. Use dot paths such as `coverImage.ogImage`,
 `resolveCover`, and declarative `archives` with `paginateArchive` or `groupArchive` to replace
 repeated cover resolution, pagination, and tag-card loops.
+
+Covers that start with `./` or `../` resolve beside the content file, and covers that start with `/`
+resolve in `publicDirectory` (default `public`). A cover that names no file is left out of the card
+with a warning. Pass `onWarning` to handle it yourself. Local covers must stay inside `root`, and a
+`directory` that does not exist stops generation.
 
 ## JSON-LD and built-site auditing
 
@@ -378,15 +446,23 @@ and organizations. `defineSchema`,
 for FAQs, products, events, recipes, and project-specific scenarios. `composeJsonLd` creates a graph;
 `serializeJsonLd` safely embeds it in an HTML script element.
 
+Set `jsonLd` in the site options and every head output adds a graph built from the page definition: the
+website, its publisher, the page, the article, breadcrumbs and extra nodes from these recipes. See
+[generated JSON-LD](./docs/site-metadata-and-auditing.md#generated-json-ld).
+
 After the framework build, run `santi-og audit --site <directory> --site-url <url>`. It validates
 final metadata, canonical routes, local social images and dimensions, duplicates, and optional
 route-manifest coverage. Use `--json` for automation or `--sarif` for code-scanning systems. See
 [site metadata, schemas, and auditing](./docs/site-metadata-and-auditing.md) for complete examples.
-Add `--standards` to audit sitemap coverage, robots directives, hreflang alternates, and redirects.
+Add `--standards` to audit sitemap coverage, robots directives, hreflang alternates, redirects,
+favicons, the web app manifest, and browser tags.
 Local social-image paths must remain inside the built site after URL decoding; invalid paths are
 reported as errors. Redirect auditing resolves relative targets from their source route and reports
 self loops and cycles involving multiple routes.
 Add `--llms` to check `llms.txt`, `llms-full.txt`, and per-route Markdown coverage.
+Run `santi-og diff <base> <head>` in a pull request to compare its build with the main branch's. It fails
+on pages that lose their social image, title, canonical URL or indexing, and `--markdown` prints a comment.
+See [compare builds in pull requests](./docs/site-metadata-and-auditing.md#compare-builds-in-pull-requests).
 Programmatic consumers can spread `standardAuditRules()` into `auditSite()` or select individual
 rules from `@santi020k/og/audit/rules`. Human output groups repeated findings by root cause after
 the detailed diagnostics.
@@ -402,10 +478,30 @@ pnpm exec santi-og audit --site dist --site-url https://example.com --launch
 
 `--launch` includes the standard rules. It checks for indexable pages, crawler access to routes
 and social images, sitemap coverage, canonical and social URL consistency, broken local OG and
-X images, duplicate head tags, and malformed JSON-LD. All audits fail if no HTML files are found.
+X images, broken icon and manifest links, duplicate head tags, and malformed JSON-LD. All audits fail if no HTML files are found.
 Add `--fail-on-warnings` once the project's snippet budgets and other recommendations are ready to
 enforce. [Launch options and examples](./docs/site-metadata-and-auditing.md#block-a-broken-launch)
 cover required routes, syndicated content, and matching page copy to the manifest.
+
+Astro projects can run generation and this audit automatically. The integration generates images
+before `astro dev` and `astro build`, audits the build with your `og.audit.config.mjs`, and fails the
+build when the audit finds errors:
+
+```js
+// astro.config.mjs
+import og from '@santi020k/og/astro/integration'
+
+export default defineConfig({
+  site: 'https://example.com',
+  integrations: [og()],
+})
+```
+
+Pass `og({ generate: false })` if a script already generates the images, `og({ audit: false })` to skip
+the audit, or audit options such as `og({ audit: { launch: true, maxImageBytes: 1_000_000 } })`. They take
+the same names as the audit config, and `og.audit.config.mjs` supplies the rest. Other frameworks can run
+`santi-og generate` before the build and `santi-og audit` after it, for example in `prebuild` and
+`postbuild` scripts.
 
 For reusable local and CI policy, default-export `defineAuditConfig(...)` from
 `og.audit.config.mjs`; the CLI discovers it without requiring `--site` or repeated flags:
@@ -513,6 +609,45 @@ export default defineConfig({
   renderer,
 })
 ```
+
+## Favicons and app icons
+
+Add `icons` to write a complete icon set from one square SVG:
+
+```js
+export default definePresetConfig({
+  cards,
+  icons: {
+    source: 'assets/logo.svg',
+    background: '#0b1220',
+    manifest: { name: 'Example', themeColor: '#0b1220' },
+  },
+})
+```
+
+`santi-og generate` writes these files to `public`:
+
+| File | Used for |
+| --- | --- |
+| `favicon.ico` | Browser tabs, at 16, 32 and 48 pixels |
+| `favicon.svg` | Browser tabs that support SVG |
+| `apple-touch-icon.png` | iPhone and iPad home screens |
+| `icon-192.png`, `icon-512.png` | Installed web apps |
+| `icon-maskable-512.png` | Android launchers that crop icons |
+| `site.webmanifest` | Only written when you set `manifest` |
+
+- **`background`** fills the Apple and maskable icons, which can't be transparent. Use an opaque hex, `rgb()`,
+  `hsl()` or `hwb()` color, or a color name. It defaults to white.
+- **`favicon`** publishes a different SVG as `favicon.svg`, such as one that adapts to dark mode.
+- **`outputDirectory`** changes the folder.
+
+Icons share the card cache, `check` and `clean`. Generation stops before writing anything if a file with
+one of these names was not created by this tool, so move or delete your old icons first. If your source
+SVG already has one of these names in that folder, it is published as it is. `compare` covers cards and
+assets only.
+
+Then [add the matching head tags](docs/site-metadata-and-auditing.md#icons-and-browser-tags) with
+`icons: true` and `manifest: true` in your site options.
 
 ## Satori
 
@@ -697,6 +832,23 @@ A pre-push hook may run a repository validation command that includes `quality c
 `santi-og generate` explicit rather than placing it in a hook so verification never silently
 modifies tracked assets.
 
+The audit and inspection reports can join the same Quality report through a repository task with
+the `santi-og-json` parser. Audit issues keep their code, severity, file and route. Inspection
+checks that do not pass keep their code and status and name the page URL:
+
+```yaml
+tasks:
+  og-audit:
+    name: Social image and metadata audit
+    command: pnpm
+    args: [--silent, exec, santi-og, audit, --launch, --json]
+    required: true
+    parser: santi-og-json
+```
+
+Build the site before the audit task runs. Inspection depends on the live site, so run it after a
+deployment. See [Quality adapters](https://quality.santi020k.com/adapters/) for both tasks.
+
 Use `santi-og compare --threshold 0.01` during migrations. It renders into a temporary directory,
 reports the format, dimensions, byte size, and decoded pixel difference against each existing
 output. It fails when a card exceeds the accepted difference and always fails for missing outputs
@@ -710,20 +862,30 @@ Use `--allow-new-release` only for an approved exact-version exception. Repeated
 an empty `changes` array when everything is current.
 
 `generate`, `check`, `compare`, `audit`, `inspect`, `migrate` and `upgrade` support JSON summaries.
+The `generate`, `check`, `compare`, `audit` and `inspect` summaries name their command in a
+`command` field.
 
 ## Deterministic typography
 
 Presets use the same font and weight for measuring and drawing raster text. SVG keeps
 selectable text with embedded fonts. Bundled Inter and JetBrains Mono, used for code, cover Latin,
 Greek, Cyrillic and Vietnamese.
-For other scripts and symbols, supply a local WOFF, WOFF2, TTF or OTF file containing the
-required glyphs. The renderer tracks the file as a literal cache source.
+For brand type, supply a local WOFF, WOFF2, TTF or OTF file. For other scripts and symbols, add
+fallback fonts, which each character tries in order. The renderer tracks every file as a literal cache
+source.
 
 ```js
 preset: {
-  typography: { file: 'public/fonts/Brand.woff2', family: 'Brand' },
+  typography: {
+    file: 'public/fonts/Brand.woff2',
+    family: 'Brand',
+    fallbacks: [{ file: 'public/fonts/NotoSansJP-Regular.otf' }],
+  },
 }
 ```
+
+Characters that no font draws render as empty boxes, and the card warns about them. Pass `onWarning`
+to handle that and other [preset warnings](docs/preset-design.md#warnings) yourself.
 
 ## Hybrid preset and custom media
 

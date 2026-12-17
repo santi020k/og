@@ -1,9 +1,11 @@
-import { access, glob, readFile } from 'node:fs/promises'
+import { glob, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 import { parse as parseYaml } from 'yaml'
 
 import { type PathCardOptions, pathnameOutput } from './composition.js'
+import { mapConcurrent } from './concurrency.js'
+import { resolveInside } from './paths.js'
 import type { PresetCardData, PresetImage } from './presets.js'
 import type { PresetRemoteImageType } from './remote-image.js'
 import type { Awaitable, OgCard, OgRouteDescriptor, OgSourceCollection } from './types.js'
@@ -33,12 +35,48 @@ export interface ContentCardOptions<T extends PresetCardData = PresetCardData> e
   include?: readonly string[]
   includeDrafts?: boolean
   map?: (entry: ContentEntry) => Awaitable<T | null | undefined>
+  /**
+   * Receives problems that still produce a card, such as a cover that names no file.
+   * Defaults to a Node.js process warning.
+   */
+  onWarning?: (warning: ContentWarning) => void
   output?: (entry: ContentEntry, data: T) => string
+  /** Folder that serves site-root cover URLs such as `/images/cover.png`, relative to `root`. Defaults to `public`. */
+  publicDirectory?: string
   route?: (entry: ContentEntry, data: T) => OgRouteDescriptor | string
   root?: string
+  /**
+   * How the default mapper reads local cover paths. Off by default: a path that names a file from `root` passes
+   * through unchanged. Any other path resolves beside the content file, or in `publicDirectory` when it starts with
+   * `/`, and the card gets its root-relative path. On: every local path resolves that way, as `resolveContentAsset`
+   * does, the card gets the absolute path, and remote URLs are left out. Either way, a cover that names no file is
+   * left out with a warning, and a cover outside `root` stops generation.
+   */
   resolveCover?: boolean
   sources?: (entry: ContentEntry, data: T) => OgSourceCollection
 }
+
+export interface ContentAssetOptions {
+  /** Folder that serves site-root URLs such as `/images/cover.png`, relative to `root`. Defaults to `public`. */
+  publicDirectory?: string
+  /** Project root. Local assets must stay inside it. Defaults to the working directory. */
+  root?: string
+}
+
+/** A local cover that names no file. The card is still generated, without an image. */
+export interface ContentMissingCoverWarning {
+  /** Frontmatter field that holds the cover. */
+  field: string
+  /** Absolute path of the content file. */
+  filePath: string
+  /** Readable summary that names the content file and where the cover was expected. */
+  message: string
+  type: 'missing-cover'
+  /** Cover as written in the frontmatter. */
+  value: string
+}
+
+export type ContentWarning = ContentMissingCoverWarning
 
 export interface ContentArchiveContext<T extends PresetCardData> {
   cards: readonly OgCard<T>[]
@@ -82,6 +120,11 @@ export interface GroupArchiveOptions<T extends PresetCardData> extends Pick<Path
 
 const markdownPattern = /\.mdx?$/u
 const defaultIncludes = ['**/*.md', '**/*.mdx'] as const
+// Large collections would otherwise open every file at once and run out of file handles.
+const readConcurrency = 16
+// YAML between two `---` lines at the start of the file. Delimiter lines can end with spaces or tabs.
+const frontmatterPattern = /^---[ \t]*\r?\n((?:[^\n]*\n)*?)---[ \t]*\r?(?:\n|$)/u
+const remoteAssetPattern = /^(?:data:|https?:\/\/|\/\/)/u
 
 const remoteImageTypes = new Set<PresetRemoteImageType>([
   'image/avif',
@@ -101,6 +144,51 @@ const isRemoteImage = (value: unknown): value is Exclude<PresetImage, string> =>
     typeof candidate.type === 'string' && remoteImageTypes.has(candidate.type as PresetRemoteImageType)
 }
 
+const isMissingFile = (error: unknown): boolean => (
+  typeof error === 'object' && error !== null && 'code' in error &&
+  (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+)
+
+const isFile = async (file: string): Promise<boolean> => {
+  try {
+    return (await stat(file)).isFile()
+  } catch (error) {
+    if (isMissingFile(error)) return false
+
+    throw error
+  }
+}
+
+/** The path inside `base`, or undefined when it leaves it. For values that have another reading to fall back on. */
+const optionalInside = (base: string, requested: string): string | undefined => {
+  try {
+    return resolveInside(base, requested, 'Path')
+  } catch {
+    return undefined
+  }
+}
+
+const posixRelative = (root: string, file: string): string => path.relative(root, file).split(path.sep).join('/')
+
+const displayPath = (root: string, file: string): string => (
+  optionalInside(root, file) === undefined ? file : posixRelative(root, file)
+)
+
+/** Without this check, a typo in `directory` reads no content, and `clean` then removes every content card. */
+const assertDirectory = async (directory: string, requested: string, root: string): Promise<void> => {
+  const stats = await stat(directory).catch((error: unknown) => {
+    if (!isMissingFile(error)) throw error
+
+    throw new Error(
+      `Content directory not found: ${directory}. The directory option "${requested}" resolves from ${root}. ` +
+      'Fix the path, or create the folder if there is no content yet.',
+      { cause: error }
+    )
+  })
+
+  if (!stats.isDirectory()) throw new Error(`Content directory is not a directory: ${directory}`)
+}
+
 const collectFiles = async (
   directory: string,
   include: readonly string[],
@@ -117,20 +205,32 @@ const collectFiles = async (
   return [...files].sort()
 }
 
+const parseFrontmatterYaml = (source: string, filePath: string): unknown => {
+  try {
+    return parseYaml(source)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+
+    throw new Error(`Invalid frontmatter in ${filePath}: ${message}`, { cause: error })
+  }
+}
+
 const parseFrontmatter = (
-  contents: string
+  contents: string,
+  filePath: string
 ): { body: string, frontmatter: Readonly<Record<string, unknown>> } => {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(contents)
+  const text = contents.startsWith('\uFEFF') ? contents.slice(1) : contents
+  const match = frontmatterPattern.exec(text)
 
-  if (!match) return { body: contents, frontmatter: {} }
+  if (!match) return { body: text, frontmatter: {} }
 
-  const parsed: unknown = parseYaml(match[1] ?? '')
+  const parsed = parseFrontmatterYaml(match[1] ?? '', filePath)
 
   const frontmatter = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ?
     parsed as Record<string, unknown> :
     {}
 
-  return { body: contents.slice(match[0].length), frontmatter }
+  return { body: text.slice(match[0].length), frontmatter }
 }
 
 const contentSlug = (filePath: string, directory: string): string => {
@@ -153,32 +253,122 @@ export const getFrontmatterValue = (entry: ContentEntry, field: string): unknown
   ), entry.frontmatter)
 )
 
-/** Resolve a content-relative local asset. Remote and data URLs intentionally return undefined. */
+interface AssetLocations {
+  publicDirectory: string
+  root: string
+}
+
+const assetLocations = (options: ContentAssetOptions): AssetLocations => {
+  const root = path.resolve(options.root ?? process.cwd())
+
+  return { publicDirectory: resolveInside(root, options.publicDirectory ?? 'public', 'publicDirectory'), root }
+}
+
+/** Where a local asset can be, in order. The first location is what the value means by convention. */
+const assetCandidates = (
+  filePath: string,
+  value: string,
+  locations: AssetLocations
+): [string, ...string[]] => {
+  const label = `Content asset ${value} in ${filePath}`
+
+  if (value.startsWith('/')) {
+    // A site-root URL, served from the public folder. An absolute path still works when it is inside the root.
+    const served = resolveInside(locations.publicDirectory, `.${value}`, label)
+    const absolute = optionalInside(locations.root, value)
+
+    return absolute === undefined || absolute === served ? [served] : [served, absolute]
+  }
+
+  // Beside the content file. Windows drive paths resolve as themselves.
+  return [resolveInside(locations.root, path.resolve(path.dirname(filePath), value), label)]
+}
+
+const firstFile = async (candidates: readonly string[]): Promise<string | undefined> => {
+  const found = await Promise.all(candidates.map(isFile))
+
+  return candidates.find((_, index) => found[index])
+}
+
+/**
+ * Resolve a local asset named in content. Relative paths resolve beside the content file. A leading `/` is a
+ * site-root URL in the public folder, or an absolute path inside the root. Paths that leave the root throw.
+ * Remote and data URLs, and paths that name no file, return undefined.
+ */
 export const resolveContentAsset = async (
   entry: Pick<ContentEntry, 'filePath'>,
-  value: unknown
+  value: unknown,
+  options: ContentAssetOptions = {}
 ): Promise<string | undefined> => {
-  if (typeof value !== 'string' || value.length === 0) return undefined
+  if (typeof value !== 'string' || value.length === 0 || remoteAssetPattern.test(value)) return undefined
 
-  if (/^(?:data:|https?:\/\/|\/\/)/u.test(value)) return undefined
+  return firstFile(assetCandidates(entry.filePath, value, assetLocations(options)))
+}
 
-  const absolute = path.isAbsolute(value) ? value : path.resolve(path.dirname(entry.filePath), value)
+interface CoverOptions extends AssetLocations {
+  resolve: boolean
+  warn: (warning: ContentWarning) => void
+}
 
-  try {
-    await access(absolute)
+interface SelectedCover {
+  field: string
+  value: PresetImage
+}
 
-    return absolute
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+/** Surface warnings where Node.js shows them by default. process.on('warning') can collect them too. */
+const emitContentWarning = (warning: ContentWarning): void => {
+  process.emitWarning(warning.message, { code: 'OG_CONTENT_MISSING_COVER', type: 'ContentWarning' })
+}
 
-    throw error
+const selectCover = (entry: ContentEntry, coverFields: readonly string[]): SelectedCover | undefined => {
+  for (const field of coverFields) {
+    const value = getFrontmatterValue(entry, field)
+
+    if (typeof value === 'string' && value.length > 0) return { field, value }
+
+    if (isRemoteImage(value)) return { field, value }
   }
+
+  return undefined
+}
+
+const resolveCoverImage = async (
+  entry: ContentEntry,
+  { field, value }: SelectedCover,
+  options: CoverOptions
+): Promise<PresetImage | undefined> => {
+  if (typeof value !== 'string') return value
+
+  // Remote URLs keep their meaning. The preset renderer asks for a pinned descriptor instead.
+  if (remoteAssetPattern.test(value)) return options.resolve ? undefined : value
+
+  const rooted = options.resolve || path.isAbsolute(value) ? undefined : optionalInside(options.root, value)
+
+  // A path that already names a file under the root keeps its meaning, and the card its cache key.
+  if (rooted !== undefined && await isFile(rooted)) return value
+
+  const candidates = assetCandidates(entry.filePath, value, options)
+  const file = await firstFile(candidates)
+
+  // Root-relative paths keep card data, and so the cache key, the same when the checkout moves.
+  if (file !== undefined) return options.resolve ? file : posixRelative(options.root, file)
+
+  options.warn({
+    field,
+    filePath: entry.filePath,
+    message: `${displayPath(options.root, entry.filePath)}: the ${field} cover ${value} is not at ` +
+      `${posixRelative(options.root, candidates[0])}, so the card has no image.`,
+    type: 'missing-cover',
+    value
+  })
+
+  return undefined
 }
 
 const defaultData = async (
   entry: ContentEntry,
   coverFields: readonly string[],
-  resolveCover: boolean
+  coverOptions: CoverOptions
 ): Promise<PresetCardData | null> => {
   const title = entry.frontmatter.title
 
@@ -186,14 +376,8 @@ const defaultData = async (
 
   const description = entry.frontmatter.description
   const type = entry.frontmatter.type
-
-  const cover = coverFields
-    .map(field => getFrontmatterValue(entry, field))
-    .find((value): value is PresetImage => (
-      typeof value === 'string' ? value.length > 0 : isRemoteImage(value)
-    ))
-
-  const image = resolveCover && typeof cover === 'string' ? await resolveContentAsset(entry, cover) : cover
+  const cover = selectCover(entry, coverFields)
+  const image = cover ? await resolveCoverImage(entry, cover, coverOptions) : undefined
 
   return {
     ...(image ? { image } : {}),
@@ -258,23 +442,28 @@ const defaultGroupSlug = (value: string): string => encodeURIComponent(value.toL
 export const groupArchive = <T extends PresetCardData>(
   options: GroupArchiveOptions<T>
 ): ContentArchive<T> => async context => {
-  const groups = new Map<string, ContentEntry[]>()
+  // Keyed by slug, because the slug names the output. The first spelling names the group.
+  const groups = new Map<string, { entries: ContentEntry[], group: string }>()
 
   for (const entry of context.entries) {
     const value = getFrontmatterValue(entry, options.field)
     const values = Array.isArray(value) ? value : [value]
 
     for (const group of values) {
-      if (typeof group !== 'string' || group.length === 0) continue
+      if (typeof group !== 'string' || group.trim().length === 0) continue
 
-      groups.set(group, [...groups.get(group) ?? [], entry])
+      const groupSlug = options.slug?.(group) ?? defaultGroupSlug(group)
+      const existing = groups.get(groupSlug)
+
+      if (!existing) groups.set(groupSlug, { entries: [entry], group })
+      // Entries arrive in order, so a repeated value in the same entry always follows it directly.
+      else if (existing.entries.at(-1) !== entry) existing.entries.push(entry)
     }
   }
 
   const cards: OgCard<T>[] = []
 
-  for (const [group, entries] of groups) {
-    const groupSlug = options.slug?.(group) ?? defaultGroupSlug(group)
+  for (const [groupSlug, { entries, group }] of groups) {
     const basePath = `${normalizedBasePath(options.basePath)}${groupSlug}/`
 
     const contexts = pageContexts(
@@ -310,21 +499,30 @@ export const readContent = async (options: {
 }): Promise<ContentEntry[]> => {
   const root = path.resolve(options.root ?? process.cwd())
   const directory = path.resolve(root, options.directory)
+
+  await assertDirectory(directory, options.directory, root)
+
   const files = await collectFiles(directory, options.include ?? defaultIncludes, options.exclude ?? [])
 
-  return Promise.all(files.map(async filePath => {
+  return mapConcurrent(files, readConcurrency, async filePath => {
     const id = path.relative(directory, filePath).split(path.sep).join('/')
     const contents = await readFile(filePath, 'utf8')
-    const { body, frontmatter } = parseFrontmatter(contents)
+    const { body, frontmatter } = parseFrontmatter(contents, filePath)
 
     return { body, filePath, frontmatter, id, slug: contentSlug(filePath, directory) }
-  }))
+  })
 }
 
 /** Convert framework-neutral Markdown or MDX entries into preset cards. */
 export const collectContentCards = async <T extends PresetCardData = PresetCardData>(
   options: ContentCardOptions<T>
 ): Promise<OgCard<T>[]> => {
+  const coverOptions: CoverOptions = {
+    ...assetLocations(options),
+    resolve: options.resolveCover ?? false,
+    warn: options.onWarning ?? emitContentWarning
+  }
+
   const entries = await readContent(options)
   const cards: OgCard<T>[] = []
   const selectedEntries: ContentEntry[] = []
@@ -339,11 +537,7 @@ export const collectContentCards = async <T extends PresetCardData = PresetCardD
 
     const mapped = options.map ?
       await options.map(entry) :
-      await defaultData(
-        entry,
-        options.coverFields ?? ['image', 'cover', 'heroImage'],
-        options.resolveCover ?? false
-      ) as T | null
+      await defaultData(entry, options.coverFields ?? ['image', 'cover', 'heroImage'], coverOptions) as T | null
 
     if (!mapped) continue
 

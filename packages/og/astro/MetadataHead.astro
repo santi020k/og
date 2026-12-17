@@ -1,39 +1,28 @@
 ---
-import type { MetadataTag, PageMetadata, SiteMetadataOptions } from '@santi020k/og/metadata'
-import { createMetaTags } from '@santi020k/og/metadata'
+import type { HeadTagOptions, PageMetadata, SiteMetadataOptions } from '@santi020k/og/metadata'
+import { selectHeadTags } from '@santi020k/og/metadata'
+import { selectJsonLd, serializeJsonLd } from '@santi020k/og/metadata/json-ld'
 
-interface Props {
-  /** Additional descriptors appended after generated metadata. */
-  extra?: readonly MetadataTag[]
-  /** Keep only title, description, and robots for noindex pages. */
-  noindexPolicy?: 'all' | 'minimal'
+interface Props extends HeadTagOptions {
   page: PageMetadata
   site: SiteMetadataOptions
-  /** Project-specific policy hook applied before extra descriptors are appended. */
-  transform?: (tags: readonly MetadataTag[]) => readonly MetadataTag[]
 }
 
-const { extra = [], noindexPolicy = 'all', page, site, transform } = Astro.props
-const generated = createMetaTags(page, site)
-
-const selected = noindexPolicy === 'minimal' && page.robots?.index === false ?
-  generated.filter(tag => tag.tag === 'title' || (
-    tag.tag === 'meta' && ['description', 'robots'].includes(tag.name ?? '')
-  )) :
-  generated
-
-const tags = [
-  ...(transform?.(selected) ?? selected),
-  ...extra
-]
-
-const titleTags = tags.filter(tag => tag.tag === 'title')
-const linkTags = tags.filter(tag => tag.tag === 'link')
-const propertyTags = tags.flatMap(tag => tag.tag === 'meta' && tag.property ? [tag] : [])
-const nameTags = tags.flatMap(tag => tag.tag === 'meta' && tag.name ? [tag] : []);
+const { page, site, ...options } = Astro.props
+// The same tags, in the same order, as the React component, the Vite plugin and renderMetaTags.
+const tags = selectHeadTags(page, site, options)
+const jsonLd = selectJsonLd(page, site, options)
 ---
 
-{titleTags.map(tag => tag.tag === 'title' && <title>{tag.content}</title>)}
-{linkTags.map(tag => tag.tag === 'link' && <link rel={tag.rel} href={tag.href} hreflang={tag.hreflang} />)}
-{propertyTags.map(tag => <meta property={tag.property} content={tag.content} />)}
-{nameTags.map(tag => <meta name={tag.name} content={tag.content} />)}
+{tags.map(tag => {
+  if (tag.tag === 'title') return <title>{tag.content}</title>
+
+  if (tag.tag === 'link') {
+    return <link rel={tag.rel} href={tag.href} hreflang={tag.hreflang} sizes={tag.sizes} type={tag.type} />
+  }
+
+  return tag.property ?
+    <meta property={tag.property} content={tag.content} /> :
+    <meta name={tag.name} content={tag.content} media={tag.media} />
+})}
+{jsonLd && <script is:inline type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}

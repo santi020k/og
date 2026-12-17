@@ -1,3 +1,5 @@
+import type { OgIconsConfig } from './icons.js'
+
 export type Awaitable<T> = Promise<T> | T
 
 export type OgFormat = 'avif' | 'jpeg' | 'jpg' | 'png' | 'svg' | 'webp'
@@ -134,6 +136,8 @@ export interface OgConfig<T = unknown> {
   root?: string
   /** Emit a public route-to-card manifest for runtime metadata and SEO auditing. */
   routeManifest?: boolean | OgRouteManifestOptions
+  /** Generate favicons, app icons and a web app manifest from one SVG. */
+  icons?: OgIconsConfig
   /** Default image width. */
   width?: number
 }

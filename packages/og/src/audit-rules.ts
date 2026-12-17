@@ -1,4 +1,4 @@
-import { access, glob, readFile, realpath, stat } from 'node:fs/promises'
+import { glob, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 import type {
@@ -8,8 +8,13 @@ import type {
   AuditSiteRule,
   AuditSiteRuleContext
 } from './audit.js'
+import { auditBrowserMetadata, type BrowserMetadataAuditRuleOptions } from './audit-browser.js'
 import { normalizeRoute } from './audit-routes.js'
+import { fileExists } from './files.js'
 import type { PageAlternateMetadata } from './metadata.js'
+import { parseSitemapXml } from './sitemap-xml.js'
+
+export type { BrowserMetadataAuditRuleOptions } from './audit-browser.js'
 
 export interface SitemapAuditRuleOptions {
   excludeRoutes?: readonly string[]
@@ -59,6 +64,7 @@ export interface LlmsAuditRuleOptions {
 
 export interface StandardAuditRulesOptions {
   alternates?: AlternateLinksAuditRuleOptions | false
+  browser?: BrowserMetadataAuditRuleOptions | false
   llms?: LlmsAuditRuleOptions | false
   redirects?: RedirectsAuditRuleOptions | false
   robots?: RobotsAuditRuleOptions | false
@@ -93,25 +99,6 @@ const isLocalUrl = (url: URL, siteUrl: URL | undefined): boolean => (
 const localRoutes = (pages: readonly AuditedPage[]): Set<string> => new Set(
   pages.map(page => normalizeRoute(page.route))
 )
-
-const decodeXml = (value: string): string => value
-  .replaceAll('&amp;', '&')
-  .replaceAll('&lt;', '<')
-  .replaceAll('&gt;', '>')
-  .replaceAll('&quot;', '"')
-  .replaceAll('&apos;', '\'')
-
-const fileExists = async (file: string): Promise<boolean> => {
-  try {
-    await access(file)
-
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-
-    throw error
-  }
-}
 
 const defaultMarkdownPath = (page: AuditedPage): string | undefined => {
   if (page.route === '/') return undefined
@@ -264,12 +251,9 @@ export const createSitemapAuditRule = (
 
   for (const relative of [...files].sort()) {
     const file = path.resolve(context.directory, relative)
-    const contents = (await readFile(file, 'utf8')).replaceAll(/<!--[\s\S]*?-->/gu, '')
-    const index = /<sitemapindex\b/iu.test(contents)
+    const { index, locations } = parseSitemapXml(await readFile(file, 'utf8'))
 
-    for (const match of contents.matchAll(/<loc\b[^>]*>([\s\S]*?)<\/loc>/giu)) {
-      const value = decodeXml(match[1]?.trim() ?? '')
-
+    for (const value of locations) {
       try {
         const url = context.launch ? new URL(value) : resolveUrl(value, context.siteUrl)
 
@@ -690,7 +674,12 @@ export const createRedirectsAuditRule = (
   return issues
 })
 
-/** Opt into the standard sitemap, robots, alternate-link, redirect, and optional llms rule bundle. */
+/** Verify favicons, the web app manifest, theme-color, viewport and charset. */
+export const createBrowserMetadataAuditRule = (
+  options: BrowserMetadataAuditRuleOptions = {}
+): AuditSiteRule => standardRule('browser', context => auditBrowserMetadata(context, options))
+
+/** Opt into the standard sitemap, robots, alternate-link, redirect, browser metadata, and optional llms rule bundle. */
 export const standardAuditRules = (
   options: StandardAuditRulesOptions = {}
 ): StandardAuditRules => ({
@@ -699,6 +688,7 @@ export const standardAuditRules = (
     ...(options.robots === false ? [] : [createRobotsAuditRule(options.robots)]),
     ...(options.alternates === false ? [] : [createAlternateLinksAuditRule(options.alternates)]),
     ...(options.redirects === false ? [] : [createRedirectsAuditRule(options.redirects)]),
+    ...(options.browser === false ? [] : [createBrowserMetadataAuditRule(options.browser)]),
     ...(options.llms ? [createLlmsAuditRule(options.llms)] : [])
   ]
 })

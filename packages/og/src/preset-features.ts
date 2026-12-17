@@ -1,14 +1,19 @@
-import { CONTENT_TOP, escapeXml, MARGIN, type PresetCanvas, round } from './preset-canvas.js'
+import { CONTENT_TOP, escapeXml, fitSize, MARGIN, type PresetCanvas, round } from './preset-canvas.js'
 import {
   contentBottom,
   FOOTER_HEIGHT,
   fullCopy,
   hasDetails,
   isStacked,
+  isTall,
   type LayoutScene,
+  limitItems,
   renderFooter,
   renderHeader,
-  STACKED_COPY
+  stackedCopy,
+  stackedCopyHeight,
+  stackedScale,
+  stackedSizes
 } from './preset-frame.js'
 import { readableOn } from './preset-themes.js'
 import type { PresetBar, PresetComparisonSide, PresetStat } from './preset-types.js'
@@ -26,17 +31,17 @@ const figureStyle = ({ size, tracking = FIGURE_TRACKING, weight = FIGURE_WEIGHT 
   letterSpacing: size * tracking, size, weight
 })
 
-/** The largest size at which every value fits on one line. */
+/** The largest size at which every value fits on one line, shrinking past the candidates down to a minimum. */
 const fitFigures = (
   canvas: PresetCanvas,
   values: readonly string[],
   maximumWidth: number,
-  sizes: readonly number[]
-): number => (
-  sizes.find(size => (
-    values.every(value => canvas.measure(value, figureStyle({ size })) <= maximumWidth)
-  )) ?? sizes.at(-1) ?? 0
-)
+  sizes: readonly number[],
+  minimum: number,
+  weight?: number
+): number => fitSize(sizes, minimum, maximumWidth, size => Math.max(0, ...values.map(value => (
+  canvas.measure(value, figureStyle(weight === undefined ? { size } : { size, weight }))
+))))
 
 const box = (x: number, y: number, width: number, height: number, radius: number, attributes: string): string => (
   `<rect x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" rx="${radius}" ${attributes}/>`
@@ -47,6 +52,7 @@ const openBottom = (scene: LayoutScene): number => hasDetails(scene) ? contentBo
 const CHANGE_LEADING = 44
 const CHANGE_SIZE = 25
 const VERSION_WIDTH = 428
+const VERSION_WEIGHT = 850
 
 /** A short changelog beside a version number large enough to read in a feed. */
 export const releaseLayout = (scene: LayoutScene): string => {
@@ -56,34 +62,38 @@ export const releaseLayout = (scene: LayoutScene): string => {
 
   const { accent, canvas, height, width } = scene
   const stacked = isStacked(scene)
+  const tall = isTall(scene)
   const bottom = contentBottom(scene)
   const column = stacked ? width - MARGIN * 2 : width - 600
-  const changes = release.changes?.slice(0, 4) ?? []
-  const listHeight = changes.length ? 26 + changes.length * CHANGE_LEADING : 0
-  const top = stacked ? bottom - STACKED_COPY - listHeight : CONTENT_TOP
+  const changes = limitItems(scene, release.changes, { field: 'release.changes', layout: 'release', limit: 4 })
+  const changeSize = tall ? 34 : CHANGE_SIZE
+  const leading = tall ? 58 : CHANGE_LEADING
+  const listHeight = changes.length ? 26 + changes.length * leading : 0
+  const top = stacked ? bottom - stackedCopyHeight(scene) - listHeight : CONTENT_TOP
 
   const copy = canvas.block({
     bottom: bottom - listHeight,
     maximumDescriptionLines: changes.length ? 1 : 2,
     position: 'top',
-    sizes: stacked ? [80, 72, 64, 56, 48] : [68, 60, 54, 48, 42],
+    scale: stackedScale(scene),
+    sizes: stacked ? stackedSizes(scene) : [68, 60, 54, 48, 42],
     top,
     width: column,
     x: MARGIN
   })
 
-  const kind = { code: true, size: 21, weight: 600 }
+  const kind = { code: true, size: tall ? 27 : 21, weight: 600 }
 
-  const kindWidth = Math.min(170, Math.max(0, ...changes.map(change => (
-    change.kind ? canvas.measure(change.kind, kind) + 26 : 0
+  const kindWidth = Math.min(tall ? 220 : 170, Math.max(0, ...changes.map(change => (
+    change.kind ? canvas.measure(change.kind, kind) + (tall ? 32 : 26) : 0
   ))))
 
   const list = changes.map((change, index) => {
-    const y = top + copy.height + 26 + CHANGE_LEADING * (index + 0.5) + CHANGE_SIZE * 0.36
-    const text = canvas.line(change.text, { maximumWidth: column - kindWidth, size: CHANGE_SIZE })
+    const y = top + copy.height + 26 + leading * (index + 0.5) + changeSize * 0.36
+    const text = canvas.line(change.text, { maximumWidth: column - kindWidth, size: changeSize })
 
     return canvas.text(canvas.line(change.kind ?? '', { ...kind, maximumWidth: kindWidth }), { ...kind, color: accent, x: MARGIN, y }) +
-      canvas.text(text, { size: CHANGE_SIZE, x: MARGIN + kindWidth, y })
+      canvas.text(text, { size: changeSize, x: MARGIN + kindWidth, y })
   }).join('')
 
   const spare = Math.max(0, bottom - top - copy.height - listHeight)
@@ -92,12 +102,17 @@ export const releaseLayout = (scene: LayoutScene): string => {
   if (scene.suppressArt) return content
 
   const maximumWidth = stacked ? width - MARGIN * 2 : VERSION_WIDTH
-  const room = top - 40 - CONTENT_TOP
+  // Stacked copy sits on the footer, so the version gets everything above its measured height.
+  const room = bottom - listHeight - copy.height - 56 - CONTENT_TOP
 
   const sizes = [560, 480, 420, 370, 330, 290, 250, 210, 180, 150, 130, 110, 90, 76, 64]
     .filter(size => stacked ? size * 0.85 <= Math.max(room, 56) : size <= 330)
 
-  const style = figureStyle({ size: fitFigures(canvas, [release.version], maximumWidth, sizes), weight: 850 })
+  const style = figureStyle({
+    size: fitFigures(canvas, [release.version], maximumWidth, sizes, 40, VERSION_WEIGHT),
+    weight: VERSION_WEIGHT
+  })
+
   const version = canvas.line(release.version, { ...style, maximumWidth })
   const color = escapeXml(accent)
 
@@ -170,7 +185,7 @@ export const screenshotLayout = (scene: LayoutScene): string => {
     `<g transform="translate(${x} ${y}) rotate(${angle} 0 ${size.height / 2})">${screenshotWindow(scene, image, size)}</g>`
 
   if (isStacked(scene)) {
-    const copyTop = bottom - STACKED_COPY
+    const { copy, top: copyTop } = stackedCopy(scene)
     const top = CONTENT_TOP + 48
     const room = copyTop - 48 - top
     const windowWidth = round(width - MARGIN)
@@ -178,14 +193,7 @@ export const screenshotLayout = (scene: LayoutScene): string => {
     const size = { height: round(Math.min(room, windowWidth * 0.72)), width: windowWidth }
     const y = round(top + (room - size.height) / 2)
 
-    return place(MARGIN, y, -2, size) + canvas.copy({
-      bottom,
-      position: 'bottom',
-      sizes: [80, 72, 64, 56, 48],
-      top: copyTop,
-      width: width - MARGIN * 2,
-      x: MARGIN
-    })
+    return place(MARGIN, y, -2, size) + copy
   }
 
   const size = { height: 582, width: 860 }
@@ -239,7 +247,8 @@ export const compareLayout = (scene: LayoutScene): string => {
     textWidth,
     [...(stacked ? [200, 172, 148] : []), 124, 108, 92, 80, 68, 58, 50, 42, 36].filter(candidate => (
       candidate <= Math.max(36, panelHeight - (noted ? 138 : 98))
-    ))
+    )),
+    28
   )
 
   const panel = (side: PresetComparisonSide, after: boolean): string => {
@@ -276,7 +285,7 @@ const barValue = (item: PresetBar): string => item.value ?? String(item.amount)
 
 /** Horizontal bars on a shared zero baseline, each labeled with its own figure. */
 export const chartLayout = (scene: LayoutScene): string => {
-  const bars = scene.data.chart?.slice(0, 5) ?? []
+  const bars = limitItems(scene, scene.data.chart, { field: 'chart', layout: 'chart', limit: 5 })
 
   if (!bars.length) return fullCopy(scene)
 
@@ -360,7 +369,7 @@ interface Area {
 export const bentoLayout = (scene: LayoutScene): string => {
   const { accent, canvas, data, theme } = scene
   const stacked = isStacked(scene)
-  const stats = data.stats?.slice(0, 4) ?? []
+  const stats = limitItems(scene, data.stats, { field: 'stats', layout: 'bento', limit: 4 })
   const width = scene.width - BENTO_EDGE * 2
   const height = scene.height - BENTO_EDGE * 2
   const side = stacked ? undefined : stats[0]
@@ -432,7 +441,7 @@ export const bentoLayout = (scene: LayoutScene): string => {
   const figure = (stat: PresetStat, area: Area, large = false) => {
     const maximumWidth = area.width - 52
     const sizes = large ? [130, 112, 96, 80, 66, 54, 44, 36] : [64, 56, 48, 40, 34, 28]
-    const style = figureStyle({ size: fitFigures(canvas, [stat.value], maximumWidth, sizes) })
+    const style = figureStyle({ size: fitFigures(canvas, [stat.value], maximumWidth, sizes, large ? 24 : 20) })
     const lines = canvas.wrap(stat.label, { maximumLines: large ? 4 : 2, maximumWidth, size: 21 })
 
     return panel(area.x, area.y, area.width, area.height) +

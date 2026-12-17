@@ -1,5 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
+import { isRecord } from './records.js'
+
 export interface OgManifestEntry {
   baseDirectory?: string
   directory?: string
@@ -21,10 +23,6 @@ export const emptyManifest = (generatorVersion: string, cacheKey?: string): OgMa
   generatorVersion,
   version: 3
 })
-
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  typeof value === 'object' && value !== null
-)
 
 export const readManifest = async (manifestPath: string): Promise<OgManifest> => {
   try {

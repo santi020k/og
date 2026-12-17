@@ -1,10 +1,13 @@
-import { access, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import path from 'node:path'
 
+import { assertCleanable, cleanTrackedOutputs, type ObsoleteOutput } from './clean.js'
 import { mapConcurrent } from './concurrency.js'
 import { isWorkerRenderer } from './config.js'
+import { fileExists } from './files.js'
 import { createFingerprint, type Fingerprint, hashBuffer } from './hash.js'
+import { iconDirectoryName, iconMarker, type IconOutput, iconOutputs } from './icons.js'
 import {
   emptyManifest,
   type OgManifestEntry,
@@ -59,7 +62,14 @@ interface PreparedAsset {
   sourcePath: string
 }
 
-type PreparedItem<T> = PreparedAsset | PreparedCard<T>
+interface PreparedIcon {
+  destinations: readonly Destination[]
+  fingerprint: string
+  kind: 'icon'
+  render: IconOutput['render']
+}
+
+type PreparedItem<T> = PreparedAsset | PreparedCard<T> | PreparedIcon
 
 interface CardSelection<T> {
   skipped: string[]
@@ -70,19 +80,6 @@ interface CardSelection<T> {
 interface RenderSession<T> {
   close: () => Promise<void>
   render: (item: PreparedCard<T>) => Promise<OgRenderOutput>
-}
-
-const fileExists = async (filePath: string): Promise<boolean> => {
-  try {
-    await access(filePath)
-
-    return true
-  } catch (error) {
-    // ENOTDIR means that a file now sits where a parent folder used to be.
-    if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return false
-
-    throw error
-  }
 }
 
 const getCacheOptions = (cache: OgConfig['cache']): Required<OgCacheOptions> => {
@@ -182,11 +179,17 @@ const resolveDirectories = <T>(
   const directories = new Map<string | undefined, string>([[undefined, defaultDirectory]])
 
   for (const [name, directory] of Object.entries(config.outputDirectories ?? {})) {
-    if (!name.trim() || name.includes(':')) throw new Error(`Invalid OG output directory name: ${name}`)
+    if (!name.trim() || name.includes(':') || name === iconDirectoryName) throw new Error(`Invalid OG output directory name: ${name}`)
 
     directories.set(name, staging ?
       resolveInside(path.join(root, 'named'), name, 'staged directory name') :
       resolveInside(root, directory, `outputDirectories.${name}`))
+  }
+
+  if (config.icons) {
+    directories.set(iconDirectoryName, staging ?
+      path.join(root, 'named', iconDirectoryName) :
+      resolveInside(root, config.icons.outputDirectory ?? 'public', 'icons.outputDirectory'))
   }
 
   return directories
@@ -335,6 +338,45 @@ const prepareAsset = async (parameters: {
   return { asset, destinations, fingerprint, kind: 'asset', sourcePath }
 }
 
+const prepareIcon = async (
+  icon: IconOutput,
+  directories: ReadonlyMap<string | undefined, string>,
+  fingerprint: Fingerprint
+): Promise<PreparedIcon> => ({
+  destinations: resolveDestinations(outputTarget(icon.output, iconDirectoryName), undefined, directories),
+  fingerprint: await withSourceContext(
+    `Unable to fingerprint icon ${icon.output}`,
+    () => fingerprint(['santi020k-og-icon-v1', GENERATOR_VERSION, icon.output, icon.settings], icon.sources)
+  ),
+  kind: 'icon',
+  render: icon.render
+})
+
+/**
+ * Icons use common names in a shared public folder, so never replace a file that came from elsewhere. A file
+ * is ours when it carries the marker, or when the cache manifest tracks it, because an image optimizer can strip
+ * the marker from a file this generator wrote.
+ */
+const assertReplaceableIcons = async <T>(
+  items: readonly PreparedItem<T>[],
+  tracked: Readonly<Record<string, OgManifestEntry>>
+): Promise<void> => {
+  for (const item of items) {
+    if (item.kind !== 'icon') continue
+
+    for (const { key, outputPath } of item.destinations) {
+      if (Object.hasOwn(tracked, key)) continue
+
+      if (await fileExists(outputPath) && !(await readFile(outputPath)).includes(iconMarker)) {
+        throw new Error(
+          `Refusing to replace ${outputPath}, because santi-og did not generate it. ` +
+          'Move or delete the file, or set icons.outputDirectory to another folder.'
+        )
+      }
+    }
+  }
+}
+
 const outputIsCurrent = async (
   destination: Destination,
   fingerprint: string,
@@ -398,71 +440,6 @@ const digestConfigSources = async (sources: readonly string[], root: string): Pr
   return hashBuffer(entries.sort().join('\0'))
 }
 
-interface ObsoleteOutput {
-  entry: OgManifestEntry
-  key: string
-  outputPath: string
-}
-
-const assertCleanable = async (obsolete: readonly ObsoleteOutput[], root: string): Promise<void> => {
-  if (obsolete.length === 0) return
-
-  const physicalRoot = await realpath(root)
-
-  for (const { key, outputPath } of obsolete) {
-    const parent = path.dirname(outputPath)
-
-    // A retired directory may now link to an active output tree or outside the project.
-    if (await fileExists(parent) &&
-      path.relative(physicalRoot, await realpath(parent)) !== path.relative(root, parent)) {
-      throw new Error(`Refusing to clean tracked output through a symbolic link: ${key}`)
-    }
-  }
-}
-
-const identifyFile = async (filePath: string): Promise<{ id: string, regular: boolean } | undefined> => {
-  if (!await fileExists(filePath)) return undefined
-
-  const details = await stat(filePath, { bigint: true })
-
-  return { id: `${details.dev}:${details.ino}`, regular: details.isFile() }
-}
-
-const cleanTrackedOutputs = async (
-  obsolete: readonly ObsoleteOutput[],
-  protectedPaths: ReadonlySet<string>,
-  root: string,
-  options: GenerateOptions
-): Promise<string[]> => {
-  if (obsolete.length === 0) return []
-
-  await assertCleanable(obsolete, root)
-
-  // Links, or spellings on a filesystem that ignores case, can give one file several paths.
-  const files = await mapConcurrent([...protectedPaths], 16, identifyFile)
-  const protectedFiles = new Set(files.map(file => file?.id))
-  const cleaned: string[] = []
-
-  for (const { entry, key, outputPath } of obsolete) {
-    const file = await identifyFile(outputPath)
-
-    if (file) {
-      if (!file.regular || protectedFiles.has(file.id)) continue
-
-      // Another tool may have replaced the file since it was generated. Remove only our own bytes.
-      if (entry.digest && hashBuffer(await readFile(outputPath)) !== entry.digest) continue
-
-      await rm(outputPath, { force: true })
-    }
-
-    cleaned.push(key)
-
-    emit(options, { output: key, type: 'clean' })
-  }
-
-  return cleaned
-}
-
 const createRenderSession = <T>(
   config: OgConfig<T>,
   root: string,
@@ -509,9 +486,11 @@ const renderItems = async <T>(
   options: GenerateOptions,
   beforeWrite?: () => Promise<void>
 ): Promise<string[]> => {
-  const render = (item: PreparedItem<T>) => writeContext(item, async () => normalizeOutput(
-    item.kind === 'asset' ? await readFile(item.sourcePath) : await session.render(item)
-  ))
+  const render = (item: PreparedItem<T>) => writeContext(item, async () => {
+    if (item.kind === 'asset') return readFile(item.sourcePath)
+
+    return normalizeOutput(item.kind === 'icon' ? await item.render() : await session.render(item))
+  })
 
   // Hold every output in memory only when something must happen between rendering and writing.
   const rendered = beforeWrite ?
@@ -653,7 +632,17 @@ export const generate = async <T>(
 
   for (const { sourcePath } of preparedAssets) inputs.add(sourcePath)
 
-  const prepared: PreparedItem<T>[] = [...preparedCards, ...preparedAssets]
+  const icons = config.icons ?
+    iconOutputs(config.icons, root, directories.get(iconDirectoryName) ?? root) :
+    []
+
+  for (const source of icons.flatMap(icon => icon.sources)) inputs.add(source)
+
+  const preparedIcons = await mapConcurrent(icons, sourceConcurrency, icon => (
+    prepareIcon(icon, directories, fingerprint)
+  ))
+
+  const prepared: PreparedItem<T>[] = [...preparedCards, ...preparedAssets, ...preparedIcons]
   const activePaths = collectOutputPaths(prepared, manifestPath, publicManifestPath)
 
   for (const item of prepared) {
@@ -721,6 +710,8 @@ export const generate = async <T>(
   }
 
   await assertCleanable(retired, outputRoot)
+
+  await assertReplaceableIcons(selection.stale, previousManifest.entries)
 
   const concurrency = Math.min(getConcurrency(config, options), Math.max(selection.stale.length, 1))
   const session = createRenderSession(config, root, concurrency)

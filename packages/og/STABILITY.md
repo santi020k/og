@@ -21,6 +21,13 @@ avoids optional-native-dependency failures across package managers.
 
 Takumi is the exception. `@santi020k/og/takumi` needs the optional peer dependencies
 `@takumi-rs/core` and `@takumi-rs/helpers` at the exact version tested with each release.
+`@santi020k/og/react` needs React 19 or newer, an optional peer dependency that only projects
+importing it install. `@santi020k/og/vite` and `@santi020k/og/metadata/unhead` declare no peer
+dependency: they use the Vite plugin and Unhead input shapes without importing either package.
+
+The metadata entry points (`metadata`, `metadata/html`, `metadata/json-ld`, `metadata/next`,
+`metadata/unhead`, `react`, `schema` and `site`) import no Node.js modules, so browser and edge
+bundles can include them. A test keeps it that way.
 
 These dependencies do not enter a browser bundle or static deployment unless a consumer imports
 the package into its application runtime. A project using on-demand image responses should treat
@@ -46,12 +53,13 @@ From 1.0 onward:
 The stable package subpaths are:
 
 - `@santi020k/og`
-- `@santi020k/og/astro`, `@santi020k/og/astro/head`, and `@santi020k/og/astro/starlight`
+- `@santi020k/og/astro`, `@santi020k/og/astro/head`, `@santi020k/og/astro/integration`, and
+  `@santi020k/og/astro/starlight`
 - `@santi020k/og/audit`, `@santi020k/og/audit/config`, and `@santi020k/og/audit/rules`
 - `@santi020k/og/inspect`
 - `@santi020k/og/content`
 - `@santi020k/og/locales`
-- `@santi020k/og/metadata`, `@santi020k/og/metadata/html`, and
+- `@santi020k/og/metadata`, `@santi020k/og/metadata/html`, `@santi020k/og/metadata/json-ld`, and
   `@santi020k/og/metadata/next`
 - `@santi020k/og/presets`
 - `@santi020k/og/runtime`
@@ -59,7 +67,23 @@ The stable package subpaths are:
 - `@santi020k/og/sharp` and `@santi020k/og/satori`
 - `@santi020k/og/site`
 
-`@santi020k/og/takumi` is experimental. Its options and output can change in a minor release.
+These are experimental. Their options and output can change in a minor release, which the changelog
+will call out:
+
+- `@santi020k/og/takumi`.
+- `@santi020k/og/vite`, which depends on Vite's plugin hooks.
+- `@santi020k/og/react` and `@santi020k/og/metadata/unhead`, which follow how React and Unhead place
+  head tags.
+- The `santi-og diff` command and `diffBuilds()`: which changes count as errors or warnings, and the
+  Markdown layout. The JSON result fields follow the public contract.
+
+Deprecated in 2.0 and removed in 3.0: `collectAstroContentCards`, `readAstroContent`,
+`AstroContentCardOptions` and `AstroContentEntry` from `@santi020k/og/astro`. Use `collectContentCards`,
+`readContent`, `ContentCardOptions` and `ContentEntry` from `@santi020k/og/content`.
+
+Severities of new recommended checks are not a semantic-versioning boundary either. A minor release
+can add a warning, which lowers inspection scores and fails audits that use `failOnWarnings`. New
+errors follow the stricter-validation rule above.
 
 ## Intentionally outside the compatibility promise
 
@@ -74,8 +98,8 @@ The stable package subpaths are:
 ## 1.0 acceptance
 
 The stable export surface is locked by public contract tests. The complete suite runs on Node.js 22
-and 24, and plain Node.js, Astro, and Next.js consumers build from both the packed candidate and the
-published registry artifact. The hosted checker is protected by application URL policy,
+and 24, and plain Node.js, Astro, Next.js, Vite with React, and Vue consumers build from both the
+packed candidate and the published registry artifact. The hosted checker is protected by application URL policy,
 same-origin request validation, server-validated single-use Turnstile tokens, and the Workers
 public-network egress boundary.
 

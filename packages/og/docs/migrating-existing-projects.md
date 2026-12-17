@@ -84,11 +84,38 @@ cards still generate without an error, so look at the images:
 
 Text spacing can also change slightly, so check titles for different line breaks.
 
+### Check code that renders head tags itself
+
+This applies to code that turns `createMetaTags` results into elements, such as a custom Astro or
+Svelte component. Tags can now carry more fields, and an element that drops them is wrong:
+
+- A `meta` tag can have `media`. With `themeColor: { dark, light }`, the two `theme-color` tags differ
+  only by `media`. Without it, the dark color becomes a second light one.
+- A `link` tag can have `sizes` and `type`, and `rel` can be `icon`, `apple-touch-icon` or `manifest`.
+  Without `sizes`, browsers can pick the wrong favicon.
+
+Pass every field through, or let the package render the tags. `selectHeadTags` from
+`@santi020k/og/metadata` applies the `noindexPolicy`, `transform` and `extra` options, and
+`renderMetaTags` from `@santi020k/og/metadata/html` writes escaped HTML.
+
+`@santi020k/og/astro/head` now writes tags in the same order as the React component, the Vite plugin
+and `renderMetaTags`, instead of grouping them by element. Update snapshot tests of the head.
+
 ### Check your release pipeline
 
 - Run the [launch audit](./site-metadata-and-auditing.md#block-a-broken-launch) after the framework
   build. Standard audits now fail on zero HTML files. Verify `directory` and `exclude` if CI reports
   `no-html-pages`. Launch policies and failing on warnings are opt-in.
+- Launch audits and `santi-og inspect` warn about [recommended metadata](./site-metadata-and-auditing.md#recommended-metadata),
+  such as a missing `og:site_name` or JSON-LD without `"@context": "https://schema.org"`. Audits with
+  `failOnWarnings` can fail on these, and inspection scores can drop.
+- `santi-og inspect` downloads linked icons and the manifest. A broken icon link is now an error, so CI that
+  runs `inspect` can fail on a page that passed before.
+- `--standards` and `standardAuditRules()` now check icons, the web app manifest, `charset`, `viewport`
+  and `theme-color`. Broken links fail the audit, and missing tags are warnings that fail it only with
+  `failOnWarnings`. [Configure the rule](./site-metadata-and-auditing.md#check-icons-and-browser-tags)
+  or set `browser: false` to keep the 1.x checks. Inspection warns about the same missing tags, which
+  lowers the score of pages without them.
 - Audit and inspection now parse HTML head elements and decode text and attribute values once.
   Remove extra HTML decoding in custom rules. Keep JSON-LD in the head or body. The Next.js adapter
   includes `other['twitter:url']`. Merge other custom fields without replacing that value.
@@ -110,6 +137,35 @@ Text spacing can also change slightly, so check titles for different line breaks
   old files yourself once nothing uses them. A later `clean` no longer tracks a reused key's old file.
 - The route manifest follows `outputDirectory` unless you set `routeManifest.file`. Cleanup leaves the
   previous manifest in the old directory, so point its readers to the new file and delete the old one.
+
+### Adopt the new 2.0 features
+
+Nothing below is required. Each step replaces code a project maintains by hand, so remove the old
+version in the same change to avoid duplicate tags, scripts or files.
+
+- **Framework integrations.** In Astro, add `og()` from `@santi020k/og/astro/integration` and remove
+  `santi-og generate` and `santi-og audit` from `prebuild` and `postbuild` scripts. In a Vite app, add
+  `og()` from `@santi020k/og/vite`. Its `head` option writes metadata into HTML entries such as
+  `index.html`, so delete the hand-written tags there. Both read `og.config.mjs` and
+  `og.audit.config.mjs` as the CLI does.
+- **Head components.** Replace a hand-written meta-tag component with `MetadataHead` from
+  `@santi020k/og/astro/head` or `@santi020k/og/react`, or with `toUnhead` in Vue and Nuxt. Pass
+  `noindexPolicy`, `extra` and `transform` for project-specific tags.
+- **Icons.** Set `icons` in the OG config to generate the favicon, Apple touch icon, manifest icons and
+  `site.webmanifest` from one SVG. Generation refuses to replace files it didn't create, so move or
+  delete the existing icons in `public` first, or set `icons.outputDirectory`. Then set `icons: true`,
+  `manifest: true` and `themeColor` in the site options and remove the old `<link rel="icon">` and
+  `theme-color` tags.
+- **JSON-LD.** Set `jsonLd` in the site options and every head output adds a graph built from the page.
+  Remove any JSON-LD the generated graph now covers, since two `WebSite` or `WebPage` nodes for one page
+  can confuse search engines. Keep custom types by passing them as `jsonLd.nodes`, or set
+  `jsonLd: false` on pages that write their own. Check route-manifest `schemaTypes` still match: the
+  graph uses `WebPage`, `Article` (or the page's `articleType`) and `BreadcrumbList`.
+- **Pull request checks.** Add the [diff workflow](./site-metadata-and-auditing.md#compare-builds-in-pull-requests)
+  to compare each pull request's build with the main branch's.
+- **Production monitoring.** `santi-og inspect --sitemap` checks every page in the sitemap rather than
+  one URL. A monitor that requires a perfect score on one page may need a lower threshold, or
+  `--fail-on-warnings` only, once it covers the whole site.
 
 ### Opt in to new output names or aggregate counts
 
@@ -248,8 +304,9 @@ The helper understands nested `index.md` routes, excludes drafts by default, and
 tracks each content file as a card source. Use `include` and `exclude` before parsing, `filter` and a
 custom `draft` predicate after parsing, `coverFields` for fallbacks, and `aggregate` for tag,
 pagination, or locale cards. Use `route` when the published URL differs from the content folder
-structure. Existing `collectAstroContentCards` and `readAstroContent` imports from
-`@santi020k/og/astro` remain compatibility aliases.
+structure. `collectAstroContentCards` and `readAstroContent` from `@santi020k/og/astro` are deprecated
+aliases of `collectContentCards` and `readContent` from `@santi020k/og/content`, and will be removed in
+3.0. Change the import and drop the `Astro` from the names.
 
 ## Typed data catalogs and multiple formats
 

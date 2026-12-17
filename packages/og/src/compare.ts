@@ -2,71 +2,23 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import sharp from 'sharp'
-
 import { generate } from './generate.js'
+import { comparePixels, details, type OgImageDetails, type PixelDifference } from './image-diff.js'
 import { readManifest } from './manifest.js'
 import { resolveInside } from './paths.js'
 import type { GenerateOptions, OgConfig } from './types.js'
+
+export type { OgImageDetails } from './image-diff.js'
 
 export interface OgComparison {
   actual: OgImageDetails
   expected?: OgImageDetails
   output: string
-  pixelDifference?: {
-    different: number
-    ratio: number
-    total: number
-  }
+  pixelDifference?: PixelDifference
   status: 'changed' | 'identical' | 'missing'
 }
 
-export interface OgImageDetails {
-  bytes: number
-  format?: string
-  height?: number
-  width?: number
-}
-
-const details = async (contents: Buffer): Promise<OgImageDetails> => {
-  const metadata = await sharp(contents).metadata()
-
-  return {
-    bytes: contents.byteLength,
-    format: metadata.format,
-    ...(metadata.height ? { height: metadata.height } : {}),
-    ...(metadata.width ? { width: metadata.width } : {})
-  }
-}
-
-const comparePixels = async (
-  expected: Buffer,
-  actual: Buffer,
-  expectedDetails: OgImageDetails,
-  actualDetails: OgImageDetails
-): Promise<OgComparison['pixelDifference']> => {
-  if (
-    expectedDetails.height !== actualDetails.height ||
-    expectedDetails.width !== actualDetails.width
-  ) return undefined
-
-  const [expectedPixels, actualPixels] = await Promise.all([
-    sharp(expected).ensureAlpha().raw().toBuffer(),
-    sharp(actual).ensureAlpha().raw().toBuffer()
-  ])
-
-  const total = (actualDetails.height ?? 0) * (actualDetails.width ?? 0)
-  let different = 0
-
-  for (let offset = 0; offset < actualPixels.length; offset += 4) {
-    if (!actualPixels.subarray(offset, offset + 4).equals(expectedPixels.subarray(offset, offset + 4))) {
-      different += 1
-    }
-  }
-
-  return { different, ratio: total === 0 ? 0 : different / total, total }
-}
-
+/** Compare rendered cards and assets with the current files. Icons have no pixel comparison. */
 export const compare = async <T>(
   config: OgConfig<T>,
   options: Pick<GenerateOptions, 'concurrency' | 'configFingerprint'> = {}
@@ -75,7 +27,9 @@ export const compare = async <T>(
   const root = path.resolve(config.root ?? process.cwd())
 
   try {
-    await generate(config, { ...options, force: true, stagingDirectory })
+    const { icons: _icons, ...cards } = config
+
+    await generate(cards, { ...options, force: true, stagingDirectory })
 
     const manifest = await readManifest(path.join(stagingDirectory, '.og-cache.json'))
     const comparisons: OgComparison[] = []

@@ -10,12 +10,17 @@ import { createRouteManifest } from '../src/route-manifest.js'
 import { defineSite } from '../src/site.js'
 
 const siteUrl = 'https://example.com'
-const site = defineSite({ siteUrl })
+const site = defineSite({ siteName: 'Example', siteUrl })
 const description = 'A detailed guide to using A & B together in your first project.'
 const title = 'A & B'
 const page = { description, image: { alt: 'Example card', url: '/card.svg' }, pathname: '/', title }
+
+const browserTags = `<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:,"><link rel="apple-touch-icon" href="data:,">`
+
 const head = site.html(page)
-const schema = '<script type="application/ld+json">{"@type":"WebPage"}</script>'
+const schema = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage"}</script>'
 let directory: string
 
 const savePage = async (tags: string, route = '/') => {
@@ -23,7 +28,7 @@ const savePage = async (tags: string, route = '/') => {
 
   await mkdir(folder, { recursive: true })
 
-  await writeFile(path.join(folder, 'index.html'), `<html lang="en"><head>${tags}</head>
+  await writeFile(path.join(folder, 'index.html'), `<html lang="en"><head>${browserTags}${tags}</head>
     <body><h1>Guide</h1>${schema}</body></html>`)
 }
 
@@ -270,6 +275,21 @@ describe('launch audits', () => {
     </sitemapindex>`)
 
     expect((await audit()).issues.map(item => item.code)).toEqual(['missing-sitemap-file', 'missing-sitemap-route'])
+  })
+
+  test('reads sitemap URLs written as CDATA or with entities', async () => {
+    await savePage(site.html({ ...page, pathname: '/a&b/' }), '/a&b')
+
+    for (const location of [`<![CDATA[${siteUrl}/a&b/]]>`, `${siteUrl}/a&#38;b/`, `${siteUrl}/a&#x26;b/`]) {
+      await writeFile(path.join(directory, 'sitemap.xml'), `<urlset><url><loc>${location}</loc></url></urlset>`)
+
+      expect((await audit()).issues, location).toEqual([])
+    }
+
+    // Decoded once: &amp;lt; is the text &lt;, not a < character.
+    await saveSitemap(`${siteUrl}/a&amp;b/`, `${siteUrl}/&amp;lt;x/`)
+
+    expect((await audit()).issues.map(item => [item.code, item.route])).toEqual([['orphan-sitemap-route', '/&lt;x/']])
   })
 
   test('keeps configured standards, checks local sitemap coverage and ignores shared external entries', async () => {

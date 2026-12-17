@@ -1,4 +1,5 @@
 import sitemap from '@astrojs/sitemap'
+import og from '@santi020k/og/astro/integration'
 import { defineConfig } from 'astro/config'
 
 const site = process.env.PUBLIC_SITE_URL ?? 'https://og.santi020k.com'
@@ -34,7 +35,8 @@ const checkerApiDev = () => ({
 })
 
 export default defineConfig({
-  integrations: [sitemap()],
+  // Generation runs before astro check in package.json, so the integration only audits the build.
+  integrations: [sitemap(), og({ generate: false })],
   server: {
     host: '127.0.0.1',
     port: 4321

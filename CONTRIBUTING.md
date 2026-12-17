@@ -22,9 +22,9 @@ Keep the runtime in the base layout and use public slots for styling. The naviga
 a keyboard-accessible menu on mobile. Light mode uses deeper green accents for contrast.
 Keep package presets brand-neutral; site-specific brand artwork belongs in `apps/web/og.config.mjs`.
 Edit the shared OG mark in `apps/web/scripts/brand.mjs`. Run
-`pnpm --filter @santi020k/og-web run generate:brand` to rebuild the website icon, adaptive favicon,
-raster app icons and both README banners. The website build generates these before the social cards
-and tracks `icon.svg` and `icon-512.png` in the card cache.
+`pnpm --filter @santi020k/og-web run generate:brand` to rebuild the website icon, adaptive favicon
+and both README banners. `pnpm --filter @santi020k/og-web run generate:og` then builds `favicon.ico`, the app
+icons, `site.webmanifest` and the social cards from `icon.svg`. The website build runs both.
 
 Website page definitions live in `apps/web/site.mjs`. They drive titles, descriptions, route-specific
 social cards, schema requirements, and the generated route manifest. The head consumes fingerprinted

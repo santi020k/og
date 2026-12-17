@@ -4,6 +4,8 @@ import { type PresetTheme, readableOn } from './preset-themes.js'
 import type { PresetCardData } from './preset-types.js'
 
 export interface PresetArt {
+  /** How far the drawing reaches past its box on every side, such as an outer ring. */
+  bleed?: number
   height: number
   /** SVG fragment with its origin at the artwork's top-left corner. */
   svg: string
@@ -159,6 +161,8 @@ export const eventArt = (context: ArtContext, event: PresetCardData['event']): P
     )).join('')
 
   return {
+    // The tilted cards reach a few units past the box.
+    bleed: 12,
     height: 352,
     svg: `
       <g transform="rotate(7 175 176)"><rect x="16" y="10" width="318" height="336" rx="34" fill="${color}" opacity="0.2"/></g>
@@ -212,6 +216,8 @@ export const profileArt = (context: ArtContext, image: string | undefined, name:
   const { color, foreground } = colors(context)
 
   return {
+    // The outer ring, stroke included, reaches 38 units past the box.
+    bleed: 38,
     height: 352,
     svg: `
       <circle cx="175" cy="176" r="212" fill="none" stroke="${foreground}" stroke-opacity="0.08" stroke-width="2"/>
@@ -229,7 +235,9 @@ const CODE_HEADER = 52
 export const codeArt = (
   context: ArtContext,
   code: NonNullable<PresetCardData['code']>,
-  bounds: { height: number, width: number }
+  bounds: { height: number, width: number },
+  /** Candidate type sizes, largest first. */
+  sizes: readonly number[] = [26, 24, 22, 20, 18]
 ): PresetArt => {
   const { background, color, foreground, panel } = colors(context)
   const { accent, canvas, theme } = context
@@ -237,9 +245,9 @@ export const codeArt = (
   const source = codeLines(content)
   const usableWidth = bounds.width - CODE_PADDING * 2
   const usableHeight = bounds.height - CODE_HEADER - CODE_PADDING * 2 + 8
-  let size = 18
+  let size = sizes.at(-1) ?? 18
 
-  for (const candidate of [26, 24, 22, 20, 18]) {
+  for (const candidate of sizes) {
     size = candidate
 
     const widest = Math.max(...source.map(line => canvas.measure(line, { code: true, size: candidate, weight: 500 })))
