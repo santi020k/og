@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest'
 import { parseHtml } from '../src/html.js'
 import { definePageMetadata, type SiteMetadataOptions } from '../src/metadata.js'
 import { renderJsonLdScript } from '../src/metadata-html.js'
-import { createJsonLd, type JsonLdDocument, selectJsonLd, serializeJsonLd } from '../src/metadata-jsonld.js'
+import { createJsonLd, type JsonLdDocument, type JsonLdNode, selectJsonLd, serializeJsonLd } from '../src/metadata-jsonld.js'
 import { toUnhead } from '../src/metadata-unhead.js'
 import { JsonLd, MetadataHead } from '../src/react.js'
 import { defineSite } from '../src/site.js'
@@ -130,6 +130,12 @@ describe('createJsonLd', () => {
 
   test('rejects nodes without a type, unsafe URLs and invalid dates', () => {
     expect(() => createJsonLd({ ...home, jsonLd: { nodes: [{ '@type': ' ', name: 'x' }] } }, site)).toThrow('jsonLd.nodes[0] needs an @type')
+
+    // Untyped configs can leave @type out entirely.
+    const untyped: unknown = { name: 'x' }
+
+    expect(() => createJsonLd({ ...home, jsonLd: { nodes: [untyped as JsonLdNode] } }, site))
+      .toThrow('jsonLd.nodes[0] needs an @type')
 
     expect(() => createJsonLd({ ...home, jsonLd: { breadcrumbs: [{ href: 'javascript:alert(1)', name: 'x' }] } }, site))
       .toThrow('jsonLd.breadcrumbs[0].href must be an http or https URL')

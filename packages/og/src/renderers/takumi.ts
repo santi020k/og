@@ -27,7 +27,7 @@ export interface TakumiRendererOptions<T> {
   fonts: readonly TakumiFont[]
   /**
    * PNG, JPEG, WebP, GIF or SVG bytes by the `src` a template uses. Other sources are read as files
-   * inside the project root.
+   * inside the project root, so `/logo.png` and `logo.png` name the same file.
    */
   images?: Readonly<Record<string, Uint8Array>>
   /** Draw a fallback glyph instead of failing when no font covers a character. */
@@ -56,7 +56,8 @@ const readSource = async (
     throw new Error(`Takumi templates cannot download files. Supply image bytes with images: ${source}`)
   }
 
-  const file = resolveInside(root, source, 'Takumi template image')
+  // A root-relative src, as HTML templates write it, names a file from the project root.
+  const file = resolveInside(root, source.startsWith('/') ? `.${source}` : source, 'Takumi template image')
   const bytes = await readFile(file)
 
   // Takumi has no AVIF decoder. PNG keeps the pixels Sharp decoded.

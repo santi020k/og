@@ -234,6 +234,44 @@ describe('Vite', () => {
     expect(tagsIn(/<head>([\s\S]*)<\/head>/u.exec(html)?.[1] ?? '').filter(tag => !tag.includes('feed.xml'))).toEqual(expected)
   })
 
+  test('replaces the template JSON-LD when the page has its own', () => {
+    const transform = (jsonLd: boolean) => og({ head: { page: () => page, site: { ...site, jsonLd } } })
+      .transformIndexHtml.handler(`<!doctype html><html><head>
+        <script type="application/ld+json">{"@type":"WebSite"}</script>
+        <script type="module" src="/main.js"></script>
+      </head><body></body></html>`, { path: '/index.html' })
+
+    const scripts = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">/gu)].length
+
+    expect(scripts(transform(true))).toBe(1)
+
+    expect(transform(true)).not.toContain('{"@type":"WebSite"}')
+
+    expect(transform(true)).toContain('src="/main.js"')
+
+    expect(transform(false)).toContain('{"@type":"WebSite"}')
+  })
+
+  test('audits every build, including watch rebuilds', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'santi-og-vite-'))
+
+    roots.push(root)
+
+    await mkdir(path.join(root, 'dist'))
+
+    const plugin = og({ generate: false })
+    const logger = { error: () => undefined, info: () => undefined, warn: () => undefined }
+
+    plugin.configResolved({ build: { outDir: 'dist' }, command: 'build', logger, root })
+
+    for (let build = 0; build < 2; build += 1) {
+      await plugin.buildStart()
+
+      // An empty build fails the audit, so each rejection shows that the build was audited.
+      await expect(plugin.closeBundle.handler.call({})).rejects.toThrow()
+    }
+  })
+
   test('names the HTML entry that has no head', () => {
     const plugin = og({ head: { page: () => page, site } })
 
