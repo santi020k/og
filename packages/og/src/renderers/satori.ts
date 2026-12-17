@@ -16,12 +16,16 @@ const isHtmlNode = (value: unknown): value is SatoriNode => (
   typeof value === 'object' && value !== null && 'type' in value && 'props' in value
 )
 
+// satori-html copies a plain string one character at a time, which takes seconds with embedded images.
+const asTemplate = (value: string): TemplateStringsArray => Object.assign([value], { raw: [value] })
+
 /** Typed wrapper around satori-html whose upstream VNode type is structurally accepted by Satori. */
 export const html = (
   templates: string | TemplateStringsArray,
   ...expressions: unknown[]
 ): SatoriNode => {
-  const node: unknown = createHtml(templates, ...expressions)
+  const template = typeof templates === 'string' && !expressions.length ? asTemplate(templates) : templates
+  const node: unknown = createHtml(template, ...expressions)
 
   if (!isHtmlNode(node)) throw new TypeError('satori-html returned an invalid node.')
 
