@@ -225,10 +225,14 @@ const parseConcurrency = (value: string | undefined): number | 'auto' | undefine
 
 /** Example data for presets that draw more than a title and description. */
 const starterFields: Partial<Record<PresetVariant, string>> = {
+  bento: '      stats: [{ label: \'Pages\', value: \'128\' }, { label: \'Themes\', value: \'7\' }],\n',
+  chart: '      chart: [{ amount: 48, label: \'Before\' }, { amount: 12, label: \'After\' }],\n',
   code: '      code: { content: \'pnpm add my-project\', filename: \'Terminal\' },\n',
+  compare: '      compare: { after: { label: \'After\', value: \'12 s\' }, before: { label: \'Before\', value: \'48 s\' } },\n',
   event: '      event: { day: \'24\', location: \'Online\', month: \'Oct\', time: \'18:00 UTC\' },\n',
   profile: '      author: { name: \'Your name\' },\n',
   quote: '      author: { name: \'Your name\', role: \'Maintainer\' },\n',
+  release: '      release: { changes: [{ kind: \'Added\', text: \'Social cards\' }], version: \'1.0\' },\n',
   stats: '      stats: [{ label: \'Pages\', value: \'128\' }, { label: \'Cached\', value: \'99%\' }],\n'
 }
 

@@ -138,6 +138,56 @@ const presetFieldItems = [
   title: 'Build-time images, live workshop',
   event: { day: '24', month: 'Oct', time: '18:00 CET', location: 'Madrid' },
 }`
+  },
+  {
+    label: 'Release',
+    value: 'release',
+    code: `{
+  variant: 'release',
+  title: 'Search that finds it',
+  release: {
+    version: '3.2',
+    changes: [
+      { kind: 'Added', text: 'Filters for every list' },
+      { kind: 'Fixed', text: 'Accents in names' },
+    ],
+  },
+}`
+  },
+  {
+    label: 'Screenshot',
+    value: 'screenshot',
+    code: `{
+  variant: 'screenshot',
+  title: 'See the week at a glance',
+  image: 'public/dashboard.png',
+  address: 'app.example.com',
+}`
+  },
+  {
+    label: 'Compare',
+    value: 'compare',
+    code: `{
+  variant: 'compare',
+  title: 'Checkout in half the steps',
+  compare: {
+    before: { label: 'Before', value: '8 steps' },
+    after: { label: 'After', value: '4 steps', note: 'One page' },
+  },
+}`
+  },
+  {
+    label: 'Chart',
+    value: 'chart',
+    code: `{
+  variant: 'chart',
+  title: 'Where readers come from',
+  chart: [
+    { label: 'Search', amount: 48, value: '48%', highlight: true },
+    { label: 'Social', amount: 31, value: '31%' },
+    { label: 'Direct', amount: 21, value: '21%' },
+  ],
+}`
   }
 ].map(item => ({ ...item, language: 'javascript' }))
 
@@ -435,7 +485,7 @@ quality check --only santi-og`
         <section class="docs-intro">
           <p class="docs-lead">Use a complete preset for conventional social cards, share page data with portable metadata, connect Markdown or MDX directly, or keep full visual control with a custom renderer.</p>
           <div class="choice-grid">
-            <article><span>01 / Fastest</span><h3><a href="#presets">Preset config</a></h3><p>Ten layouts, seven themes, and your brand. No renderer file.</p></article>
+            <article><span>01 / Fastest</span><h3><a href="#presets">Preset config</a></h3><p>Sixteen layouts, seven themes, and your brand. No renderer file.</p></article>
             <article><span>02 / Every framework</span><h3><a href="#metadata">Shared metadata</a></h3><p>One page definition for the image, canonical URL, hreflang, Open Graph, X, HTML, and Next.js.</p></article>
             <article><span>03 / Full control</span><h3><a href="#custom-renderers">Custom renderer</a></h3><p>Sharp, Satori, workers, or an existing encoded image function.</p></article>
           </div>
@@ -465,7 +515,7 @@ quality check --only santi-og`
         <section id="presets">
           <span class="docs-section-number">{sectionNumber('presets')}</span>
           <h2>Visual presets</h2>
-          <p>Set <code>variant</code> for the whole site or on a single card. Every preset takes a title, description, badge, brand, author, and image. Some also draw their own data, such as code or figures.</p>
+          <p>Set <code>variant</code> for the whole site or on a single card. Every preset takes a title, badge, brand, and author. Many also take an image or their own data, such as code or figures.</p>
           <PresetGallery />
           <div class="docs-note"><strong>Actual package output.</strong><p>This site’s <code>og.config.mjs</code> renders every example on this page.</p></div>
           <h3>Card data by preset</h3>
@@ -476,14 +526,18 @@ quality check --only santi-og`
               <thead><tr><th>Field</th><th>Used by</th><th>Purpose</th></tr></thead>
               <tbody>
                 <tr><td><code>title</code></td><td>All</td><td>Required. Wraps into balanced lines and steps down in size to fit.</td></tr>
-                <tr><td><code>description</code></td><td>All but quote</td><td>Up to two lines under the title; one on stats.</td></tr>
-                <tr><td><code>badge</code></td><td>All but quote</td><td>Category above the title. Defaults to the preset’s label; an empty string hides it.</td></tr>
+                <tr><td><code>description</code></td><td>All but quote</td><td>Up to two lines under the title; one on stats, compare, chart, and a release with changes.</td></tr>
+                <tr><td><code>badge</code></td><td>All but quote</td><td>Category above the title. Defaults to the preset’s label; an empty string hides it. Compare, chart, bento, and poster have no default.</td></tr>
                 <tr><td><code>author</code></td><td>All</td><td><code>name</code>, optional <code>role</code> and <code>avatar</code>. Shown in the footer, or as the quote’s credit. Initials stand in for a missing portrait.</td></tr>
                 <tr><td><code>meta</code></td><td>All</td><td>Short footer details, such as a date and reading time.</td></tr>
-                <tr><td><code>image</code></td><td>All but quote and stats</td><td>Replaces the artwork. Fills the canvas on cover, and the portrait on profile. Code shows it only without a snippet.</td></tr>
+                <tr><td><code>image</code></td><td>Simple, article, docs, product, cover, code, profile, event, screenshot</td><td>Replaces the artwork. Fills the canvas on cover, the portrait on profile, and the window on screenshot. Code shows it only without a snippet.</td></tr>
                 <tr><td><code>code</code></td><td>Code</td><td>A string, or <code>content</code> with a <code>filename</code>. Up to about ten short lines stay readable.</td></tr>
-                <tr><td><code>stats</code></td><td>Stats</td><td>Up to four <code>value</code> and <code>label</code> pairs.</td></tr>
+                <tr><td><code>stats</code></td><td>Stats, bento</td><td>Up to four <code>value</code> and <code>label</code> pairs.</td></tr>
                 <tr><td><code>event</code></td><td>Event</td><td><code>day</code>, <code>month</code>, and optional <code>time</code> and <code>location</code>, written the way you want them shown.</td></tr>
+                <tr><td><code>release</code></td><td>Release</td><td><code>version</code> and up to four <code>changes</code>, each with <code>text</code> and an optional <code>kind</code>.</td></tr>
+                <tr><td><code>compare</code></td><td>Compare</td><td><code>before</code> and <code>after</code>, each with a <code>label</code>, a <code>value</code>, and an optional <code>note</code>.</td></tr>
+                <tr><td><code>chart</code></td><td>Chart</td><td>Up to five bars with a <code>label</code> and <code>amount</code>. <code>value</code> replaces the printed amount, and <code>highlight</code> picks the accented bars.</td></tr>
+                <tr><td><code>address</code></td><td>Screenshot</td><td>Text in the window’s bar. Defaults to the domain; an empty string hides it.</td></tr>
                 <tr><td><code>theme</code> / <code>accent</code> / <code>pattern</code></td><td>All</td><td>Card-level design overrides.</td></tr>
                 <tr><td><code>layout</code></td><td>Your layouts</td><td>Name of a project layout. It takes precedence over <code>variant</code>.</td></tr>
               </tbody>
@@ -504,7 +558,7 @@ quality check --only santi-og`
               <thead><tr><th>Option</th><th>Values</th><th>Purpose</th></tr></thead>
               <tbody>
                 <tr><td><code>theme</code></td><td>{themeNames.join(', ')}, or colors</td><td>Palette for every card. Defaults to midnight.</td></tr>
-                <tr><td><code>pattern</code></td><td>grid, dots, rings, none</td><td>Background texture. Each preset has its own default.</td></tr>
+                <tr><td><code>pattern</code></td><td>grid, dots, rings, beams, none</td><td>Background texture. Each preset has its own default.</td></tr>
                 <tr><td><code>labels</code></td><td>Text by variant</td><td>Translate or rename the default badges.</td></tr>
                 <tr><td><code>typography</code></td><td><code>file</code>, <code>family</code>, <code>code</code></td><td>Your typeface, and one for code windows.</td></tr>
               </tbody>

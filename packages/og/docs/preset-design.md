@@ -1,6 +1,6 @@
 # Preset design
 
-Ten presets share one frame: a brand header, measured copy, and a footer for the author and
+Sixteen presets share one frame: a brand header, measured copy, and a footer for the author and
 details. Type is sized for the small previews people see in feeds. Colors, fonts, names, domains,
 and assets stay in your config.
 
@@ -18,6 +18,12 @@ and assets stay in your config.
 | `quote` | A pull quote with its author | Testimonials, interviews, talks |
 | `profile` | A round portrait, or initials | Authors, speakers, team pages |
 | `event` | A calendar page | Meetups, webinars, release dates |
+| `release` | A version number beside up to four changes | Changelogs, version announcements |
+| `screenshot` | Your image in a tilted browser window, over a blurred copy of itself | Websites, apps, dashboards |
+| `compare` | Two figures side by side, the second on the accent color | Before and after, plans, migrations |
+| `chart` | Up to five horizontal bars | Reports, surveys, benchmarks |
+| `bento` | A title tile with smaller tiles for figures and the description | Feature summaries, overviews |
+| `poster` | One large title over light beams | Campaigns, talks, landing pages |
 
 Set `preset.variant` for the whole site and `data.variant` on single cards. To try one in a new
 project, run `santi-og init --preset code --theme ocean`.
@@ -28,14 +34,18 @@ Every preset requires a `title`. These fields are optional:
 
 | Field | Effect |
 | --- | --- |
-| `description` | Up to two lines under the title, or one on `stats`. `quote` does not show it. |
-| `badge` | Category above the title. It defaults to the preset's label. An empty string hides it. |
+| `description` | Up to two lines under the title, or one on `stats`, `compare`, `chart`, and a `release` with changes. `quote` does not show it. |
+| `badge` | Category above the title. It defaults to the preset's label. An empty string hides it. `compare`, `chart`, `bento`, and `poster` have no default. |
 | `author` | `name`, with optional `role` and `avatar`. Appears in the footer, or as the credit on `quote`. |
 | `meta` | Short footer details, such as `['Oct 24, 2026', '6 min read']`. |
-| `image` | Replaces the artwork. Fills the canvas on `cover` and the portrait on `profile`. |
+| `image` | Replaces the artwork. Fills the canvas on `cover`, the portrait on `profile`, and the window on `screenshot`. `quote`, `stats`, `release`, `compare`, `chart`, `bento`, and `poster` do not use it. |
 | `code` | A string, or `{ content, filename }`, for `code`. |
-| `stats` | Up to four `{ value, label }` pairs for `stats`. |
+| `stats` | Up to four `{ value, label }` pairs for `stats` and `bento`. |
 | `event` | `{ day, month, time, location }` for `event`. |
+| `release` | `{ version, changes }` for `release`. Each change has a `text` and an optional `kind`, such as `Added`. |
+| `compare` | `{ before, after }` for `compare`. Each side has a `label`, a `value`, and an optional `note`. |
+| `chart` | Up to five `{ label, amount }` bars for `chart`. `value` replaces the printed amount, and `highlight` picks the accented bars. The last bar is accented by default. |
+| `address` | Text in the `screenshot` window's bar. It defaults to the domain. An empty string hides it. |
 | `theme`, `accent`, `pattern` | Design overrides for this card. |
 | `layout` | Name of a [project layout](#add-your-own-layout). |
 
@@ -72,8 +82,9 @@ export default definePresetConfig({
 Dates are text, not `Date` objects. Output then never depends on the locale or time zone of the
 machine that builds it.
 
-`stats` without figures and `code` without a snippet fall back to a text layout, so a missing
-field never leaves a hole. An unknown `variant`, `theme`, or `layout` stops generation and lists
+A preset without its own data, such as `stats` without figures or `screenshot` without an image,
+falls back to a text layout, so a missing field never leaves a hole. Chart bars share a zero
+baseline, and a negative amount stops generation. An unknown `variant`, `theme`, or `layout` stops generation and lists
 the valid names.
 
 ## Themes
@@ -94,8 +105,9 @@ When you supply your own colors, check that `foreground` and `muted` are readabl
 `background` and `panel`. Text on the accent uses whichever of `background` and `foreground`
 contrasts more. That check reads hex colors and uses `background` for other formats.
 
-`pattern` sets the texture behind the copy: `grid`, `dots`, `rings`, or `none`. Each preset has its
-own default, which you can override for the site or a card.
+`pattern` sets the texture behind the copy: `grid`, `dots`, `rings`, `beams`, or `none`. Each preset
+has its own default, which you can override for the site or a card. `beams` takes its colors from
+a hex accent, and is fainter outside `poster` so the copy and artwork lead.
 
 Use `labels` to translate the default badges: `labels: { docs: 'Référence' }`.
 
