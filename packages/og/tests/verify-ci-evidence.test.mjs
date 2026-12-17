@@ -60,6 +60,14 @@ test('the command reports untrusted without failing when evidence cannot be conf
     }
 
     assert.equal(readFileSync(output, 'utf8'), 'trusted=false\ntrusted=false\n')
+
+    // RELEASE_SHA names the release commit, so a valid GITHUB_SHA must not be looked up instead.
+    const stdout = execFileSync(process.execPath, [script], {
+      env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'santi020k/og', GITHUB_SHA: sha, RELEASE_SHA: 'not-a-sha', GITHUB_TOKEN: 'token' },
+      stdio: 'pipe'
+    }).toString()
+
+    assert.match(stdout, /^No successful CI push run on main was found/u)
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
@@ -79,7 +87,8 @@ test('the release skips validation only for confirmed evidence', () => {
 
   assert.match(workflow, /name: Audit release dependencies\n {8}run: pnpm audit --audit-level moderate\n/u)
 
-  for (const step of ['Audit release dependencies', 'Publish package', 'Verify published package', 'Test registry package in consumers']) {
+  // Publishing is skipped only when this commit already published the version (see release-plan).
+  for (const step of ['Audit release dependencies', 'Verify published package', 'Test registry package in consumers']) {
     assert.doesNotMatch(workflow.split(`      - name: ${step}\n`)[1].split('      - name: ')[0], /\n {8}if:/u, step)
   }
 })

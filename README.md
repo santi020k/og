@@ -144,12 +144,13 @@ consumer homepage and fails unless each site scores exactly 100. Static consumer
 `santi-og audit` against their final HTML, images, route manifest, sitemap, robots policy, and
 redirects before deployment.
 
-Package releases are deliberate. Run the **Release** GitHub workflow with a version matching
-`packages/og/package.json`. Publishing uses npm trusted publishing through GitHub OIDC, without an
-npm token. Configure the package publisher for owner `santi020k`, repository `og`, workflow
-`release.yml`, and environment `release`, with direct publishing allowed. The workflow validates
-the repository unless the CI push run on `main` already succeeded for the same commit, publishes
-with npm provenance, verifies the registry result, and then rebuilds
+Package releases are automatic. To release, change the version in `packages/og/package.json` and
+merge it into `main`. Once CI passes on that merge commit, the **Release** workflow publishes the
+version if npm does not have it yet. Prerelease versions go to the `next` dist-tag. Commits that
+keep the version release nothing. Publishing uses npm trusted publishing through GitHub OIDC,
+without an npm token. Configure the package publisher for owner `santi020k`, repository `og`,
+workflow `release.yml`, and environment `release`, with direct publishing allowed. The workflow
+publishes with npm provenance, verifies the registry result, and then rebuilds
 registry-installed consumers before creating the matching Git tag and GitHub release. See
 the [release acceptance checklist](packages/og/docs/release-acceptance.md) for the complete gate.
 
