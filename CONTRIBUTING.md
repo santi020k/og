@@ -12,7 +12,7 @@ Keep renderers project-neutral. New behavior should include tests and documentat
 
 The package runtime remains Node.js 22.18+. Contributor tooling requires the newer patch release.
 TypeScript stays on 6.0 because the Astro checker and TypeScript lint tooling do not support 7.0.
-Keep Node types aligned with the oldest supported runtime. Satori 0.65 supports native ESM and
+Keep Node types aligned with the oldest supported runtime. Satori 0.66 supports native ESM and
 ships the patched compression dependency. Recheck the scoped overrides in `pnpm-workspace.yaml`
 when updating tooling. Workspace overrides do not apply to npm consumers.
 

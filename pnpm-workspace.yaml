@@ -16,20 +16,3 @@ overrides:
   miniflare>zod: 4.6.7
   # Commitprompt 1.1 bundles the 21.2 rule engine.
   '@santi020k/commitprompt@1.1.0>@commitlint/config-conventional': 21.2.4
-
-# New releases are exempt only at the versions locked for this upgrade.
-minimumReleaseAgeExclude:
-  - '@santi020k/theme-core@5.0.1'
-  - '@santi020k/theme@5.0.1'
-  - '@types/react@19.3.4'
-  - '@typescript-eslint/eslint-plugin@8.76.0'
-  - '@typescript-eslint/parser@8.76.0'
-  - '@typescript-eslint/project-service@8.76.0'
-  - '@typescript-eslint/scope-manager@8.76.0'
-  - '@typescript-eslint/tsconfig-utils@8.76.0'
-  - '@typescript-eslint/type-utils@8.76.0'
-  - '@typescript-eslint/types@8.76.0'
-  - '@typescript-eslint/typescript-estree@8.76.0'
-  - '@typescript-eslint/utils@8.76.0'
-  - '@typescript-eslint/visitor-keys@8.76.0'
-  - 'fontkit@3.1.1'
