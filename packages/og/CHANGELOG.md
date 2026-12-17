@@ -39,6 +39,9 @@
 - Update the project website to Lumen 6 and use the landscape logo on the site, icons and social cards.
 - Update Satori to 0.65, Fontkit to 3.1, Sharp to 0.35.6 and Inter to 5.3.2. The Satori adapter now
   uses native ESM and skips system font discovery when rasterizing outlined artwork.
+- Satori now adds padding to element sizes and paints absolutely positioned elements above static content.
+  [Check custom Satori templates](docs/migrating-existing-projects.md#check-custom-satori-templates)
+  before upgrading.
 - Accept valid AVIF images when downloading and reusing pinned preset assets. Reject mislabeled bytes.
 - Make repeated `santi-og upgrade` runs succeed without rewriting current manifests or catalogs.
 - Rebuild cached cards once and refresh versioned image URLs. See the
