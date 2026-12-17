@@ -28,8 +28,10 @@ const AUDIT_CONFIG_NAMES = [
 
 const toUnknown = (value: unknown): unknown => value
 
-/** Find the generation config named by the user, or the first conventional one in a directory. */
-/** Find the generation config, or return undefined when the project has none. */
+/**
+ * Find the generation config named by the user, or the first conventional one in a directory. Undefined when
+ * the project has none.
+ */
 export const locateConfig = async (requested: string | undefined, cwd = process.cwd()): Promise<string | undefined> => {
   const base = path.resolve(cwd, requested ?? '.')
 

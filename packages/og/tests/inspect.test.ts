@@ -474,6 +474,24 @@ describe('metadata inspector', () => {
       expect(result.score).toBe(0)
     })
 
+    test('reads the sitemaps of an index in the order it lists them', async () => {
+      const { fetcher } = site({
+        '/': page('/'),
+        '/a/': page('/a/'),
+        '/b/': page('/b/'),
+        '/robots.txt': `Sitemap: ${origin}/index.xml`,
+        '/index.xml': `<sitemapindex><sitemap><loc>${origin}/first.xml</loc></sitemap>
+          <sitemap><loc>${origin}/second.xml</loc></sitemap></sitemapindex>`,
+        '/first.xml': `<urlset><url><loc>${origin}/a/</loc></url></urlset>`,
+        '/second.xml': `<urlset><url><loc>${origin}/b/</loc></url></urlset>`
+      })
+
+      expect((await inspectSite(origin, { fetcher, limit: 1 })).sitemaps).toEqual([`${origin}/index.xml`, `${origin}/first.xml`])
+
+      expect((await inspectSite(origin, { fetcher })).sitemaps)
+        .toEqual([`${origin}/index.xml`, `${origin}/first.xml`, `${origin}/second.xml`])
+    })
+
     test('reads the pages of a site that redirects to another host', async () => {
       const www = 'https://www.example.com'
 

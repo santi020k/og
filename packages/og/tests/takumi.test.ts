@@ -80,6 +80,14 @@ describe('createTakumiRenderer', () => {
     expect(await centerOf(await render(image(`cover.${format}`)))).toEqual([255, 255, 255, 255])
   })
 
+  it('reads a root-relative src from the project root', async () => {
+    await mkdir(path.join(root, 'images'))
+
+    await writeFile(path.join(root, 'images/cover.png'), await solid('#0f0').png().toBuffer())
+
+    expect(await centerOf(await render(image('/images/cover.png')))).toEqual([0, 255, 0, 255])
+  })
+
   it('draws the new bytes when one renderer sees a changed file', async () => {
     const renderer = createTakumiRenderer<object>({ fonts, template: () => image('cover.png') })
 
@@ -130,7 +138,8 @@ describe('createTakumiRenderer', () => {
 
     await expect(renderer({ src: '../secret.png' }, project)).rejects.toThrow('must stay inside')
 
-    await expect(renderer({ src: path.join(root, 'secret.png') }, project)).rejects.toThrow('must stay inside')
+    // A path that starts with / is read from the project root, so a file system path cannot leave it either.
+    await expect(renderer({ src: path.join(root, 'secret.png') }, project)).rejects.toThrow('ENOENT')
 
     await expect(renderer({ src: 'missing.png' }, project)).rejects.toThrow('ENOENT')
   })

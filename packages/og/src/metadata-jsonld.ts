@@ -71,8 +71,9 @@ const imageNode = (image: NonNullable<ResolvedPageMetadata['image']>): JsonLdNod
 })
 
 const customNode = (node: JsonLdNode, index: number): JsonLdNode => {
-  const type = node['@type']
-  const types: readonly unknown[] = typeof type === 'string' ? [type] : type
+  // Untyped configs can leave @type out.
+  const type: unknown = node['@type']
+  const types: readonly unknown[] = Array.isArray(type) ? type : [type]
 
   if (!types.length || types.some(value => typeof value !== 'string' || !value.trim())) {
     throw new Error(`jsonLd.nodes[${String(index)}] needs an @type`)

@@ -95,9 +95,12 @@ const sitemapPages = async (
     // list other hosts, which belong to other sites.
     const ownOrigins = new Set([site.origin, source.url.origin])
 
-    for (const location of locations) {
-      if (index) pending.unshift(location)
-      else if (ownOrigins.has(new URL(location).origin) && pages.size < limit) pages.add(location)
+    // Read an index's sitemaps next, in the order it lists them.
+    if (index) pending.unshift(...locations)
+    else {
+      for (const location of locations) {
+        if (ownOrigins.has(new URL(location).origin) && pages.size < limit) pages.add(location)
+      }
     }
 
     // The first readable sitemap or index is the site's own; the fallbacks would only repeat it.

@@ -60,8 +60,10 @@ const attribute = (node: HeadChild, name: string): string | undefined => (
 )
 
 /** Tags in the template that the generated metadata replaces, so a page never has two answers. */
-const isReplaced = (node: HeadChild, tags: readonly MetadataTag[]): boolean => {
+const isReplaced = (node: HeadChild, tags: readonly MetadataTag[], jsonLd: boolean): boolean => {
   if (node.nodeName === 'title') return tags.some(tag => tag.tag === 'title')
+
+  if (node.nodeName === 'script') return jsonLd && attribute(node, 'type')?.toLowerCase() === 'application/ld+json'
 
   if (node.nodeName === 'meta') {
     const keys = [attribute(node, 'property'), attribute(node, 'name')].flatMap(key => key ? [key.toLowerCase()] : [])
@@ -82,24 +84,29 @@ const isElement = (node: DefaultTreeAdapterTypes.Node | undefined): node is Defa
   node !== undefined && 'tagName' in node
 )
 
-const injectHead = (html: string, tags: readonly MetadataTag[], markup: string, file: string): string => {
+const injectHead = (
+  html: string,
+  head: { jsonLd: boolean, markup: string, tags: readonly MetadataTag[] },
+  file: string
+): string => {
+  const { jsonLd, markup, tags } = head
   const document = parse(html, { sourceCodeLocationInfo: true })
   const root = document.childNodes.find(node => node.nodeName === 'html')
-  const head = isElement(root) ? root.childNodes.find(node => node.nodeName === 'head') : undefined
-  const location = isElement(head) ? head.sourceCodeLocation : undefined
+  const element = isElement(root) ? root.childNodes.find(node => node.nodeName === 'head') : undefined
+  const location = isElement(element) ? element.sourceCodeLocation : undefined
 
   // parse5 adds a head to every document. Only one written in the file has a start tag.
-  if (!isElement(head) || !location?.startTag) {
+  if (!isElement(element) || !location?.startTag) {
     throw new Error(`Cannot add metadata to ${file}, because it has no <head> element.`)
   }
 
   const insertAt = location.endTag?.startOffset ?? location.endOffset
 
   // Only the head's own tags give way. A <title> inside body SVG artwork is content.
-  const removals = head.childNodes.flatMap(node => {
+  const removals = element.childNodes.flatMap(node => {
     const range = 'sourceCodeLocation' in node ? node.sourceCodeLocation : undefined
 
-    if (!range || !isReplaced(node, tags)) return []
+    if (!range || !isReplaced(node, tags, jsonLd)) return []
 
     const whitespace = /^\s*/u.exec(html.slice(range.endOffset, insertAt))?.[0].length ?? 0
 
@@ -137,6 +144,9 @@ const og = (options: OgViteOptions = {}) => {
   return {
     // Builds with several environments start once for each, but the images only need one run.
     buildStart(): Promise<void> | undefined {
+      // Each build, including a watch rebuild, gets its own audit.
+      audited = false
+
       if (!config) return undefined
 
       generated ??= generateForIntegration(options.generate, config.root, config.logger, prefix)
@@ -174,7 +184,11 @@ const og = (options: OgViteOptions = {}) => {
         const tags = selectHeadTags(page, site, tagOptions)
         const markup = renderMetaTags(tags)
 
-        return injectHead(html, tags, jsonLd ? `${markup}\n${renderJsonLdScript(jsonLd)}` : markup, context.path)
+        return injectHead(html, {
+          jsonLd: jsonLd !== undefined,
+          markup: jsonLd ? `${markup}\n${renderJsonLdScript(jsonLd)}` : markup,
+          tags
+        }, context.path)
       },
       order: 'pre' as const
     }
