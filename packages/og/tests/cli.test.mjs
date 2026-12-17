@@ -63,11 +63,11 @@ test('init writes a working config for every preset and rejects unknown names', 
       assert.equal(generated.code, 0, generated.stderr)
     }
 
-    const preset = await run(process.execPath, [cli, 'init', '--preset', 'poster'], root)
+    const preset = await run(process.execPath, [cli, 'init', '--preset', 'billboard'], root)
 
     assert.equal(preset.code, 1)
 
-    assert.match(preset.stderr, /Unknown preset "poster"\. Use article, code/u)
+    assert.match(preset.stderr, /Unknown preset "billboard"\. Use article, bento/u)
 
     const theme = await run(process.execPath, [cli, 'init', '--theme', 'neon'], root)
 

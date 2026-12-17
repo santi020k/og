@@ -2,7 +2,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { codeLines, tokenizeLine } from '../src/preset-code.js'
-import { readableOn, resolveTheme } from '../src/preset-themes.js'
+import { readableOn, resolveTheme, shiftHue } from '../src/preset-themes.js'
 import {
   createPresetRenderer,
   type PresetCardData,
@@ -36,10 +36,13 @@ const copy = (svg: string): string[] => (
 
 const complete: PresetCardData = {
   author: { name: 'Ada Example', role: 'Engineer' },
+  chart: [{ amount: 48, label: 'Before', value: '48 s' }, { amount: 12, label: 'After', value: '12 s' }],
   code: { content: 'const answer = 42', filename: 'answer.js' },
+  compare: { after: { label: 'Now', note: 'Same pages', value: '12 s' }, before: { label: 'Then', value: '48 s' } },
   description: 'A description for every layout.',
   event: { day: '24', location: 'Madrid', month: 'Oct', time: '18:00' },
   meta: ['Oct 24', '5 min read'],
+  release: { changes: [{ kind: 'Added', text: 'Six presets' }], version: '2.0' },
   stats: [{ label: 'Pages', value: '1,953' }, { label: 'Cached', value: '99%' }],
   title: 'One card, every layout'
 }
@@ -90,9 +93,9 @@ describe('preset layouts', () => {
   })
 
   it('names the valid choices when a variant, layout, or theme is unknown', async () => {
-    const data = { title: 'Hello', variant: 'poster' } as unknown as PresetCardData
+    const data = { title: 'Hello', variant: 'billboard' } as unknown as PresetCardData
 
-    await expect(renderSvg(data)).rejects.toThrow(/Unknown preset variant "poster"\. Use article, code/u)
+    await expect(renderSvg(data)).rejects.toThrow(/Unknown preset variant "billboard"\. Use article, bento/u)
 
     await expect(renderSvg({ layout: 'pricing', title: 'Hello' })).rejects.toThrow('Unknown preset layout "pricing"')
 
@@ -174,6 +177,114 @@ describe('preset layouts', () => {
   })
 })
 
+describe('feature layouts', () => {
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+  it('lists up to four changes beside the version', async () => {
+    const changes = Array.from({ length: 5 }, (_, index) => ({ kind: 'Added', text: `Change ${index}` }))
+    const text = copy(await renderSvg({ release: { changes, version: '2.0' }, title: 'Release', variant: 'release' }))
+
+    expect(text).toEqual(expect.arrayContaining(['2.0', 'Added', 'Change 3']))
+
+    expect(text).not.toContain('Change 4')
+  })
+
+  it('shrinks a long version to its column', async () => {
+    const release = { version: '12.4.1-beta.3' }
+
+    expect(copy(await renderSvg({ release, title: 'Release', variant: 'release' }))).toContain('12.4.1-beta.3')
+  })
+
+  it('frames a screenshot with an address that can be changed or hidden', async () => {
+    const brand = { domain: 'example.com', name: 'Example' }
+    const card = { image: pixel, title: 'Website', variant: 'screenshot' } as const
+    const occurrences = (text: string[]) => text.filter(value => value === 'example.com').length
+
+    expect(occurrences(copy(await renderSvg(card, { brand })))).toBe(2)
+
+    expect(copy(await renderSvg({ ...card, address: 'example.com/docs' }, { brand }))).toContain('example.com/docs')
+
+    expect(occurrences(copy(await renderSvg({ ...card, address: '' }, { brand })))).toBe(1)
+  })
+
+  it('keeps the blurred screenshot backdrop bright to the edge', async () => {
+    const white = await sharp({ create: { background: '#ffffff', channels: 3, height: 63, width: 120 } }).png().toBuffer()
+    const image = `data:image/png;base64,${white.toString('base64')}`
+    const output = await createPresetRenderer()({ image, title: 'Edge', variant: 'screenshot' }, context('png'))
+    const { data, info } = await sharp(output as Buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const red = (x: number, y: number) => data[(y * info.width + x) * info.channels] ?? 0
+
+    expect(Math.abs(red(1199, 20) - red(1100, 20))).toBeLessThan(12)
+  })
+
+  it('draws both compared figures at one size', async () => {
+    const compare = { after: { label: 'After', value: '9 ms' }, before: { label: 'Before', value: '1,377 ms' } }
+    const svg = await renderSvg({ compare, title: 'Faster', variant: 'compare' })
+    const size = (value: string) => new RegExp(`font-size="([^"]+)"[^>]*>${value}<`, 'u').exec(svg)?.[1]
+
+    expect(size('9 ms')).toBeDefined()
+
+    expect(size('9 ms')).toBe(size('1,377 ms'))
+  })
+
+  it('scales bars from zero and highlights the last one unless told otherwise', async () => {
+    const chart = [{ amount: 50, label: 'A' }, { amount: 100, label: 'B' }, { amount: 0, label: 'C' }]
+    const pattern = /width="([\d.]+)" height="76" rx="[\d.]+" [^>]*opacity="([\d.]+)"/gu
+
+    const bars = (svg: string) => [...svg.matchAll(pattern)]
+      .map(match => [Number(match[1]), Number(match[2])] as const)
+
+    const [first, second, third] = bars(await renderSvg({ chart, title: 'Chart', variant: 'chart' }))
+
+    expect(first?.[0]).toBeCloseTo((second?.[0] ?? 0) / 2, 1)
+
+    expect(third).toEqual([0, 1])
+
+    const highlighted = chart.map(item => ({ ...item, highlight: item.label === 'A' }))
+
+    expect(bars(await renderSvg({ chart: highlighted, title: 'Chart', variant: 'chart' })).map(([, opacity]) => opacity))
+      .toEqual([1, 0.32, 0.32])
+  })
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects a chart amount of %s', async amount => {
+    await expect(renderSvg({ chart: [{ amount, label: 'A' }], title: 'Chart', variant: 'chart' }))
+      .rejects.toThrow('Preset chart amounts must be zero or more.')
+  })
+
+  it('arranges bento tiles for whichever data the card has', async () => {
+    const stats = Array.from({ length: 5 }, (_, index) => ({ label: `Label ${index}`, value: `${index}0` }))
+
+    for (const size of [[1200, 630], [1080, 1080]] as const) {
+      const text = copy(await renderSvg({ description: 'Details', stats, title: 'Bento', variant: 'bento' }, {}, size))
+
+      expect(text).toEqual(expect.arrayContaining(['Bento', 'Details', '00', '10', '20', '30']))
+
+      expect(text).not.toContain('40')
+    }
+
+    expect(copy(await renderSvg({ ...complete, variant: 'bento' })).filter(text => text === 'Ada Example')).toHaveLength(1)
+  })
+
+  it('moves the domain away from the beams on a poster', async () => {
+    const brand = { domain: 'example.com', name: 'Example' }
+    const domain = (svg: string) => Number(/y="([^"]+)"[^>]*>example\.com</u.exec(svg)?.[1])
+
+    expect(domain(await renderSvg({ title: 'Poster', variant: 'poster' }, { brand }))).toBeGreaterThan(500)
+
+    expect(domain(await renderSvg({ pattern: 'beams', title: 'Simple' }, { brand }))).toBeLessThan(120)
+  })
+
+  it('shows a badge on figure layouts only when a card sets one', async () => {
+    for (const variant of ['bento', 'chart', 'compare', 'poster'] as const) {
+      const plain = copy(await renderSvg({ title: 'Hello', variant }))
+
+      expect(copy(await renderSvg({ badge: 'New', title: 'Hello', variant }))).toEqual(expect.arrayContaining([...plain, 'NEW']))
+
+      expect(plain).not.toContain('NEW')
+    }
+  })
+})
+
 describe('project layouts', () => {
   it('receives measured drawing tools and the resolved theme', async () => {
     interface PricingCard extends PresetCardData {
@@ -236,6 +347,20 @@ describe('preset themes', () => {
     expect(resolveTheme({ accent: '#ff0000' }, 'ocean')).toEqual(presetThemes.ocean)
 
     expect(readableOn('purple', presetThemes.paper)).toBe(presetThemes.paper.background)
+  })
+})
+
+describe('hue shifts', () => {
+  it('turns hex colors and leaves grays and other formats alone', () => {
+    expect(shiftHue('#ff0000', 120)).toBe('#00ff00')
+
+    expect(shiftHue('#f00', -120)).toBe('#0000ff')
+
+    expect(shiftHue('#6d28d9', 360)).toBe('#6d28d9')
+
+    expect(shiftHue('#fafafa', 60)).toBe('#fafafa')
+
+    expect(shiftHue('purple', 60)).toBe('purple')
   })
 })
 

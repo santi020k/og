@@ -29,6 +29,17 @@ export interface CanvasCopy {
   title: string
 }
 
+/** Adjustments for built-in layouts with display-size titles. */
+export interface CanvasBlockOptions extends PresetCopyOptions {
+  leading?: number
+  tracking?: number
+}
+
+export interface CanvasBlock {
+  height: number
+  svg: string
+}
+
 interface CanvasOptions {
   accent: string
   code: LoadedFont
@@ -119,7 +130,8 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, theme
       text(label, { ...style, x: x + 38, y: y + 26 })
   }
 
-  const copy = (options: PresetCopyOptions): string => {
+  const block = (options: CanvasBlockOptions): CanvasBlock => {
+    const { leading = TITLE_LEADING, tracking = TITLE_TRACKING } = options
     const { bottom, maximumDescriptionLines = 2, maximumTitleLines = 3, position = 'center', top, width, x } = options
     const available = bottom - top
 
@@ -134,7 +146,7 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, theme
 
     const wrapTitle = (size: number, maximumLines: number) => wrap(cardCopy.title, {
       balance: true,
-      letterSpacing: size * TITLE_TRACKING,
+      letterSpacing: size * tracking,
       maximumLines,
       maximumWidth: width,
       size,
@@ -146,7 +158,7 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, theme
     let size = 0
     let titleLines: string[] = []
 
-    const copyHeight = () => badgeHeight + titleLines.length * size * TITLE_LEADING +
+    const copyHeight = () => badgeHeight + titleLines.length * size * leading +
       (descriptionLines.length ? 24 + descriptionLines.length * DESCRIPTION_LEADING : 0)
 
     for (const candidate of options.sizes ?? [68, 60, 54, 48]) {
@@ -179,15 +191,15 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, theme
 
     for (const [index, value] of titleLines.entries()) {
       parts.push(text(value, {
-        letterSpacing: size * TITLE_TRACKING,
+        letterSpacing: size * tracking,
         size,
         weight: 750,
         x,
-        y: y + size * 0.86 + index * size * TITLE_LEADING
+        y: y + size * 0.86 + index * size * leading
       }))
     }
 
-    y += titleLines.length * size * TITLE_LEADING + 24
+    y += titleLines.length * size * leading + 24
 
     for (const [index, value] of descriptionLines.entries()) {
       parts.push(text(value, {
@@ -198,10 +210,14 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, theme
       }))
     }
 
-    return parts.join('')
+    return { height, svg: parts.join('') }
   }
 
+  const copy = (options: PresetCopyOptions): string => block(options).svg
+
   return {
+    /** Copy with its measured height, so a layout can place content right below it. */
+    block,
     copy,
     /** Embed only the faces that were drawn. Call after rendering the layout. */
     css: () => `${font.css}${usesCode ? code.css : ''}`,

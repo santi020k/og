@@ -1,125 +1,30 @@
 import { articleArt, avatarArt, codeArt, docsArt, eventArt, type PresetArt, productArt, profileArt } from './preset-art.js'
-import { CONTENT_TOP, escapeXml, MARGIN, type PresetCanvas, round } from './preset-canvas.js'
-import type { PresetTheme } from './preset-themes.js'
-import type {
-  PresetBrand,
-  PresetCardData,
-  PresetImagePresentation,
-  PresetPattern,
-  PresetVariant
-} from './preset-types.js'
-
-const SLOT = { height: 352, width: 350, x: 778, y: 156 } as const
-const COLUMN = 640
-/** Extra height from which artwork stacks above the copy instead of beside it. */
-const STACK_FROM = 380
-const STACKED_COPY = 400
-const FOOTER_HEIGHT = 98
-const DETAILED_FOOTER_HEIGHT = 118
-
-export interface LayoutScene {
-  accent: string
-  avatar: string | undefined
-  brand: PresetBrand
-  canvas: PresetCanvas
-  data: PresetCardData
-  domain: string | undefined
-  height: number
-  image: string | undefined
-  logo: string | undefined
-  /** The header sits on a full-bleed backdrop and needs the strongest text color. */
-  onImage: boolean
-  presentation: Required<PresetImagePresentation>
-  /** A custom decoration replaces the artwork while keeping its column free. */
-  suppressArt: boolean
-  theme: PresetTheme
-  width: number
-}
-
-interface PlacedArt extends PresetArt {
-  /** Distance from the canvas's left edge at the default aspect ratio. */
-  x: number
-  y: number
-}
-
-const fullSizes = (scene: LayoutScene): readonly number[] => (
-  scene.height > 900 ? [116, 104, 92, 80, 68, 60] : [92, 80, 72, 64, 56]
-)
-
-const footerDetails = (data: PresetCardData, creditsAuthor = false): string[] => [
-  creditsAuthor ? undefined : data.author?.role,
-  ...(data.meta ?? [data.event?.location])
-].filter((value): value is string => Boolean(value))
-
-const contentBottom = (scene: LayoutScene): number => (
-  scene.height - (scene.data.author || footerDetails(scene.data).length ? DETAILED_FOOTER_HEIGHT : FOOTER_HEIGHT)
-)
-
-const fullCopy = (scene: LayoutScene): string => scene.canvas.copy({
-  bottom: contentBottom(scene),
-  sizes: fullSizes(scene),
-  top: CONTENT_TOP,
-  width: scene.width - MARGIN * 2 - 60,
-  x: MARGIN
-})
-
-/** Copy beside artwork on wide canvases, below it on square and portrait ones. */
-const splitLayout = (scene: LayoutScene, art: PlacedArt, column = COLUMN, sizes?: readonly number[]): string => {
-  const extraHeight = scene.height - 630
-  const bottom = contentBottom(scene)
-
-  if (extraHeight >= STACK_FROM) {
-    const copyTop = bottom - STACKED_COPY
-    const scale = round(Math.min((scene.width - MARGIN * 2) / art.width, (copyTop - 40 - CONTENT_TOP) / art.height))
-
-    const visual = scene.suppressArt ?
-      '' :
-      `<g transform="translate(${MARGIN} ${CONTENT_TOP}) scale(${scale})">${art.svg}</g>`
-
-    return visual + scene.canvas.copy({
-      bottom,
-      position: 'bottom',
-      sizes: [80, 72, 64, 56, 48],
-      top: copyTop,
-      width: scene.width - MARGIN * 2,
-      x: MARGIN
-    })
-  }
-
-  const x = round(art.x + scene.width - 1200)
-  const y = round(art.y + extraHeight / 2)
-  const visual = scene.suppressArt ? '' : `<g transform="translate(${x} ${y})">${art.svg}</g>`
-
-  return visual + scene.canvas.copy({
-    bottom,
-    top: CONTENT_TOP,
-    width: column + scene.width - 1200,
-    x: MARGIN,
-    ...(sizes ? { sizes } : {})
-  })
-}
-
-const centered = (art: PresetArt, x: number): PlacedArt => ({
-  ...art,
-  x,
-  // Tall artwork stays clear of the header and may run off the bottom edge instead.
-  y: round(Math.max(CONTENT_TOP, SLOT.y + (SLOT.height - art.height) / 2))
-})
-
-/** The shared visual slot. Its coordinates are public, because custom decorations align to them. */
-const imageArt = (scene: LayoutScene, image: string): PlacedArt => {
-  const { background, fit, padding } = scene.presentation
-  const size = { height: SLOT.height - padding * 2, width: SLOT.width - padding * 2 }
-  const frame = `x="${SLOT.x}" y="${SLOT.y}" width="${SLOT.width}" height="${SLOT.height}" rx="40"`
-
-  return {
-    ...SLOT,
-    svg: `<g transform="translate(${-SLOT.x} ${-SLOT.y})"><clipPath id="visual"><rect ${frame}/></clipPath>` +
-      `<g clip-path="url(#visual)"><rect ${frame} fill="${escapeXml(background)}"/>` +
-      `<image href="${escapeXml(image)}" x="${SLOT.x + padding}" y="${SLOT.y + padding}" width="${size.width}" height="${size.height}" preserveAspectRatio="xMidYMid ${fit === 'contain' ? 'meet' : 'slice'}"/></g>` +
-      `<rect ${frame} fill="none" stroke="${escapeXml(scene.theme.foreground)}" stroke-opacity="0.16"/></g>`
-  }
-}
+import { CONTENT_TOP, escapeXml, MARGIN, round } from './preset-canvas.js'
+import {
+  bentoLayout,
+  chartLayout,
+  compareLayout,
+  posterLayout,
+  releaseLayout,
+  SCREENSHOT_COLUMN,
+  screenshotBackdrop,
+  screenshotLayout
+} from './preset-features.js'
+import {
+  centered,
+  contentBottom,
+  FOOTER_HEIGHT,
+  type FooterOptions,
+  fullCopy,
+  imageArt,
+  isStacked,
+  type LayoutScene,
+  SLOT,
+  splitLayout,
+  STACKED_COPY
+} from './preset-frame.js'
+import { shiftHue } from './preset-themes.js'
+import type { PresetPattern, PresetVariant } from './preset-types.js'
 
 const statsLayout = (scene: LayoutScene): string => {
   const stats = scene.data.stats?.slice(0, 4) ?? []
@@ -258,25 +163,20 @@ const codeLayout = (scene: LayoutScene): string => {
 
   if (!code) return scene.image ? splitLayout(scene, imageArt(scene, scene.image)) : fullCopy(scene)
 
-  const stacked = scene.height - 630 >= STACK_FROM
-
-  const bounds = stacked ?
+  const bounds = isStacked(scene) ?
     { height: contentBottom(scene) - STACKED_COPY - 40 - CONTENT_TOP, width: 1056 } :
     { height: 408, width: 560 }
 
   return splitLayout(scene, centered(codeArt(scene, code, bounds), 568), 450, [56, 50, 44, 38])
 }
 
-export interface FooterOptions {
-  /** The layout credits the author itself, so the footer leaves them out. */
-  creditsAuthor?: boolean
-  /** No artwork reaches the bottom edge, so the footer can use the full width. */
-  wide?: boolean
-}
-
 interface BuiltInLayout {
   backdrop?: (scene: LayoutScene) => string
-  footer?: FooterOptions
+  /** False when the layout draws its own footer. */
+  footer?: FooterOptions | false
+  /** False when the layout draws its own header. */
+  header?: false
+  /** Default badge. Empty for layouts whose content needs the space. */
   label: string
   pattern: PresetPattern
   render: (scene: LayoutScene) => string
@@ -293,10 +193,14 @@ const illustrated = (art: (scene: LayoutScene) => PresetArt, x: number, column?:
 
 export const builtInLayouts: Readonly<Record<PresetVariant, BuiltInLayout>> = {
   article: { label: 'Article', pattern: 'none', render: illustrated(articleArt, 766) },
+  bento: { footer: false, header: false, label: '', pattern: 'none', render: bentoLayout },
+  chart: { footer: { quiet: true, wide: true }, label: '', pattern: 'none', render: chartLayout },
   code: { label: 'Code', pattern: 'dots', render: codeLayout },
+  compare: { footer: { quiet: true, wide: true }, label: '', pattern: 'none', render: compareLayout },
   cover: { backdrop: coverBackdrop, footer: { wide: true }, label: 'Featured', pattern: 'none', render: coverLayout },
   docs: { label: 'Documentation', pattern: 'grid', render: illustrated(docsArt, 752, 620) },
   event: { label: 'Event', pattern: 'none', render: illustrated(scene => eventArt(scene, scene.data.event), SLOT.x) },
+  poster: { footer: { domain: true, wide: true }, label: '', pattern: 'beams', render: posterLayout },
   product: { label: 'Product', pattern: 'none', render: illustrated(productArt, 752) },
   profile: {
     label: 'Profile',
@@ -307,6 +211,14 @@ export const builtInLayouts: Readonly<Record<PresetVariant, BuiltInLayout>> = {
     )
   },
   quote: { footer: { creditsAuthor: true, wide: true }, label: 'Quote', pattern: 'dots', render: quoteLayout },
+  release: { label: 'Release', pattern: 'none', render: releaseLayout },
+  screenshot: {
+    backdrop: screenshotBackdrop,
+    footer: { column: SCREENSHOT_COLUMN },
+    label: 'Website',
+    pattern: 'none',
+    render: screenshotLayout
+  },
   simple: {
     label: 'Open Graph',
     pattern: 'rings',
@@ -315,13 +227,45 @@ export const builtInLayouts: Readonly<Record<PresetVariant, BuiltInLayout>> = {
   stats: { footer: { wide: true }, label: 'By the numbers', pattern: 'grid', render: statsLayout }
 }
 
-export const renderPattern = (scene: LayoutScene, pattern: PresetPattern): string => {
+const BEAM_WIDTH = 48
+
+/** Light behind fluted glass. Elsewhere than on a poster it stays faint, so copy and artwork lead. */
+const beamsPattern = (scene: LayoutScene, strong: boolean): string => {
+  const { accent, theme } = scene
+  const width = round(scene.width)
+  const height = round(scene.height)
+  const background = escapeXml(theme.background)
+  const foreground = escapeXml(theme.foreground)
+  const size = Math.min(scene.width, scene.height * 1.6)
+
+  const lights = [
+    { color: shiftHue(accent, -35), radius: 0.36, x: 0.42, y: -0.06 },
+    { color: accent, radius: 0.44, x: 0.72, y: 0.08 },
+    { color: shiftHue(accent, 60), radius: 0.32, x: 0.96, y: 0.5 }
+  ].map(({ color, radius, x, y }, index) => (
+    `<radialGradient id="beam-${index}"><stop stop-color="${escapeXml(color)}"/><stop offset="0.45" stop-color="${escapeXml(color)}" stop-opacity="0.72"/><stop offset="1" stop-color="${escapeXml(color)}" stop-opacity="0"/></radialGradient>` +
+    `<circle cx="${round(scene.width * x)}" cy="${round(scene.height * y)}" r="${round(size * radius)}" fill="url(#beam-${index})"/>`
+  )).join('')
+
+  const cover = (fill: string) => `<rect width="${width}" height="${height}" fill="url(#${fill})"/>`
+
+  return `<g opacity="${strong ? 1 : 0.4}">${lights}` +
+    `<linearGradient id="flute"><stop stop-color="${background}" stop-opacity="0.62"/><stop offset="0.7" stop-color="${background}" stop-opacity="0"/><stop offset="0.71" stop-color="${foreground}" stop-opacity="0"/><stop offset="0.96" stop-color="${foreground}" stop-opacity="0.16"/><stop offset="1" stop-color="${background}" stop-opacity="0.62"/></linearGradient>` +
+    `<pattern id="texture" width="${BEAM_WIDTH}" height="${height}" patternUnits="userSpaceOnUse"><rect width="${BEAM_WIDTH}" height="${height}" fill="url(#flute)"/></pattern>` +
+    `${cover('texture')}</g>` +
+    `<linearGradient id="fade" x2="0" y2="1"><stop offset="0.1" stop-color="${background}" stop-opacity="0"/><stop offset="0.78" stop-color="${background}"/></linearGradient>` +
+    cover('fade')
+}
+
+export const renderPattern = (scene: LayoutScene, pattern: PresetPattern, strong = false): string => {
   const { accent, theme } = scene
   const width = round(scene.width)
   const height = round(scene.height)
   const foreground = escapeXml(theme.foreground)
 
   if (pattern === 'none') return ''
+
+  if (pattern === 'beams') return beamsPattern(scene, strong)
 
   if (pattern === 'rings') {
     const rings = [150, 250, 360, 480, 610].map((radius, index) => (
@@ -339,59 +283,4 @@ export const renderPattern = (scene: LayoutScene, pattern: PresetPattern): strin
   return `${tile}<radialGradient id="fade" cx="100%" cy="0%" r="105%"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>` +
     `<mask id="reveal"><rect width="${width}" height="${height}" fill="url(#fade)"/></mask>` +
     `<rect width="${width}" height="${height}" fill="url(#texture)" mask="url(#reveal)"/>`
-}
-
-export const renderHeader = (scene: LayoutScene): string => {
-  const { accent, brand, canvas, domain, logo, theme, width } = scene
-  const name = { letterSpacing: -0.3, size: 27, weight: 650 }
-
-  const mark = logo ?
-    `<image href="${escapeXml(logo)}" x="${MARGIN}" y="62" width="42" height="42" preserveAspectRatio="xMidYMid meet"/>` :
-    `<g transform="translate(${MARGIN} 62)">${avatarArt({ accent, canvas, theme }, { id: 'mark', image: undefined, name: Array.from(brand.name.trim())[0] ?? '', size: 42 })}</g>`
-
-  return mark +
-    canvas.text(canvas.line(brand.name, { ...name, maximumWidth: domain ? width - 560 : width - 210 }), {
-      ...name, x: 128, y: 92.5
-    }) +
-    (domain ?
-      canvas.text(canvas.line(domain, { maximumWidth: 330, size: 22 }), { align: 'right', color: scene.onImage ? theme.foreground : theme.muted, size: 22, x: width - MARGIN, y: 91 }) :
-      '')
-}
-
-/** Author and details, or a short accent when the card has neither. */
-export const renderFooter = (
-  scene: LayoutScene,
-  { creditsAuthor = false, wide = false }: FooterOptions = {}
-): string => {
-  const { canvas, data, theme } = scene
-  const author = creditsAuthor ? undefined : data.author
-  const baseline = round(scene.height - 54)
-  const details = footerDetails(data, creditsAuthor)
-
-  // The credit already closes the card, so it needs no accent of its own.
-  if (creditsAuthor && data.author && !details.length) return ''
-
-  if (!author && !details.length) {
-    return `<rect x="${MARGIN}" y="${round(scene.height - 58)}" width="64" height="8" rx="4" fill="${escapeXml(scene.accent)}"/>`
-  }
-
-  // The artwork can reach the bottom edge, so the footer keeps to the copy column.
-  const maximumWidth = wide || scene.height - 630 >= STACK_FROM ? scene.width - MARGIN * 2 : COLUMN
-  let x = MARGIN
-  let output = ''
-
-  if (author) {
-    const name = { size: 23, weight: 650 }
-    const nameWidth = details.length ? maximumWidth * 0.5 : maximumWidth - 56
-    const label = canvas.line(author.name, { ...name, maximumWidth: nameWidth })
-
-    output += `<g transform="translate(${x} ${baseline - 29})">${avatarArt(scene, { id: 'avatar', image: scene.avatar, name: author.name, size: 42 })}</g>` +
-      canvas.text(label, { ...name, x: x + 56, y: baseline })
-
-    x += 56 + canvas.measure(label, name) + 18
-  }
-
-  return output + canvas.text(canvas.line(details.join('  ·  '), { maximumWidth: MARGIN + maximumWidth - x, size: 22 }), {
-    color: theme.muted, size: 22, x, y: baseline
-  })
 }

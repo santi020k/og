@@ -28,7 +28,7 @@
 </p>
 
 Use `@santi020k/og` with Astro, Next.js, plain Node.js, monorepos, Markdown collections, CMS data,
-or a static array. Start with one of ten presets and seven themes, then add your content and brand. The package handles rendering, output paths, content-aware caching, bounded
+or a static array. Start with one of sixteen presets and seven themes, then add your content and brand. The package handles rendering, output paths, content-aware caching, bounded
 concurrency, safe cleanup, encoding, and CI verification. A custom Sharp or Satori renderer remains
 available when a project needs a unique composition. Framework-neutral metadata helpers reuse the
 same page definition for canonical, Open Graph, X, robots, plain HTML, and Next.js metadata.
@@ -74,6 +74,8 @@ runs both checks on every build.
 | ![Article preset](apps/web/public/og/presets/article.webp) | ![Code preset](apps/web/public/og/presets/code.webp) |
 | **Cover** | **Stats** |
 | ![Cover preset](apps/web/public/og/presets/cover.webp) | ![Stats preset](apps/web/public/og/presets/stats.webp) |
+| **Release** | **Poster** |
+| ![Release preset](apps/web/public/og/presets/release.webp) | ![Poster preset](apps/web/public/og/presets/poster.webp) |
 
 See every preset, theme, and size rendered with real package output in the
 [live gallery](https://og.santi020k.com/#examples), then open the

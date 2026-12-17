@@ -83,18 +83,53 @@ export const resolveTheme = (...inputs: readonly (PresetThemeInput | undefined)[
   return theme
 }
 
-const luminance = (color: string): number | undefined => {
+/** Red, green and blue from 0 to 1. Only hex colors can be read. */
+const parseHex = (color: string): number[] | undefined => {
   const match = /^#(?:([\da-f]{3})|([\da-f]{6}))$/iu.exec(color.trim())
 
   if (!match) return undefined
 
   const digits = match[2] ?? (match[1] ?? '').replaceAll(/./gu, '$&$&')
 
-  const [red = 0, green = 0, blue = 0] = [0, 2, 4].map(start => {
-    const channel = Number.parseInt(digits.slice(start, start + 2), 16) / 255
+  return [0, 2, 4].map(start => Number.parseInt(digits.slice(start, start + 2), 16) / 255)
+}
 
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-  })
+/** Turn a hex color around the color wheel. Other formats and grays stay as they are. */
+export const shiftHue = (color: string, degrees: number): string => {
+  const channels = parseHex(color)
+
+  if (!channels) return color
+
+  const [red = 0, green = 0, blue = 0] = channels
+  const high = Math.max(...channels)
+  const low = Math.min(...channels)
+  const range = high - low
+
+  if (!range) return color
+
+  let sector = 4 + (red - green) / range
+
+  if (high === red) sector = (green - blue) / range
+  else if (high === green) sector = 2 + (blue - red) / range
+
+  const hue = (sector * 60 + degrees + 720) % 360
+
+  return `#${[5, 3, 1].map(offset => {
+    const position = (offset + hue / 60) % 6
+    const channel = high - range * Math.max(0, Math.min(position, 4 - position, 1))
+
+    return Math.round(channel * 255).toString(16).padStart(2, '0')
+  }).join('')}`
+}
+
+const luminance = (color: string): number | undefined => {
+  const channels = parseHex(color)
+
+  if (!channels) return undefined
+
+  const [red = 0, green = 0, blue = 0] = channels.map(channel => (
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  ))
 
   return red * 0.2126 + green * 0.7152 + blue * 0.0722
 }

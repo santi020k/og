@@ -6,6 +6,8 @@
   and new artwork. Cards regenerate once with preset version 8.
 - Add `cover`, `code`, `stats`, `quote`, `profile` and `event` presets, and optional `author`,
   `meta`, `code`, `stats` and `event` card data.
+- Add `release`, `screenshot`, `compare`, `chart`, `bento` and `poster` presets, with `release`,
+  `address`, `compare` and `chart` card data, and a `beams` background pattern.
 - Add seven named themes, per-card `theme`, background `pattern` and translated `labels`.
 - Add project layouts with `preset.layouts` and measured text tools. Export `presetThemes` and
   `presetVariants`.

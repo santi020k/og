@@ -6,19 +6,25 @@ import type { PresetTypographyOptions } from './typography.js'
 
 export const presetVariants = [
   'article',
+  'bento',
+  'chart',
   'code',
+  'compare',
   'cover',
   'docs',
   'event',
+  'poster',
   'product',
   'profile',
   'quote',
+  'release',
+  'screenshot',
   'simple',
   'stats'
 ] as const
 
 export type PresetVariant = (typeof presetVariants)[number]
-export type PresetPattern = 'dots' | 'grid' | 'none' | 'rings'
+export type PresetPattern = 'beams' | 'dots' | 'grid' | 'none' | 'rings'
 
 export type PresetImage = PresetRemoteImage | string
 export type PresetImageFit = 'contain' | 'cover'
@@ -64,15 +70,55 @@ export interface PresetStat {
   value: string
 }
 
+export interface PresetBar {
+  /** Length of the bar relative to the others. Must be zero or more. */
+  amount: number
+  /** Draw this bar in the accent color. Defaults to the last bar when none is highlighted. */
+  highlight?: boolean
+  label: string
+  /** Preformatted figure beside the bar, such as "479 ms". Defaults to the amount. */
+  value?: string
+}
+
+export interface PresetComparisonSide {
+  label: string
+  /** Short context under the figure. */
+  note?: string
+  value: string
+}
+
+export interface PresetComparison {
+  after: PresetComparisonSide
+  before: PresetComparisonSide
+}
+
+export interface PresetChange {
+  /** Short category, such as "Added" or "Fixed". */
+  kind?: string
+  text: string
+}
+
+export interface PresetRelease {
+  /** Up to four changes, one line each. */
+  changes?: readonly PresetChange[]
+  version: string
+}
+
 export interface PresetCardData {
   accent?: string
+  /** Address shown in the screenshot preset's window. Defaults to the domain. An empty string hides it. */
+  address?: string
   /** Person shown in the footer, or credited by the quote preset. */
   author?: PresetAuthor
   /** Category above the title. An empty string hides it. */
   badge?: string
   brand?: Partial<PresetBrand>
+  /** Up to five bars shown by the chart preset. */
+  chart?: readonly PresetBar[]
   /** Source shown by the code preset. */
   code?: PresetCode | string
+  /** Two figures shown side by side by the compare preset. */
+  compare?: PresetComparison
   description?: string
   domain?: string
   /** Date shown by the event preset. */
@@ -85,7 +131,9 @@ export interface PresetCardData {
   /** Short footer details, such as a date and reading time. */
   meta?: readonly string[]
   pattern?: PresetPattern
-  /** Up to four figures shown by the stats preset. */
+  /** Version and changes shown by the release preset. */
+  release?: PresetRelease
+  /** Up to four figures shown by the stats and bento presets. */
   stats?: readonly PresetStat[]
   /** Named palette, or colors layered over the configured theme. */
   theme?: PresetThemeInput

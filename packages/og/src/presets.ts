@@ -6,13 +6,8 @@ import sharp from 'sharp'
 import { createSharpRenderer } from './renderers/sharp.js'
 import { defineConfig } from './config.js'
 import { createCanvas, escapeXml, round } from './preset-canvas.js'
-import {
-  builtInLayouts,
-  type LayoutScene,
-  renderFooter,
-  renderHeader,
-  renderPattern
-} from './preset-layouts.js'
+import { type FooterOptions, type LayoutScene, renderFooter, renderHeader } from './preset-frame.js'
+import { builtInLayouts, renderPattern } from './preset-layouts.js'
 import { markPresetRenderer } from './preset-marker.js'
 import { readableOn, resolveTheme } from './preset-themes.js'
 import type {
@@ -207,16 +202,17 @@ const renderPresetSvg = async <T extends PresetCardData>(
   const width = round(context.width / scale)
   const height = round(context.height / scale)
 
-  const canvas = createCanvas({
-    accent,
+  const paint: LayoutScene['paint'] = colors => createCanvas({
+    ...colors,
     code,
     copy: { badge, description: data.description, title: data.title },
     font,
-    format: context.format,
-    theme
+    format: context.format
   })
 
+  const canvas = paint({ accent, theme })
   const decoration = custom ? undefined : await options.decoration?.(data, context, { accent, theme })
+  const pattern = data.pattern ?? options.pattern ?? custom?.pattern ?? (custom ? 'none' : builtIn.pattern)
 
   const scene: LayoutScene = {
     accent,
@@ -228,14 +224,17 @@ const renderPresetSvg = async <T extends PresetCardData>(
     height,
     image,
     logo,
-    onImage: !custom && variant === 'cover',
+    onImage: pattern === 'beams' || (!custom && (variant === 'cover' || (variant === 'screenshot' && image !== undefined))),
+    paint,
     presentation: resolvePresentation(data, options, theme.panel),
     suppressArt: decoration !== undefined,
     theme,
     width
   }
 
-  const pattern = data.pattern ?? options.pattern ?? custom?.pattern ?? (custom ? 'none' : builtIn.pattern)
+  const customFooter: FooterOptions | false = custom?.footer === false ? false : { wide: true }
+  const footer = custom ? customFooter : builtIn.footer ?? {}
+  const header = (custom ?? builtIn).header !== false
 
   const content = custom ?
     await custom.render({
@@ -257,10 +256,10 @@ const renderPresetSvg = async <T extends PresetCardData>(
   const body = [
     custom ? '' : builtIn.backdrop?.(scene) ?? '',
     // Rings sit where artwork goes, so they only accompany copy on its own.
-    pattern === 'rings' && !custom && image ? '' : renderPattern(scene, pattern),
+    pattern === 'rings' && !custom && image ? '' : renderPattern(scene, pattern, !custom && variant === 'poster'),
     content,
-    custom?.header === false ? '' : renderHeader(scene),
-    custom?.footer === false ? '' : renderFooter(scene, custom ? { wide: true } : builtIn.footer)
+    header ? renderHeader(footer && footer.domain ? { ...scene, domain: undefined } : scene) : '',
+    footer ? renderFooter(scene, footer) : ''
   ].join('')
 
   const background = escapeXml(theme.background)
@@ -345,9 +344,13 @@ export {
 } from './preset-themes.js'
 export {
   type PresetAuthor,
+  type PresetBar,
   type PresetBrand,
   type PresetCardData,
+  type PresetChange,
   type PresetCode,
+  type PresetComparison,
+  type PresetComparisonSide,
   type PresetConfig,
   type PresetCopyOptions,
   type PresetDecorationContext,
@@ -360,6 +363,7 @@ export {
   type PresetLayoutDefinition,
   type PresetLayoutRenderer,
   type PresetPattern,
+  type PresetRelease,
   type PresetRendererOptions,
   type PresetStat,
   type PresetTextOptions,

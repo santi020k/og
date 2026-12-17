@@ -121,6 +121,89 @@ export const presetExamples = [
       title: 'Build-time images, live workshop',
       variant: 'event'
     }
+  },
+  {
+    description: 'A version number and up to four changes for changelogs and announcements.',
+    label: 'Release',
+    data: {
+      release: {
+        changes: [
+          { kind: 'Added', text: 'Filters for every list' },
+          { kind: 'Faster', text: 'Results while you type' },
+          { kind: 'Fixed', text: 'Accents in names' }
+        ],
+        version: '3.2'
+      },
+      theme: 'midnight',
+      title: 'Search that finds it',
+      variant: 'release'
+    }
+  },
+  {
+    description: 'Your site or app in a browser window, lit by its own colors.',
+    label: 'Screenshot',
+    data: {
+      address: 'app.example.com',
+      badge: 'Dashboard',
+      description: 'Every order, visit, and refund on one page.',
+      image: 'assets/dashboard.svg',
+      theme: 'ocean',
+      title: 'See the week at a glance',
+      variant: 'screenshot'
+    }
+  },
+  {
+    description: 'Two figures side by side for improvements, plans, and migrations.',
+    label: 'Compare',
+    data: {
+      compare: {
+        after: { label: 'After', note: 'Everything on one page', value: '4 steps' },
+        before: { label: 'Before', note: 'Spread over three pages', value: '8 steps' }
+      },
+      theme: 'forest',
+      title: 'Checkout in half the steps',
+      variant: 'compare'
+    }
+  },
+  {
+    description: 'Up to five labeled bars for reports, surveys, and benchmarks.',
+    label: 'Chart',
+    data: {
+      chart: [
+        { amount: 48, highlight: true, label: 'Search', value: '48%' },
+        { amount: 31, label: 'Social', value: '31%' },
+        { amount: 21, label: 'Direct', value: '21%' }
+      ],
+      description: 'Example data for a monthly report.',
+      theme: 'paper',
+      title: 'Where readers come from',
+      variant: 'chart'
+    }
+  },
+  {
+    description: 'A bold title with tiles for figures and a short summary.',
+    label: 'Bento',
+    data: {
+      description: 'Works with Astro, Next.js, plain Node.js, Markdown, or a static array.',
+      stats: [
+        { label: 'presets with one shared frame', value: '16' },
+        { label: 'color themes', value: '7' },
+        { label: 'image formats', value: '5' }
+      ],
+      theme: 'ember',
+      title: 'Social cards from your content',
+      variant: 'bento'
+    }
+  },
+  {
+    description: 'One large title over beams of light in your accent color.',
+    label: 'Poster',
+    data: {
+      description: 'For campaigns, talks, and pages with one thing to say.',
+      theme: 'midnight',
+      title: 'Say it once, say it big',
+      variant: 'poster'
+    }
   }
 ]
 
