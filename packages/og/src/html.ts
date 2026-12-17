@@ -3,6 +3,8 @@ import { type DefaultTreeAdapterTypes, parse } from 'parse5'
 type Attributes = Readonly<Record<string, string>>
 
 export interface ParsedHtml {
+  /** The first base URL in the head. */
+  base?: string
   /** Crawlers also obey robots directives placed in the body. */
   bodyRobots: Attributes[]
   h1Count: number
@@ -10,6 +12,8 @@ export interface ParsedHtml {
   language?: string
   links: Attributes[]
   metaTags: Attributes[]
+  /** JSON-LD blocks that parse but that search engines cannot read as Schema.org data. */
+  schemaProblems: string[]
   schemaTypes: string[]
   titles: string[]
 }
@@ -28,7 +32,28 @@ const metaKeys = (tag: Attributes): string[] => (
 
 const isRobotsKey = (key: string): boolean => key === 'robots' || key === 'googlebot'
 
-const collectSchemaTypes = (source: string, types: Set<string>): boolean => {
+const isSchemaContext = (context: unknown): boolean => {
+  if (typeof context === 'string') return /^https?:\/\/schema\.org\/?$/iu.test(context.trim())
+
+  if (Array.isArray(context)) return context.some(isSchemaContext)
+
+  return typeof context === 'object' && context !== null && '@vocab' in context && isSchemaContext(context['@vocab'])
+}
+
+/** Each top-level item needs a Schema.org context and a type, or a graph of typed items. */
+const schemaProblems = (root: object): string[] => (Array.isArray(root) ? root : [root]).flatMap((item: unknown) => {
+  if (typeof item !== 'object' || item === null) return ['a JSON-LD item is not an object']
+
+  const problems: string[] = []
+
+  if (!('@context' in item) || !isSchemaContext(item['@context'])) problems.push('@context is not https://schema.org')
+
+  if (!('@type' in item) && !('@graph' in item)) problems.push('an item has no @type')
+
+  return problems
+})
+
+const collectSchemaTypes = (source: string, types: Set<string>, problems: string[]): boolean => {
   let root: unknown
 
   try {
@@ -38,6 +63,8 @@ const collectSchemaTypes = (source: string, types: Set<string>): boolean => {
   }
 
   if (!root || typeof root !== 'object') return false
+
+  problems.push(...schemaProblems(root))
 
   const pending: unknown[] = [root]
 
@@ -69,6 +96,7 @@ export const parseHtml = (source: string): ParsedHtml => {
     invalidSchemas: 0,
     links: [],
     metaTags: [],
+    schemaProblems: [],
     schemaTypes: [],
     titles: []
   }
@@ -96,7 +124,7 @@ export const parseHtml = (source: string): ParsedHtml => {
     if (node.tagName === 'h1') parsed.h1Count += 1
 
     if (node.tagName === 'script' && attributes(node).type?.toLowerCase() === 'application/ld+json' &&
-      !collectSchemaTypes(textContent(node), types)) parsed.invalidSchemas += 1
+      !collectSchemaTypes(textContent(node), types, parsed.schemaProblems)) parsed.invalidSchemas += 1
 
     if (node.parentNode?.nodeName !== 'head') {
       if (node.tagName === 'meta' && metaKeys(attributes(node)).some(isRobotsKey)) parsed.bodyRobots.push(attributes(node))
@@ -105,6 +133,12 @@ export const parseHtml = (source: string): ParsedHtml => {
     }
 
     if (node.tagName === 'title') parsed.titles.push(textContent(node))
+
+    if (node.tagName === 'base') {
+      const { href } = attributes(node)
+
+      if (href) parsed.base ??= href
+    }
 
     if (node.tagName === 'link') parsed.links.push(attributes(node))
 
@@ -146,4 +180,11 @@ export const recordWithPrefix = (parsed: ParsedHtml, prefix: string): Attributes
   }
 
   return values
+}
+
+/** The destination of a meta refresh redirect, which static hosts use for moved pages. */
+export const refreshRedirect = (parsed: ParsedHtml): string | undefined => {
+  const refresh = parsed.metaTags.find(item => item['http-equiv']?.toLowerCase() === 'refresh')?.content
+
+  return /^\s*\d+\s*;\s*url=(.+)$/iu.exec(refresh ?? '')?.[1]?.trim()
 }

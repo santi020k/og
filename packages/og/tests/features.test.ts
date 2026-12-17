@@ -219,7 +219,7 @@ describe('route manifests and built-site audits', () => {
 
     await mkdir(path.join(dist, 'old'), { recursive: true })
 
-    await writeFile(path.join(dist, 'index.html'), `<!doctype html><html lang="en"><head>${site.html(page)}<link rel="alternate" hreflang="en" href="https://example.com/"><link rel="alternate" hreflang="x-default" href="https://example.com/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script></head><body><h1>Example</h1></body></html>`)
+    await writeFile(path.join(dist, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="theme-color" content="#000"><link rel="icon" href="data:,"><link rel="apple-touch-icon" href="data:,">${site.html(page)}<link rel="alternate" hreflang="en" href="https://example.com/"><link rel="alternate" hreflang="x-default" href="https://example.com/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script></head><body><h1>Example</h1></body></html>`)
 
     await writeFile(path.join(dist, 'old', 'index.html'), '<!doctype html><title>Redirecting</title><meta http-equiv="refresh" content="0;url=/"><meta name="robots" content="noindex"><link rel="canonical" href="https://example.com/">')
 

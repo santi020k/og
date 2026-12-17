@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { getFormat, resolveInside } from './paths.js'
+import { isRecord } from './records.js'
 import type {
   OgCard,
   OgConfig,
@@ -88,10 +89,6 @@ const uniquePathname = (pathname: string, byPath: ReadonlyMap<string, OgRouteMan
 
   return normalized
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-)
 
 const routePathname = (value: unknown, location: string): string => {
   if (typeof value !== 'string' || !value.split(/[?#]/u, 1)[0]?.trim()) {

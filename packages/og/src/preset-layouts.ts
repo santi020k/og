@@ -1,5 +1,5 @@
 import { articleArt, avatarArt, codeArt, docsArt, eventArt, type PresetArt, productArt, profileArt } from './preset-art.js'
-import { CONTENT_TOP, escapeXml, MARGIN, round } from './preset-canvas.js'
+import { CONTENT_TOP, escapeXml, fitSize, MARGIN, round } from './preset-canvas.js'
 import {
   bentoLayout,
   chartLayout,
@@ -19,15 +19,16 @@ import {
   imageArt,
   isStacked,
   type LayoutScene,
+  limitItems,
   SLOT,
   splitLayout,
-  STACKED_COPY
+  stackedLayout
 } from './preset-frame.js'
 import { shiftHue } from './preset-themes.js'
 import type { PresetPattern, PresetVariant } from './preset-types.js'
 
 const statsLayout = (scene: LayoutScene): string => {
-  const stats = scene.data.stats?.slice(0, 4) ?? []
+  const stats = limitItems(scene, scene.data.stats, { field: 'stats', layout: 'stats', limit: 4 })
 
   if (!stats.length) return fullCopy(scene)
 
@@ -36,15 +37,10 @@ const statsLayout = (scene: LayoutScene): string => {
   const rowTop = bottom - 138
   const gap = 36
   const column = (scene.width - MARGIN * 2 - gap * (stats.length - 1)) / stats.length
-  let size = 88
 
-  for (const candidate of [88, 76, 66, 56, 46, 38, 32]) {
-    size = candidate
-
-    const tracking = { letterSpacing: candidate * -0.03, size: candidate, weight: 750 }
-
-    if (stats.every(stat => canvas.measure(stat.value, tracking) <= column - 28)) break
-  }
+  const size = fitSize([88, 76, 66, 56, 46, 38, 32], 22, column - 28, candidate => Math.max(...stats.map(stat => (
+    canvas.measure(stat.value, { letterSpacing: candidate * -0.03, size: candidate, weight: 750 })
+  ))))
 
   const figures = stats.map((stat, index) => {
     const x = round(MARGIN + index * (column + gap))
@@ -158,16 +154,17 @@ const coverBackdrop = (scene: LayoutScene): string => {
       `<rect width="${round(width)}" height="${round(height)}" fill="url(#scrim)"/>`
 }
 
+const STACKED_CODE_SIZES = [44, 40, 36, 32, 28, 26, 24, 22, 20, 18] as const
+
 const codeLayout = (scene: LayoutScene): string => {
   const { code } = scene.data
 
   if (!code) return scene.image ? splitLayout(scene, imageArt(scene, scene.image)) : fullCopy(scene)
 
-  const bounds = isStacked(scene) ?
-    { height: contentBottom(scene) - STACKED_COPY - 40 - CONTENT_TOP, width: 1056 } :
-    { height: 408, width: 560 }
+  // Below the copy the window spans the canvas, so its type can grow with it.
+  if (isStacked(scene)) return stackedLayout(scene, room => codeArt(scene, code, room, STACKED_CODE_SIZES))
 
-  return splitLayout(scene, centered(codeArt(scene, code, bounds), 568), 450, [56, 50, 44, 38])
+  return splitLayout(scene, centered(codeArt(scene, code, { height: 408, width: 560 }), 568), 450, [56, 50, 44, 38])
 }
 
 interface BuiltInLayout {

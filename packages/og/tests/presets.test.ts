@@ -7,7 +7,7 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { collectAstroContentCards, readAstroContent } from '../src/astro.js'
+import * as legacyAstro from '../src/astro.js'
 import { defineConfig } from '../src/config.js'
 import { collectContentCards, readContent } from '../src/content.js'
 import { generate } from '../src/generate.js'
@@ -516,7 +516,8 @@ describe('preset renderer', () => {
   })
 
   it('embeds deterministic typography and safely wraps long unbroken titles', async () => {
-    const renderer = createPresetRenderer({ variant: 'product' })
+    const warnings: string[] = []
+    const renderer = createPresetRenderer({ onWarning: ({ type }) => warnings.push(type), variant: 'product' })
 
     const output = await renderer({
       title: 'InternationalizationSupercalifragilisticEmojiFamily👨‍👩‍👧‍👦WithoutWhitespace'
@@ -535,6 +536,9 @@ describe('preset renderer', () => {
     expect(output).toContain('Inter Variable')
 
     expect(output).not.toContain('rgba(')
+
+    // Inter has no emoji, so the family renders as one box and the card says so.
+    expect(warnings).toEqual(['missing-glyphs'])
   })
 
   it('keeps long titles out of the visual column', async () => {
@@ -581,10 +585,12 @@ describe('preset renderer', () => {
 })
 
 describe('framework-neutral content helpers', () => {
-  it('preserves the Astro entry point as compatibility aliases', () => {
-    expect(collectAstroContentCards).toBe(collectContentCards)
-
-    expect(readAstroContent).toBe(readContent)
+  it('keeps the deprecated Astro entry point as aliases until 3.0', () => {
+    // Compared by export name, so the test itself does not call deprecated code.
+    expect(Object.fromEntries(Object.entries(legacyAstro))).toEqual({
+      collectAstroContentCards: collectContentCards,
+      readAstroContent: readContent
+    })
   })
 
   it('reads nested Markdown and maps frontmatter to preset cards', async () => {
@@ -607,11 +613,11 @@ draft: true
 ---
 `)
 
-    const entries = await readAstroContent({ directory: 'src/content/blog', root })
+    const entries = await readContent({ directory: 'src/content/blog', root })
 
     expect(entries.map(entry => entry.slug)).toEqual(['draft', 'hello'])
 
-    const cards = await collectAstroContentCards({
+    const cards = await collectContentCards({
       basePath: 'blog',
       directory: 'src/content/blog',
       root
@@ -672,7 +678,7 @@ cover: public/cover.png
 ---
 `)
 
-    const cards = await collectAstroContentCards({
+    const cards = await collectContentCards({
       directory: 'content',
       map: entry => ({ title: String(entry.frontmatter.title), variant: 'product' }),
       output: entry => `custom/${entry.slug}.png`,
@@ -710,7 +716,11 @@ title: Secret
 ---
 `)
 
-    const cards = await collectAstroContentCards({
+    await mkdir(path.join(root, 'public'), { recursive: true })
+
+    await writeFile(path.join(root, 'public/guide.png'), '')
+
+    const cards = await collectContentCards({
       aggregate: (entries, mapped) => [{
         data: { title: `${mapped.length} of ${entries.length} entries`, variant: 'simple' },
         output: 'summary.webp'
@@ -729,7 +739,7 @@ title: Secret
       output: 'summary.webp'
     }])
 
-    const included = await collectAstroContentCards({
+    const included = await collectContentCards({
       coverFields: ['hero'],
       directory: 'content',
       exclude: ['private/**'],

@@ -15,6 +15,10 @@
       "types": "./dist/astro.d.ts",
       "default": "./dist/astro.js"
     },
+    "./astro/integration": {
+      "types": "./dist/astro-integration.d.ts",
+      "default": "./dist/astro-integration.js"
+    },
     "./astro/head": "./astro/MetadataHead.astro",
     "./astro/starlight": "./astro/StarlightMetadataHead.astro",
     "./audit": {
@@ -45,9 +49,17 @@
       "types": "./dist/metadata-html.d.ts",
       "default": "./dist/metadata-html.js"
     },
+    "./metadata/json-ld": {
+      "types": "./dist/metadata-jsonld.d.ts",
+      "default": "./dist/metadata-jsonld.js"
+    },
     "./metadata/next": {
       "types": "./dist/metadata-next.d.ts",
       "default": "./dist/metadata-next.js"
+    },
+    "./metadata/unhead": {
+      "types": "./dist/metadata-unhead.d.ts",
+      "default": "./dist/metadata-unhead.js"
     },
     "./locales": {
       "types": "./dist/locales.d.ts",
@@ -56,6 +68,10 @@
     "./presets": {
       "types": "./dist/presets.d.ts",
       "default": "./dist/presets.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
     },
     "./runtime": {
       "types": "./dist/runtime.d.ts",
@@ -72,6 +88,10 @@
     "./takumi": {
       "types": "./dist/renderers/takumi.d.ts",
       "default": "./dist/renderers/takumi.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
     },
     "./schema": {
       "types": "./dist/schema.d.ts",
@@ -123,13 +143,17 @@
   },
   "peerDependencies": {
     "@takumi-rs/core": "2.23.2",
-    "@takumi-rs/helpers": "2.23.2"
+    "@takumi-rs/helpers": "2.23.2",
+    "react": ">=19.0.0"
   },
   "peerDependenciesMeta": {
     "@takumi-rs/core": {
       "optional": true
     },
     "@takumi-rs/helpers": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   },
@@ -139,6 +163,7 @@
     "@takumi-rs/helpers": "2.23.2",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",
     "@vitest/coverage-v8": "^5.1.2",
@@ -146,7 +171,11 @@
     "cspell": "^10.7.0",
     "eslint": "^10.17.0",
     "publint": "^0.3.25",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "~6.0.3",
+    "unhead": "3.5.5",
+    "vite": "8.4.3",
     "vitest": "^5.1.2"
   },
   "engines": {

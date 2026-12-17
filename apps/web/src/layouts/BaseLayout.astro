@@ -2,6 +2,7 @@
 import { ClientRouter } from 'astro:transitions'
 import Seo from '../components/Seo.astro'
 import UIPrimitives from '@santi020k/lumen-astro/runtime'
+import { themeColors } from '../../site.mjs'
 import '@santi020k/theme/typography.css'
 import '../styles/global.css'
 
@@ -20,7 +21,7 @@ const { description, title } = Astro.props
     <meta name="viewport" content="width=device-width" />
     <Seo title={title} description={description} />
     <ClientRouter />
-    <script is:inline data-astro-rerun>
+    <script is:inline data-astro-rerun define:vars={{ themeColors }}>
       try {
         const saved = localStorage.getItem('lumen-theme')
         document.documentElement.dataset.theme = saved === 'light' || saved === 'dark'
@@ -28,6 +29,19 @@ const { description, title } = Astro.props
       } catch {
         document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
       }
+
+      // The theme-color media queries only know the system theme. Follow the theme in use instead.
+      const syncThemeColor = () => {
+        const color = themeColors[document.documentElement.dataset.theme]
+
+        if (!color) return
+        for (const tag of document.querySelectorAll('meta[name="theme-color"]')) tag.content = color
+      }
+
+      syncThemeColor()
+      window.themeColorObserver?.disconnect()
+      window.themeColorObserver = new MutationObserver(syncThemeColor)
+      window.themeColorObserver.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     </script>
   </head>
   <body>

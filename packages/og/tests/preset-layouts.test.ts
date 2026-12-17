@@ -9,7 +9,8 @@ import {
   type PresetLayout,
   type PresetRendererOptions,
   presetThemes,
-  presetVariants
+  presetVariants,
+  type PresetWarning
 } from '../src/presets.js'
 import type { OgFormat } from '../src/types.js'
 import { balanceMeasuredText, wrapMeasuredText } from '../src/typography.js'
@@ -33,6 +34,25 @@ const renderSvg = async (
 const copy = (svg: string): string[] => (
   [...svg.matchAll(/<text [^>]+>([^<]*)<\/text>/gu)].map(match => match[1] ?? '')
 )
+
+const renderWarnings = async (
+  data: PresetCardData,
+  size: readonly [number, number] = [1200, 630]
+): Promise<{ text: string[], warnings: PresetWarning[] }> => {
+  const warnings: PresetWarning[] = []
+  const svg = await renderSvg(data, { onWarning: warning => warnings.push(warning) }, size)
+
+  return { text: copy(svg), warnings }
+}
+
+/** Placement of the first scaled artwork group, in layout units. */
+const placement = (svg: string) => {
+  const [, x = '', y = '', scale = ''] = /<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.]+)\)">/u.exec(svg) ?? []
+
+  return { scale: Number(scale), x: Number(x), y: Number(y) }
+}
+
+const titleSize = (svg: string): number => Number(/font-size="(\d+)" font-weight="750"/u.exec(svg)?.[1])
 
 const complete: PresetCardData = {
   author: { name: 'Ada Example', role: 'Engineer' },
@@ -92,6 +112,41 @@ describe('preset layouts', () => {
     await expect(renderSvg({ title: 'Banner' }, {}, [1500, 500])).resolves.toContain('<rect width="1890" height="630"')
   })
 
+  it('centers stacked artwork, including the ring around a profile', async () => {
+    for (const [variant, artWidth, bleed] of [['profile', 350, 38], ['product', 390, 0], ['docs', 500, 0]] as const) {
+      for (const size of [[1080, 1080], [1080, 1920]] as const) {
+        const { scale, x } = placement(await renderSvg({ ...complete, variant }, {}, size))
+
+        // Layout units are 1200 wide at both sizes.
+        expect(x + artWidth * scale / 2).toBeCloseTo(600, 0)
+
+        expect(x - bleed * scale).toBeGreaterThanOrEqual(72)
+
+        expect(x + (artWidth + bleed) * scale).toBeLessThanOrEqual(1128.01)
+      }
+    }
+
+    // Landscape artwork keeps its slot beside the copy.
+    expect(await renderSvg({ title: 'Ada', variant: 'profile' })).toContain('<g transform="translate(778 156)">')
+  })
+
+  it('fills a story with larger copy instead of a gap above it', async () => {
+    const card = { badge: 'New', description: 'A short description.', title: 'Ship the card', variant: 'product' } as const
+    const square = await renderSvg(card, {}, [1080, 1080])
+    const story = await renderSvg(card, {}, [1080, 1920])
+
+    expect(titleSize(story)).toBeGreaterThan(titleSize(square))
+
+    const { scale, y } = placement(story)
+    const badge = Number(/<rect x="72" y="([\d.]+)"/u.exec(story)?.[1])
+    const below = badge - (y + 392 * scale)
+
+    // The artwork sits in the middle of the room the copy leaves, not at the top of a fixed region.
+    expect(below - 56).toBeCloseTo(y - 136, 0)
+
+    expect(below).toBeLessThan(400)
+  })
+
   it('names the valid choices when a variant, layout, or theme is unknown', async () => {
     const data = { title: 'Hello', variant: 'billboard' } as unknown as PresetCardData
 
@@ -130,11 +185,50 @@ describe('preset layouts', () => {
 
   it('shrinks figures to their column and shows at most four', async () => {
     const stats = Array.from({ length: 5 }, (_, index) => ({ label: `Label ${index}`, value: `${index},000,000` }))
-    const text = copy(await renderSvg({ stats, title: 'Numbers', variant: 'stats' }))
+    const { text, warnings } = await renderWarnings({ stats, title: 'Numbers', variant: 'stats' })
 
     expect(text).toContain('3,000,000')
 
     expect(text).not.toContain('4,000,000')
+
+    expect(warnings).toEqual([{
+      dropped: 1,
+      field: 'stats',
+      layout: 'stats',
+      limit: 4,
+      message: 'card.svg: the stats layout shows up to 4 items from stats, so 1 more was left out.',
+      outputPath: '/tmp/card.svg',
+      type: 'dropped-items'
+    }])
+
+    expect((await renderWarnings({ stats: stats.slice(0, 4), title: 'Numbers', variant: 'stats' })).warnings).toEqual([])
+  })
+
+  it('shrinks long figures below the usual sizes before cutting them', async () => {
+    const stats = ['1,234,567,890', '98,765,432,100', '12,345,678,901', '4,321,098,765'].map(value => ({ label: 'Total', value }))
+
+    expect(copy(await renderSvg({ stats, title: 'Numbers', variant: 'stats' })))
+      .toEqual(expect.arrayContaining(stats.map(stat => stat.value)))
+
+    // Beside a description, the figure tiles of a landscape bento are at their narrowest.
+    const bento = ['16', '$12,345,678.90', '98,765,432,100', '7'].map(value => ({ label: 'Total', value }))
+
+    for (const size of [[1200, 630], [1080, 1080], [1080, 1920]] as const) {
+      expect(copy(await renderSvg({ description: 'Details', stats: bento, title: 'Bento', variant: 'bento' }, {}, size)))
+        .toEqual(expect.arrayContaining(['$12,345,678.90', '98,765,432,100']))
+    }
+
+    const compare = {
+      after: { label: 'After', value: '12,345,678,901 requests a day' },
+      before: { label: 'Before', value: '1,234 requests a day' }
+    }
+
+    expect(copy(await renderSvg({ compare, title: 'Faster', variant: 'compare' })))
+      .toEqual(expect.arrayContaining(['12,345,678,901 requests a day', '1,234 requests a day']))
+
+    // A size floor keeps figures readable, so endless values are still shortened.
+    expect(copy(await renderSvg({ stats: [{ label: 'Digits', value: '9'.repeat(200) }], title: 'Numbers', variant: 'stats' })).join(' '))
+      .toContain('…')
   })
 
   it('draws code in a monospaced face that is embedded only when used', async () => {
@@ -181,18 +275,28 @@ describe('feature layouts', () => {
   const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
   it('lists up to four changes beside the version', async () => {
-    const changes = Array.from({ length: 5 }, (_, index) => ({ kind: 'Added', text: `Change ${index}` }))
-    const text = copy(await renderSvg({ release: { changes, version: '2.0' }, title: 'Release', variant: 'release' }))
+    const changes = Array.from({ length: 6 }, (_, index) => ({ kind: 'Added', text: `Change ${index}` }))
+    const { text, warnings } = await renderWarnings({ release: { changes, version: '2.0' }, title: 'Release', variant: 'release' })
 
     expect(text).toEqual(expect.arrayContaining(['2.0', 'Added', 'Change 3']))
 
     expect(text).not.toContain('Change 4')
+
+    expect(warnings).toMatchObject([{
+      dropped: 2,
+      field: 'release.changes',
+      layout: 'release',
+      limit: 4,
+      message: 'card.svg: the release layout shows up to 4 items from release.changes, so 2 more were left out.'
+    }])
   })
 
   it('shrinks a long version to its column', async () => {
-    const release = { version: '12.4.1-beta.3' }
-
-    expect(copy(await renderSvg({ release, title: 'Release', variant: 'release' }))).toContain('12.4.1-beta.3')
+    for (const version of ['12.4.1-beta.3', 'v10.0.0-beta.12', '2026.12.16-nightly']) {
+      for (const size of [[1200, 630], [1080, 1080], [1080, 1920]] as const) {
+        expect(copy(await renderSvg({ release: { version }, title: 'Release', variant: 'release' }, {}, size))).toContain(version)
+      }
+    }
   })
 
   it('frames a screenshot with an address that can be changed or hidden', async () => {
@@ -246,6 +350,18 @@ describe('feature layouts', () => {
       .toEqual([1, 0.32, 0.32])
   })
 
+  it('warns when a chart has more bars than it can draw', async () => {
+    const chart = Array.from({ length: 6 }, (_, index) => ({ amount: index, label: `Bar ${index}` }))
+    const { text, warnings } = await renderWarnings({ chart, title: 'Chart', variant: 'chart' })
+
+    expect(text).toContain('Bar 4')
+
+    expect(text).not.toContain('Bar 5')
+
+    expect(warnings)
+      .toMatchObject([{ dropped: 1, field: 'chart', layout: 'chart', limit: 5, type: 'dropped-items' }])
+  })
+
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects a chart amount of %s', async amount => {
     await expect(renderSvg({ chart: [{ amount, label: 'A' }], title: 'Chart', variant: 'chart' }))
       .rejects.toThrow('Preset chart amounts must be zero or more.')
@@ -255,11 +371,14 @@ describe('feature layouts', () => {
     const stats = Array.from({ length: 5 }, (_, index) => ({ label: `Label ${index}`, value: `${index}0` }))
 
     for (const size of [[1200, 630], [1080, 1080]] as const) {
-      const text = copy(await renderSvg({ description: 'Details', stats, title: 'Bento', variant: 'bento' }, {}, size))
+      const { text, warnings } = await renderWarnings({ description: 'Details', stats, title: 'Bento', variant: 'bento' }, size)
 
       expect(text).toEqual(expect.arrayContaining(['Bento', 'Details', '00', '10', '20', '30']))
 
       expect(text).not.toContain('40')
+
+      expect(warnings)
+        .toMatchObject([{ dropped: 1, field: 'stats', layout: 'bento', limit: 4 }])
     }
 
     expect(copy(await renderSvg({ ...complete, variant: 'bento' })).filter(text => text === 'Ada Example')).toHaveLength(1)

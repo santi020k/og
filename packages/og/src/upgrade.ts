@@ -1,9 +1,23 @@
-import { access, glob, readFile, realpath, writeFile } from 'node:fs/promises'
+import { glob, readFile, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { type Alias, type Document, isAlias, isMap, isNode, isScalar, isSeq, type Pair, parseDocument, visit } from 'yaml'
+import {
+  type Alias,
+  type Document,
+  isAlias,
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  type Pair,
+  parseDocument,
+  type Scalar,
+  visit
+} from 'yaml'
 
+import { fileExists } from './files.js'
 import { resolveInside } from './paths.js'
+import { isRecord } from './records.js'
 
 const dependencyFields = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const
 const packageName = '@santi020k/og'
@@ -40,16 +54,17 @@ interface Edit {
   text: string
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-)
+// Versions, ranges and tags come from the registry. Protocols such as workspace:, link:, file:,
+// portal:, patch: and npm:, URLs, Git shorthands and paths point somewhere else.
+const registrySpec = (spec: string): boolean => !/[/:\\]/u.test(spec) && !spec.startsWith('.')
 
 const needsUpdate = (previous: unknown, file: string, plan: UpgradePlan): boolean => {
   if (typeof previous !== 'string' || previous.startsWith('catalog:')) return false
 
+  // A linked or local copy still counts as the dependency, but it has no version to change.
   plan.found = true
 
-  if (previous === plan.version) return false
+  if (!registrySpec(previous) || previous === plan.version) return false
 
   plan.changes.push({ file, from: previous, to: plan.version })
 
@@ -71,6 +86,11 @@ const readWorkspace = async (root: string): Promise<Workspace | undefined> => {
 
   return { document, source }
 }
+
+// YAML reads an unquoted 2 or 2.0 as a number. The source text is the version that was written.
+const numberSource = ({ source, value }: Scalar): string | undefined => (
+  typeof value === 'number' ? source ?? String(value) : undefined
+)
 
 const exactVersion = (version: string): boolean => {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z0-9.-]+))?(?:\+([a-zA-Z0-9.-]+))?$/u.exec(version)
@@ -107,10 +127,11 @@ const anchorEdits = (
 
   const anchorEnd = anchor.offset + anchor.source.length
   const spacing = /^[ \t]*/u.exec(source.slice(anchorEnd))?.[0] ?? ''
+  const value = numberSource(version) ?? JSON.stringify(version.value)
 
   return [
     { end: anchorEnd + spacing.length, start: anchor.offset, text: '' },
-    { end: range[1], start: range[0], text: `${anchor.source} ${JSON.stringify(version.value)}` }
+    { end: range[1], start: range[0], text: `${anchor.source} ${value}` }
   ]
 }
 
@@ -139,7 +160,7 @@ const catalogEdits = (workspace: Workspace, plan: UpgradePlan): Edit[] => {
     // A version shared through an alias belongs to its other users too. Edit only the OG reference.
     const version = resolve(node)
 
-    if (!isScalar(version) || !needsUpdate(version.value, workspaceFile, plan)) continue
+    if (!isScalar(version) || !needsUpdate(numberSource(version) ?? version.value, workspaceFile, plan)) continue
 
     const [start, end] = node.range
     let text = JSON.stringify(plan.version)
@@ -219,14 +240,14 @@ const editWorkspace = (source: string, edits: Edit[]): string => {
   return result
 }
 
-const fileExists = async (filePath: string): Promise<boolean> => {
-  try {
-    await access(filePath)
+// Write a manifest back with the indentation, line breaks and outer whitespace it was read with.
+const formatManifest = (source: string, manifest: Record<string, unknown>): string => {
+  const start = source.length - source.trimStart().length
+  const end = source.trimEnd().length
+  const [, lineBreak = '\n', indent = ''] = /^\{[ \t]*(\r?\n)([ \t]*)/u.exec(source.slice(start)) ?? []
+  const json = JSON.stringify(manifest, null, indent).replaceAll('\n', lineBreak)
 
-    return true
-  } catch {
-    return false
-  }
+  return source.slice(0, start) + json + source.slice(end)
 }
 
 const packageManager = async (
@@ -311,7 +332,8 @@ export const upgradeProject = async (parameters: {
 
   const root = await realpath(parameters.root ?? process.cwd())
   const packagePath = path.join(root, 'package.json')
-  const manifest: unknown = JSON.parse(await readFile(packagePath, 'utf8'))
+  const packageSource = await readFile(packagePath, 'utf8')
+  const manifest: unknown = JSON.parse(packageSource)
 
   if (!isRecord(manifest)) throw new TypeError(`${packagePath} must contain a JSON object.`)
 
@@ -333,7 +355,8 @@ export const upgradeProject = async (parameters: {
 
   for (const relative of packageFiles) {
     const filePath = resolveInside(root, relative, 'workspace manifest')
-    const packageManifest: unknown = relative === 'package.json' ? manifest : JSON.parse(await readFile(filePath, 'utf8'))
+    const source = relative === 'package.json' ? packageSource : await readFile(filePath, 'utf8')
+    const packageManifest: unknown = relative === 'package.json' ? manifest : JSON.parse(source)
 
     if (!isRecord(packageManifest)) throw new TypeError(`${filePath} must contain a JSON object.`)
 
@@ -347,7 +370,7 @@ export const upgradeProject = async (parameters: {
       }
     }
 
-    if (plan.changes.length > before) writes.set(filePath, `${JSON.stringify(packageManifest, null, 2)}\n`)
+    if (plan.changes.length > before) writes.set(filePath, formatManifest(source, packageManifest))
   }
 
   const edits = workspace ? catalogEdits(workspace, plan) : []

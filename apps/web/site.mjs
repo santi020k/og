@@ -3,11 +3,18 @@ import packageMetadata from '../../packages/og/package.json' with { type: 'json'
 
 export const packageVersion = packageMetadata.version
 export const siteUrl = process.env.PUBLIC_SITE_URL ?? 'https://og.santi020k.com'
+/** Browser UI colors, matching the page background in each theme. */
+export const themeColors = { dark: '#07110e', light: '#f5faf7' }
+
 export const site = defineSite({
+  colorScheme: 'light dark',
+  icons: true,
   locale: 'en_US',
+  manifest: true,
   publicImagePath: '/og',
   siteName: '@santi020k/og',
   siteUrl,
+  themeColor: themeColors,
   titleTemplate: '%s — @santi020k/og'
 })
 

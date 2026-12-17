@@ -1,44 +1,31 @@
 #!/usr/bin/env node
 
 import { spawn } from 'node:child_process'
-import { access, readFile, stat, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import { auditSite, auditToSarif, summarizeAuditIssues } from './audit.js'
-import type { AuditConfig } from './audit-config.js'
-import { createLlmsAuditRule } from './audit-rules.js'
-import { withStandardRules } from './audit-standards.js'
+import { auditToSarif, summarizeAuditIssues } from './audit.js'
+import { type BuildDiff, buildDiffToMarkdown, diffBuilds } from './build-diff.js'
 import { compare } from './compare.js'
+import { fileExists } from './files.js'
 import { generate } from './generate.js'
-import type { UrlInspection } from './inspect.js'
-import { inspectUrl } from './inspect.js'
+import { inspectSite, inspectUrl, type SiteInspection, type UrlInspection } from './inspect.js'
 import { type PresetThemeName, presetThemes } from './preset-themes.js'
 import { type PresetVariant, presetVariants } from './preset-types.js'
+import {
+  auditProject,
+  CONFIG_NAMES,
+  findConfig,
+  loadConfig,
+  type ProjectAuditOptions
+} from './project.js'
 import { createMigrationReport } from './report.js'
-import type { OgConfig } from './types.js'
 import { upgradeProject } from './upgrade.js'
 import { GENERATOR_VERSION } from './version.js'
 
 const VERSION = GENERATOR_VERSION
-
-const CONFIG_NAMES = [
-  'og.config.mjs',
-  'og.config.js',
-  'og.config.ts',
-  'scripts/og.config.mjs',
-  'scripts/generate-og-images.mjs'
-] as const
-
-const AUDIT_CONFIG_NAMES = [
-  'og.audit.config.mjs',
-  'og.audit.config.js',
-  'scripts/og.audit.config.mjs'
-] as const
-
-const toUnknown = (value: unknown): unknown => value
 
 const help = `\
 santi-og ${VERSION}
@@ -50,7 +37,8 @@ Usage:
   santi-og check [options]
   santi-og compare [options]
   santi-og audit [--site <directory>] [options]
-  santi-og inspect <url> [--json | --open]
+  santi-og inspect <url...> [--sitemap] [--json | --open]
+  santi-og diff <base> <head> [--json | --markdown]
   santi-og init [options]
   santi-og migrate --report [options]
   santi-og upgrade [options]
@@ -65,15 +53,19 @@ Options:
   --silent              Hide per-file progress
   --json                Print a machine-readable JSON result
   --open                Open an interactive local inspection report
+  --sitemap             Inspect every page in the site's sitemap and compare them
+  --limit <n>           Most pages inspected with --sitemap or several URLs (default: 50)
   --sarif               Print SEO audit findings as SARIF
+  --markdown            Print the diff as Markdown for a pull request comment
+  --exclude <glob>      HTML files left out of diff, relative to each build (repeatable)
   --site <directory>    Built site directory audited by the audit command
   --site-url <url>      Public site URL used to resolve canonical and image URLs
   --manifest <path>     Generated OG route manifest checked by the audit command
   --max-image-bytes <n> Fail social images larger than this byte count
   --unique-images       Require distinct social-image bytes for every route
   --launch              Require production URLs, indexable pages, and standard site checks
-  --fail-on-warnings    Fail audit or inspect on warnings as well as errors
-  --standards           Audit sitemap, robots, hreflang alternates, and redirects
+  --fail-on-warnings    Fail audit, inspect or diff on warnings as well as errors
+  --standards           Audit sitemap, robots, hreflang, redirects, icons and browser tags
   --llms                Audit llms.txt, llms-full.txt, and route Markdown coverage
   --threshold <ratio>   Maximum changed-pixel ratio accepted by compare
   --report              Analyze a config without changing consumer code
@@ -84,132 +76,6 @@ Options:
   --help                Show this help
   --version             Show the version
 `
-
-const exists = async (filePath: string): Promise<boolean> => {
-  try {
-    await access(filePath)
-
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-
-    throw error
-  }
-}
-
-const findConfig = async (requested: string | undefined): Promise<string> => {
-  const base = path.resolve(requested ?? '.')
-
-  if (requested) {
-    try {
-      if ((await stat(base)).isFile()) return base
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return base
-
-      throw error
-    }
-  }
-
-  for (const name of CONFIG_NAMES) {
-    const candidate = path.resolve(base, name)
-
-    if (await exists(candidate)) return candidate
-  }
-
-  const packagePath = path.join(base, 'package.json')
-
-  if (await exists(packagePath)) {
-    const packageManifest = toUnknown(JSON.parse(await readFile(packagePath, 'utf8')))
-
-    if (typeof packageManifest === 'object' && packageManifest !== null) {
-      const configured = (packageManifest as Record<string, unknown>)['santi-og']
-
-      if (typeof configured === 'string') return path.resolve(base, configured)
-
-      if (typeof configured === 'object' && configured !== null && 'config' in configured) {
-        const config = (configured as { config?: unknown }).config
-
-        if (typeof config === 'string') return path.resolve(base, config)
-      }
-    }
-  }
-
-  throw new Error('No OG config found. Run "santi-og init" or pass --config.')
-}
-
-const loadConfig = async (configPath: string): Promise<OgConfig> => {
-  const imported = toUnknown(await import(pathToFileURL(configPath).href))
-
-  if (typeof imported !== 'object' || imported === null) {
-    throw new TypeError(`${configPath} must export an OG config.`)
-  }
-
-  const namespace = imported as Record<string, unknown>
-  const candidate = namespace.default ?? namespace.config
-
-  if (typeof candidate !== 'object' || candidate === null) {
-    throw new TypeError(`${configPath} must default-export an OG config.`)
-  }
-
-  if (!('cards' in candidate) || !('renderer' in candidate)) {
-    throw new TypeError(`${configPath} must define cards and renderer.`)
-  }
-
-  const configDirectory = path.dirname(configPath)
-  const config = candidate as OgConfig
-
-  return {
-    ...config,
-    root: path.resolve(configDirectory, config.root ?? '.')
-  }
-}
-
-const findAuditConfig = async (requested: string | undefined): Promise<string | undefined> => {
-  const base = path.resolve(requested ?? '.')
-
-  if (requested) {
-    try {
-      if ((await stat(base)).isFile()) return base
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-
-      throw new Error(`Audit config does not exist: ${base}`, { cause: error })
-    }
-  }
-
-  for (const name of AUDIT_CONFIG_NAMES) {
-    const candidate = path.resolve(base, name)
-
-    if (await exists(candidate)) return candidate
-  }
-
-  if (requested) throw new Error(`No audit config found in ${base}.`)
-
-  return undefined
-}
-
-const loadAuditConfig = async (configPath: string): Promise<AuditConfig> => {
-  const imported = toUnknown(await import(pathToFileURL(configPath).href))
-
-  if (typeof imported !== 'object' || imported === null) {
-    throw new TypeError(`${configPath} must export an audit config.`)
-  }
-
-  const namespace = imported as Record<string, unknown>
-  const candidate = namespace.default ?? namespace.config
-
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
-    throw new TypeError(`${configPath} must default-export an audit config.`)
-  }
-
-  const config = candidate as AuditConfig
-  const configDirectory = path.dirname(configPath)
-
-  return {
-    ...config,
-    root: path.resolve(configDirectory, config.root ?? '.')
-  }
-}
 
 const parseConcurrency = (value: string | undefined): number | 'auto' | undefined => {
   if (value === undefined || value === 'auto') return value
@@ -290,7 +156,7 @@ const initialize = async (
 
   const configPath = path.resolve(requestedConfig ?? CONFIG_NAMES[0])
 
-  if (await exists(configPath)) throw new Error(`${configPath} already exists.`)
+  if (await fileExists(configPath)) throw new Error(`${configPath} already exists.`)
 
   await writeFile(configPath, initialConfig(variant, theme))
 
@@ -407,7 +273,7 @@ const executeMigrationReport = async (requestedConfig: string | undefined, json:
   const report = await createMigrationReport({ config, configContents, configPath })
 
   if (json) {
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify({ command: 'migrate', ...report }, null, 2)}\n`)
 
     return
   }
@@ -427,7 +293,7 @@ const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], jso
   const result = await upgradeProject(options)
 
   if (json) {
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify({ command: 'upgrade', ...result }, null, 2)}\n`)
 
     return
   }
@@ -447,60 +313,24 @@ const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], jso
   if (!result.dryRun) process.stdout.write(`Run ${result.packageManager} install to refresh the lockfile.\n`)
 }
 
-const executeAudit = async (options: {
-  config: string | undefined
-  directory: string | undefined
-  failOnWarnings: boolean
+const executeAudit = async (options: ProjectAuditOptions & {
   json: boolean
-  launch: boolean
-  manifest: string | undefined
-  maxImageBytes: string | undefined
-  root: string | undefined
   sarif: boolean
-  siteUrl: string | undefined
-  llms: boolean
-  standards: boolean
-  uniqueImages: boolean
 }): Promise<void> => {
   if (options.json && options.sarif) throw new Error('Use either --json or --sarif, not both.')
 
-  const configPath = await findAuditConfig(options.config)
-  const configured = configPath ? await loadAuditConfig(configPath) : undefined
-  const directory = options.directory ?? configured?.directory
-
-  if (!directory) throw new Error('The audit command requires --site <directory> or an audit config directory.')
-
-  const maxImageBytes = options.maxImageBytes === undefined ? undefined : Number(options.maxImageBytes)
+  const { maxImageBytes } = options
 
   if (maxImageBytes !== undefined && (!Number.isSafeInteger(maxImageBytes) || maxImageBytes <= 0)) {
     throw new Error('--max-image-bytes must be a positive integer.')
   }
 
-  const launch = typeof configured?.launch === 'object' ? configured.launch : options.launch || configured?.launch === true
-  const configuredRules = configured?.siteRules ?? []
-
-  const siteRules = [
-    ...(options.standards && !launch ? withStandardRules(configuredRules) : configuredRules),
-    ...(options.llms ? [createLlmsAuditRule()] : [])
-  ]
-
-  const result = await auditSite({
-    ...configured,
-    directory,
-    failOnWarnings: options.failOnWarnings || configured?.failOnWarnings === true,
-    launch,
-    ...(options.manifest ? { manifest: options.manifest } : {}),
-    ...(maxImageBytes ? { maxImageBytes } : {}),
-    requireUniqueImages: options.uniqueImages || configured?.requireUniqueImages === true,
-    ...(options.root ? { root: options.root } : {}),
-    siteRules,
-    ...(options.siteUrl ? { siteUrl: options.siteUrl } : {})
-  })
+  const result = await auditProject(options)
 
   if (options.sarif) {
     process.stdout.write(`${JSON.stringify(auditToSarif(result), null, 2)}\n`)
   } else if (options.json) {
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify({ command: 'audit', ...result }, null, 2)}\n`)
   } else {
     for (const item of result.issues) {
       process.stdout.write(`  ${item.severity.padEnd(7)} ${item.route} [${item.code}] ${item.message}\n`)
@@ -610,24 +440,106 @@ const reportInspection = (result: UrlInspection): void => {
   )
 }
 
+const reportSiteInspection = (result: SiteInspection): void => {
+  if (result.sitemaps.length > 0) process.stdout.write(`Read ${result.sitemaps.join(', ')}\n`)
+
+  for (const page of result.pages) {
+    process.stdout.write(`${String(page.score).padStart(3)}/100 ${page.finalUrl}\n`)
+
+    for (const item of page.checks) {
+      if (item.status !== 'pass') process.stdout.write(`    ${item.status.padEnd(7)} [${item.code}] ${item.message}\n`)
+    }
+  }
+
+  for (const failure of result.failures) process.stdout.write(`  error   ${failure.url} ${failure.error}\n`)
+
+  for (const item of result.checks) {
+    if (item.status !== 'pass') process.stdout.write(`  ${item.status.padEnd(7)} [${item.code}] ${item.message}\n`)
+  }
+
+  process.stdout.write(
+    `Inspected ${result.pages.length} page(s), lowest score ${result.score}/100: ` +
+    `${result.summary.warning} warning(s), ${result.summary.error} error(s).\n`
+  )
+}
+
 const executeInspect = async (
-  url: string | undefined,
-  json: boolean,
-  open: boolean,
-  failOnWarnings: boolean
+  urls: readonly string[],
+  options: { failOnWarnings: boolean, json: boolean, limit: string | undefined, open: boolean, sitemap: boolean }
 ): Promise<void> => {
+  const { failOnWarnings, json, open } = options
+  const [url] = urls
+
   if (!url) throw new Error('The inspect command requires a URL.')
 
   if (json && open) throw new Error('Use either --json or --open, not both.')
 
+  if (options.sitemap || urls.length > 1) {
+    if (open) throw new Error('--open inspects one page. Remove --sitemap or the other URLs.')
+
+    const site = await inspectSite(urls, {
+      ...(options.limit === undefined ? {} : { limit: Number(options.limit) }),
+      sitemap: options.sitemap
+    })
+
+    // A site report and a page report have different shapes, which scope tells apart.
+    if (json) process.stdout.write(`${JSON.stringify({ command: 'inspect', scope: 'site', ...site }, null, 2)}\n`)
+    else reportSiteInspection(site)
+
+    if (site.summary.error > 0 || (failOnWarnings && site.summary.warning > 0)) process.exitCode = 1
+
+    return
+  }
+
+  if (options.limit !== undefined) throw new Error('--limit requires --sitemap or several URLs.')
+
   const result = await inspectUrl(url)
 
-  if (json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+  if (json) process.stdout.write(`${JSON.stringify({ command: 'inspect', scope: 'page', ...result }, null, 2)}\n`)
   else reportInspection(result)
 
   if (result.summary.error > 0 || (failOnWarnings && result.summary.warning > 0)) process.exitCode = 1
 
   if (open) await serveInspectionReport(result)
+}
+
+const reportBuildDiff = (diff: BuildDiff): void => {
+  const { error, info, warning } = diff.summary
+
+  for (const change of diff.changes) {
+    const values = [change.before && `was ${change.before}`, change.after && `now ${change.after}`].filter(Boolean)
+
+    const detail = values.length && change.field !== 'schemaTypes' && change.field !== 'alternates' ?
+      ` (${values.join(', ')})` :
+      ''
+
+    process.stdout.write(`${change.severity.padEnd(7)} ${change.route}  ${change.message}${detail}\n`)
+  }
+
+  process.stdout.write(
+    `Compared ${String(diff.pages.base)} and ${String(diff.pages.head)} page(s): ${String(error)} error(s), ` +
+    `${String(warning)} warning(s), ${String(info)} other change(s). ` +
+    `${String(diff.added.length)} added, ${String(diff.removed.length)} removed.\n`
+  )
+}
+
+const executeDiff = async (
+  directories: readonly string[],
+  options: { exclude: readonly string[], failOnWarnings: boolean, json: boolean, markdown: boolean }
+): Promise<void> => {
+  const [base, head, extra] = directories
+
+  if (!base || !head || extra) throw new Error('The diff command compares two build directories: santi-og diff <base> <head>.')
+
+  if (options.json && options.markdown) throw new Error('Use either --json or --markdown, not both.')
+
+  const diff = await diffBuilds({ base, exclude: options.exclude, head })
+
+  if (options.json) process.stdout.write(`${JSON.stringify({ command: 'diff', ...diff }, null, 2)}\n`)
+  else if (options.markdown) process.stdout.write(buildDiffToMarkdown(diff))
+  else reportBuildDiff(diff)
+
+  if (diff.summary.error > 0 || (options.failOnWarnings && diff.summary.warning > 0)) process.exitCode = 1
 }
 
 const run = async (): Promise<void> => {
@@ -639,13 +551,16 @@ const run = async (): Promise<void> => {
       concurrency: { type: 'string' },
       config: { short: 'c', type: 'string' },
       'dry-run': { type: 'boolean' },
+      exclude: { multiple: true, type: 'string' },
       'fail-on-warnings': { type: 'boolean' },
       force: { short: 'f', type: 'boolean' },
       help: { short: 'h', type: 'boolean' },
       json: { type: 'boolean' },
       launch: { type: 'boolean' },
+      limit: { type: 'string' },
       llms: { type: 'boolean' },
       manifest: { type: 'string' },
+      markdown: { type: 'boolean' },
       'max-image-bytes': { type: 'string' },
       open: { type: 'boolean' },
       preset: { type: 'string' },
@@ -656,6 +571,7 @@ const run = async (): Promise<void> => {
       theme: { type: 'string' },
       threshold: { type: 'string' },
       site: { type: 'string' },
+      sitemap: { type: 'boolean' },
       'site-url': { type: 'string' },
       standards: { type: 'boolean' },
       to: { type: 'string' },
@@ -679,13 +595,17 @@ const run = async (): Promise<void> => {
 
   const command = parsed.positionals[0] ?? 'generate'
 
-  if (!['audit', 'check', 'compare', 'generate', 'init', 'inspect', 'migrate', 'upgrade'].includes(command)) {
+  if (!['audit', 'check', 'compare', 'diff', 'generate', 'init', 'inspect', 'migrate', 'upgrade'].includes(command)) {
     throw new Error(`Unknown command: ${command}`)
   }
 
   const failOnWarnings = parsed.values['fail-on-warnings'] ?? false
 
   if (parsed.values.launch && command !== 'audit') throw new Error('--launch requires the audit command.')
+
+  if ((parsed.values.sitemap || parsed.values.limit !== undefined) && command !== 'inspect') {
+    throw new Error('--sitemap and --limit require the inspect command.')
+  }
 
   for (const option of ['dry-run', 'allow-new-release'] as const) {
     if (parsed.values[option] && command !== 'upgrade') throw new Error(`--${option} requires the upgrade command.`)
@@ -695,8 +615,12 @@ const run = async (): Promise<void> => {
     if (parsed.values[option] !== undefined && command !== 'init') throw new Error(`--${option} requires the init command.`)
   }
 
-  if (failOnWarnings && command !== 'audit' && command !== 'inspect') {
-    throw new Error('--fail-on-warnings requires audit or inspect.')
+  if (failOnWarnings && !['audit', 'diff', 'inspect'].includes(command)) {
+    throw new Error('--fail-on-warnings requires audit, inspect or diff.')
+  }
+
+  if ((parsed.values.markdown || parsed.values.exclude) && command !== 'diff') {
+    throw new Error('--markdown and --exclude require the diff command.')
   }
 
   if (command === 'init') {
@@ -714,12 +638,23 @@ const run = async (): Promise<void> => {
       launch: parsed.values.launch ?? false,
       llms: parsed.values.llms ?? false,
       manifest: parsed.values.manifest,
-      maxImageBytes: parsed.values['max-image-bytes'],
+      ...(parsed.values['max-image-bytes'] === undefined ? {} : { maxImageBytes: Number(parsed.values['max-image-bytes']) }),
+      requireUniqueImages: parsed.values['unique-images'] ?? false,
       root: parsed.values.root,
       sarif: parsed.values.sarif ?? false,
       siteUrl: parsed.values['site-url'],
-      standards: parsed.values.standards ?? false,
-      uniqueImages: parsed.values['unique-images'] ?? false
+      standards: parsed.values.standards ?? false
+    })
+
+    return
+  }
+
+  if (command === 'diff') {
+    await executeDiff(parsed.positionals.slice(1), {
+      exclude: parsed.values.exclude ?? [],
+      failOnWarnings,
+      json: parsed.values.json ?? false,
+      markdown: parsed.values.markdown ?? false
     })
 
     return
@@ -734,12 +669,13 @@ const run = async (): Promise<void> => {
   }
 
   if (command === 'inspect') {
-    await executeInspect(
-      parsed.positionals[1],
-      parsed.values.json ?? false,
-      parsed.values.open ?? false,
-      failOnWarnings
-    )
+    await executeInspect(parsed.positionals.slice(1), {
+      failOnWarnings,
+      json: parsed.values.json ?? false,
+      limit: parsed.values.limit,
+      open: parsed.values.open ?? false,
+      sitemap: parsed.values.sitemap ?? false
+    })
 
     return
   }

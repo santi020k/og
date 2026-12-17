@@ -27,14 +27,15 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license"></a>
 </p>
 
-Use `@santi020k/og` with Astro, Next.js, plain Node.js, monorepos, Markdown collections, CMS data,
+Use `@santi020k/og` with Astro, Next.js, React, Vue, Vite, plain Node.js, monorepos, Markdown collections, CMS data,
 or a static array. Start with one of sixteen presets and seven themes, then add your content and brand. The package handles rendering, output paths, content-aware caching, bounded
 concurrency, safe cleanup, encoding, and CI verification. A custom Sharp or Satori renderer remains
 available when a project needs a unique composition. Framework-neutral metadata helpers reuse the
-same page definition for canonical, Open Graph, X, robots, plain HTML, and Next.js metadata.
+same page definition for canonical, Open Graph, X, robots, plain HTML, Next.js, React, and Vue metadata.
 The website checker and `santi-og inspect` analyze the result for deployed and localhost projects.
 Repositories using [`quality`](https://quality.santi020k.com/adapters/) receive native workspace
-detection and normalized stale-output diagnostics from `santi-og check --json`.
+detection and normalized stale-output diagnostics from `santi-og check --json`, and can report
+`audit --json` and `inspect --json` findings through the `santi-og-json` parser.
 
 **Explore:** [Quick start](#quick-start) · [Visual examples](#visual-examples) · [Workspace](#workspace) · [Development](#development) · [Deployment and release](#deployment-and-release)
 
@@ -63,9 +64,23 @@ pnpm exec santi-og audit --site dist --site-url https://example.com --launch
 ```
 
 The command exits with an error for missing pages, blocked crawling, mismatched canonical or
-social URLs, broken local cards and missing sitemap coverage. Add `--fail-on-warnings` to enforce
+social URLs, broken local cards or icons, and missing sitemap coverage. Add `--fail-on-warnings` to enforce
 snippet budgets and other recommendations. The [website config](apps/web/og.audit.config.mjs)
-runs both checks on every build.
+runs both checks on every build through the Astro integration.
+
+In a pull request, compare the build with the main branch's to catch pages that lose their social image,
+canonical URL or indexing. The [workflow example](packages/og/docs/site-metadata-and-auditing.md#compare-builds-in-pull-requests)
+posts the result as a comment:
+
+```bash
+pnpm exec santi-og diff base/dist dist --markdown
+```
+
+After deployment, check every page in the sitemap:
+
+```bash
+pnpm exec santi-og inspect https://example.com --sitemap --fail-on-warnings
+```
 
 ## Visual examples
 
@@ -103,7 +118,7 @@ Run the complete package and website quality suite before shipping:
 pnpm validate
 ```
 
-The release gate also installs the packed package into plain Node.js, Astro, and Next.js projects:
+The release gate also installs the packed package into plain Node.js, Astro, Next.js, Vite with React, and Vue projects:
 
 ```bash
 pnpm test:consumers

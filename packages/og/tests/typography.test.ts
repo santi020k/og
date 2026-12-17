@@ -7,12 +7,40 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { generate } from '../src/generate.js'
-import { createPresetRenderer, definePresetConfig } from '../src/presets.js'
-import { createFontLoader } from '../src/typography.js'
+import { getPresetSettings } from '../src/preset-marker.js'
+import {
+  createPresetRenderer,
+  definePresetConfig,
+  type PresetCardData,
+  type PresetRendererOptions,
+  type PresetWarning
+} from '../src/presets.js'
+import type { OgFormat } from '../src/types.js'
+import { createFontLoader, wrapMeasuredText } from '../src/typography.js'
 
 const packageRequire = createRequire(import.meta.url)
 const regular = packageRequire.resolve('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
 const italic = packageRequire.resolve('@fontsource-variable/inter/files/inter-latin-wght-italic.woff2')
+// Inter has no division slash (U+2215) or turned comma (U+02BB). These subsets of the other bundled family do.
+const monoLatin = packageRequire.resolve('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+const monoItalic = packageRequire.resolve('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-italic.woff2')
+const monoLatinExt = packageRequire.resolve('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2')
+
+const render = async (
+  data: PresetCardData,
+  options: PresetRendererOptions = {},
+  format: OgFormat = 'svg'
+): Promise<{ output: Buffer | string, warnings: PresetWarning[] }> => {
+  const warnings: PresetWarning[] = []
+
+  const output = await createPresetRenderer({ ...options, onWarning: warning => warnings.push(warning) })(data, {
+    format, height: 630, outputPath: path.resolve('public/og/card.png'), root: path.resolve('.'), width: 1200
+  })
+
+  if (typeof output !== 'string' && !Buffer.isBuffer(output)) throw new Error('Expected SVG or a buffer.')
+
+  return { output, warnings }
+}
 
 describe('preset typography', () => {
   it('draws the supplied font even when the family is uninstalled and the file changes in place', async () => {
@@ -114,5 +142,122 @@ describe('preset typography', () => {
     expect(svg).toContain('unicode-range:U+3a9')
 
     expect(svg).toContain('unicode-range:U+416')
+  })
+})
+
+describe('fallback fonts', () => {
+  it('draws characters the typeface lacks from the first fallback that has them', async () => {
+    const title = 'Ratio 1∕2'
+    const tofu = await createFontLoader()('.', title)
+    const covered = await createFontLoader({ fallbacks: [{ file: monoLatin }] })('.', title)
+
+    expect(covered.style(700).outline('∕', 60).paths).not.toBe(tofu.style(700).outline('∕', 60).paths)
+
+    expect(covered.style(700).outline('Ratio', 60)).toEqual(tofu.style(700).outline('Ratio', 60))
+
+    const { output, warnings } = await render({ title }, { typography: { fallbacks: [{ file: monoLatin }] } })
+
+    expect(warnings).toEqual([])
+
+    expect(output).toContain(`>${title}</text>`)
+
+    expect(output).toContain('unicode-range:U+2215}')
+  })
+
+  it('tries fallbacks in order for each character', async () => {
+    const draw = async (fallbacks: readonly string[]) => {
+      const { output } = await render({ title: '∕ ŉ' }, { typography: { fallbacks: fallbacks.map(file => ({ file })) } }, 'png')
+
+      if (!Buffer.isBuffer(output)) throw new Error('Expected PNG output.')
+
+      return output
+    }
+
+    const upright = await draw([monoLatin, monoItalic])
+
+    expect(upright.equals(await draw([monoLatin]))).toBe(true)
+
+    expect(upright.equals(await draw([monoItalic, monoLatin]))).toBe(false)
+
+    // Each character keeps looking past fallbacks that lack it.
+    const { output, warnings } = await render({ title: '∕ ŉ' }, {
+      typography: { fallbacks: [{ file: monoLatinExt }, { file: monoLatin }] }
+    })
+
+    expect(warnings).toEqual([])
+
+    expect(output).toContain('unicode-range:U+149}')
+
+    expect(output).toContain('unicode-range:U+2215}')
+  })
+
+  it('warns once per card with the characters no font can draw', async () => {
+    const { warnings } = await render({ description: '世界 ∕', title: 'Hello 世界 🚀' }, {
+      typography: { fallbacks: [{ file: monoLatin }] }
+    })
+
+    expect(warnings).toEqual([{
+      characters: ['世', '界', '🚀'],
+      message: 'public/og/card.png: no preset font has a glyph for 世 (U+4E16), 界 (U+754C), 🚀 (U+1F680), ' +
+        'so they render as empty boxes. Add a font that covers them to preset.typography.fallbacks.',
+      outputPath: path.resolve('public/og/card.png'),
+      type: 'missing-glyphs'
+    }])
+
+    expect((await render({ title: '∕' })).warnings.map(warning => warning.message)).toEqual([
+      'public/og/card.png: no preset font has a glyph for ∕ (U+2215), so it renders as an empty box. ' +
+      'Add a font that covers it to preset.typography.fallbacks.'
+    ])
+  })
+
+  it('keeps a joined emoji in one font and names all of its code points', async () => {
+    const { warnings } = await render({ title: 'Team 👩‍💻' })
+
+    expect(warnings[0]).toMatchObject({ characters: ['👩‍💻'] })
+
+    expect(warnings[0]?.message).toContain('👩‍💻 (U+1F469 U+200D U+1F4BB)')
+  })
+
+  it('reports only drawn copy, not file paths or other data', async () => {
+    const { warnings } = await render({ image: 'images/世界.png', title: 'Hello' })
+
+    expect(warnings).toEqual([])
+  })
+
+  it('shares text fallbacks with code unless code sets its own', async () => {
+    const card = { code: 'const mark = "ʻ"', title: 'Code', variant: 'code' } as const
+    const fallbacks = [{ file: regular }]
+
+    expect((await render(card)).warnings.map(warning => warning.type)).toEqual(['missing-glyphs'])
+
+    expect((await render(card, { typography: { fallbacks } })).warnings).toEqual([])
+
+    expect((await render(card, { typography: { code: { fallbacks: [] }, fallbacks } })).warnings)
+      .toMatchObject([{ characters: ['ʻ'] }])
+  })
+
+  it('tracks fallback files by content and ignores the warning handler in the cache key', () => {
+    const typography = { code: { fallbacks: [{ file: 'fonts/code-cjk.otf' }] }, fallbacks: [{ file: 'fonts/cjk.otf' }] }
+    const renderer = createPresetRenderer({ typography })
+
+    expect(renderer.sourceFiles?.({ title: 'Hello' })).toEqual(['fonts/cjk.otf', 'fonts/code-cjk.otf'])
+
+    expect(getPresetSettings(createPresetRenderer({ onWarning: () => undefined })))
+      .toBe(getPresetSettings(createPresetRenderer()))
+
+    expect(getPresetSettings(createPresetRenderer({ typography: { fallbacks: [{ file: 'a.otf' }] } })))
+      .toBe(getPresetSettings(createPresetRenderer({ typography: { fallbacks: [{ file: 'b.otf' }] } })))
+
+    expect(getPresetSettings(renderer)).not.toBe(getPresetSettings(createPresetRenderer()))
+  })
+})
+
+describe('shortened copy', () => {
+  const font = { measure: (value: string) => value.length }
+
+  it('puts the ellipsis against the last kept word', () => {
+    expect(wrapMeasuredText({ font, fontSize: 1, maximumLines: 1, maximumWidth: 4, value: 'ab c dd' })).toEqual(['ab…'])
+
+    expect(wrapMeasuredText({ font, fontSize: 1, maximumLines: 1, maximumWidth: 5, value: 'ab, c dd' })).toEqual(['ab…'])
   })
 })

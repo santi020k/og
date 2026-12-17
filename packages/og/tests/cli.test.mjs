@@ -279,6 +279,8 @@ test('prints machine-readable generation and migration reports', async () => {
     const generation = JSON.parse(generated.stdout)
     const report = JSON.parse(migrated.stdout)
 
+    assert.equal(report.command, 'migrate')
+
     assert.equal(generation.version, packageManifest.version)
 
     assert.equal(generation.total, 2)
@@ -379,6 +381,8 @@ test('audits a built site with JSON and SARIF output', async () => {
 
     assert.equal(JSON.parse(json.stdout).passed, true)
 
+    assert.equal(JSON.parse(json.stdout).command, 'audit')
+
     assert.equal(JSON.parse(sarif.stdout).version, '2.1.0')
 
     assert.equal(path.basename(JSON.parse(configured.stdout).directory), 'dist')
@@ -472,6 +476,10 @@ test('inspects localhost metadata with machine-readable output', async () => {
 
     const inspection = JSON.parse(result.stdout)
 
+    assert.equal(inspection.command, 'inspect')
+
+    assert.equal(inspection.scope, 'page')
+
     assert.equal(inspection.metadata.title, 'Local project')
 
     assert.equal(inspection.finalUrl, `http://127.0.0.1:${address.port}/`)
@@ -494,7 +502,7 @@ test('inspect can block CI on a warning without metadata errors', async () => {
       return
     }
 
-    const site = defineSite({ siteUrl: `http://${request.headers.host}` })
+    const site = defineSite({ siteName: 'Demo', siteUrl: `http://${request.headers.host}` })
 
     const head = site.html({
       description: 'A complete page with a valid preview but no structured data.',
@@ -505,7 +513,9 @@ test('inspect can block CI on a warning without metadata errors', async () => {
 
     response.writeHead(200, { 'content-type': 'text/html' })
 
-    response.end(`<html lang="en"><head>${head}</head><body><h1>Demo</h1></body></html>`)
+    response.end(`<html lang="en"><head>
+      <meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="theme-color" content="#000000">
+      <link rel="icon" href="data:,"><link rel="apple-touch-icon" href="data:,">${head}</head><body><h1>Demo</h1></body></html>`)
   })
 
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -526,6 +536,112 @@ test('inspect can block CI on a warning without metadata errors', async () => {
     assert.equal(summary.warning, 1)
   } finally {
     await new Promise(resolve => server.close(resolve))
+  }
+})
+
+test('inspects every page in a sitemap and fails on titles that pages share', async () => {
+  const server = createServer((request, response) => {
+    const origin = `http://${request.headers.host}`
+
+    if (request.url === '/robots.txt') {
+      response.writeHead(200, { 'content-type': 'text/plain' }).end(`User-agent: *\nSitemap: ${origin}/sitemap.xml\n`)
+
+      return
+    }
+
+    if (request.url === '/sitemap.xml') {
+      response.writeHead(200, { 'content-type': 'application/xml' })
+        .end(`<urlset><url><loc>${origin}/</loc></url><url><loc>${origin}/about/</loc></url></urlset>`)
+
+      return
+    }
+
+    response.writeHead(200, { 'content-type': 'text/html' })
+      .end('<!doctype html><html lang="en"><head><title>Same title</title></head><body><h1>Page</h1></body></html>')
+  })
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/`
+    const cli = path.resolve('dist/cli.js')
+    const result = await run(process.execPath, [cli, 'inspect', url, '--sitemap', '--json'], process.cwd())
+    const inspection = JSON.parse(result.stdout)
+
+    assert.equal(result.code, 1)
+
+    assert.equal(inspection.command, 'inspect')
+
+    assert.equal(inspection.scope, 'site')
+
+    assert.deepEqual(inspection.pages.map(page => page.finalUrl), [url, `${url}about/`])
+
+    assert.ok(inspection.checks.some(item => item.code === 'duplicate-title' && item.status === 'error'))
+
+    const limited = await run(process.execPath, [cli, 'inspect', url, '--sitemap', '--limit', '1'], process.cwd())
+
+    assert.match(limited.stdout, /Inspected 1 page/u)
+
+    const misplaced = await run(process.execPath, [cli, 'audit', '--limit', '2'], process.cwd())
+
+    assert.match(misplaced.stderr, /--sitemap and --limit require the inspect command/u)
+
+    const conflicting = await run(process.execPath, [cli, 'inspect', url, '--sitemap', '--open'], process.cwd())
+
+    assert.match(conflicting.stderr, /--open inspects one page/u)
+  } finally {
+    await new Promise(resolve => server.close(resolve))
+  }
+})
+
+test('diff compares two builds and fails on metadata regressions', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-diff-'))
+  const cli = path.resolve('dist/cli.js')
+
+  const html = (title, image) => `<!doctype html><html><head><title>${title}</title>
+    <meta name="description" content="About ${title}.">${image ? `<meta property="og:image" content="${image}">` : ''}
+    </head><body></body></html>`
+
+  try {
+    for (const [name, image] of [['base', '/og/index.png'], ['head', '']]) {
+      await mkdir(path.join(root, name, 'drafts'), { recursive: true })
+
+      await writeFile(path.join(root, name, 'index.html'), html('Home', image))
+
+      await writeFile(path.join(root, name, 'drafts/index.html'), html(name, ''))
+    }
+
+    const text = await run(process.execPath, [cli, 'diff', 'base', 'head', '--exclude', 'drafts/**'], root)
+
+    assert.equal(text.code, 1, text.stderr)
+
+    assert.match(text.stdout, /error\s+\/\s+og:image removed\. \(was \/og\/index\.png\)/u)
+
+    assert.match(text.stdout, /Compared 1 and 1 page\(s\): 1 error\(s\), 0 warning\(s\), 0 other change\(s\)/u)
+
+    const markdown = await run(process.execPath, [cli, 'diff', 'base', 'head', '--markdown', '--exclude', 'drafts/**'], root)
+
+    assert.match(markdown.stdout, /^<!-- santi-og-diff -->\n### Metadata changes/u)
+
+    const json = await run(process.execPath, [cli, 'diff', 'base', 'base', '--json'], root)
+
+    assert.equal(json.code, 0, json.stderr)
+
+    assert.equal(JSON.parse(json.stdout).changes.length, 0)
+
+    const missing = await run(process.execPath, [cli, 'diff', 'base'], root)
+
+    assert.match(missing.stderr, /compares two build directories/u)
+
+    const conflicting = await run(process.execPath, [cli, 'diff', 'base', 'head', '--json', '--markdown'], root)
+
+    assert.match(conflicting.stderr, /either --json or --markdown/u)
+
+    const misplaced = await run(process.execPath, [cli, 'audit', '--markdown'], root)
+
+    assert.match(misplaced.stderr, /--markdown and --exclude require the diff command/u)
+  } finally {
+    await rm(root, { force: true, recursive: true })
   }
 })
 
@@ -658,7 +774,12 @@ catalogs:
 
     assert.equal(result.code, 0, result.stderr)
 
-    assert.deepEqual(JSON.parse(result.stdout), { changes: [], packageManager: 'pnpm', version: packageManifest.version })
+    assert.deepEqual(JSON.parse(result.stdout), {
+      changes: [],
+      command: 'upgrade',
+      packageManager: 'pnpm',
+      version: packageManifest.version
+    })
 
     assert.equal(await readFile(file, 'utf8'), manifest)
 

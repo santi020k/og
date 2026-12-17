@@ -9,7 +9,7 @@ import {
   type SiteMetadataOptions
 } from '../src/metadata.js'
 import { renderMetaTags } from '../src/metadata-html.js'
-import { toNextMetadata } from '../src/metadata-next.js'
+import { toNextMetadata, toNextViewport } from '../src/metadata-next.js'
 
 const site: SiteMetadataOptions = {
   locale: 'en_GB',
@@ -230,6 +230,66 @@ describe('portable metadata', () => {
     })
   })
 
+  it('links generated icons, a manifest and browser colors in HTML and Next.js', () => {
+    const options: SiteMetadataOptions = {
+      colorScheme: 'light dark',
+      icons: { publicPath: '/base/' },
+      manifest: true,
+      siteUrl: 'https://example.com',
+      themeColor: { dark: '#000000', light: '#ffffff' }
+    }
+
+    const html = renderMetaTags(createMetaTags(article, options))
+    const metadata = toNextMetadata(article, options)
+
+    for (const tag of [
+      '<link rel="icon" href="/base/favicon.ico" sizes="16x16 32x32 48x48">',
+      '<link rel="icon" href="/base/favicon.svg" sizes="any" type="image/svg+xml">',
+      '<link rel="apple-touch-icon" href="/base/apple-touch-icon.png" sizes="180x180">',
+      '<link rel="manifest" href="/base/site.webmanifest">',
+      '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
+      '<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">',
+      '<meta name="color-scheme" content="light dark">'
+    ]) expect(html).toContain(tag)
+
+    expect(metadata.icons).toEqual({
+      apple: [{ sizes: '180x180', url: '/base/apple-touch-icon.png' }],
+      icon: [
+        { sizes: '16x16 32x32 48x48', url: '/base/favicon.ico' },
+        { sizes: 'any', type: 'image/svg+xml', url: '/base/favicon.svg' }
+      ]
+    })
+
+    expect(metadata.manifest).toBe('/base/site.webmanifest')
+
+    expect(toNextViewport(options)).toEqual({
+      colorScheme: 'light dark',
+      themeColor: [
+        { color: '#ffffff', media: '(prefers-color-scheme: light)' },
+        { color: '#000000', media: '(prefers-color-scheme: dark)' }
+      ]
+    })
+  })
+
+  it('accepts custom icons, adds nothing by default and rejects invalid values', () => {
+    const tags = (options: Partial<SiteMetadataOptions>) => createMetaTags(article, { ...site, ...options })
+      .flatMap(tag => tag.tag === 'link' && tag.rel !== 'canonical' ? [tag.href] : [])
+
+    expect(tags({})).toEqual([])
+
+    expect(tags({ icons: true })).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png'])
+
+    expect(tags({ icons: { publicPath: 'https://cdn.example/app/' } })[0]).toBe('https://cdn.example/app/favicon.ico')
+
+    expect(tags({ icons: { icon: [{ href: '/logo.svg' }] }, manifest: '/app.json' })).toEqual(['/logo.svg', '/app.json'])
+
+    expect(() => tags({ icons: { apple: [{ href: ' ' }] } })).toThrow('href')
+
+    expect(() => tags({ themeColor: 'var(--brand)' })).toThrow('themeColor')
+
+    expect(toNextViewport(site)).toEqual({})
+  })
+
   it('uses summary cards without images and honors robots overrides', () => {
     const metadata = resolvePageMetadata({
       description: 'Private page',
@@ -257,7 +317,7 @@ describe('portable metadata', () => {
     [{ description: 'Description', pathname: '/', title: '' }, site, 'title must not be empty'],
     [{ description: 'Description', pathname: '/', title: 'Title' }, {
       siteUrl: 'file:///tmp/site'
-    }, 'siteUrl must use http or https'],
+    }, 'siteUrl must be an http or https URL'],
     [{ description: 'Description', image: { alt: 'Card', width: 0 }, pathname: '/', title: 'Title' }, {
       siteUrl: 'https://example.com'
     }, 'image.width must be a positive integer'],

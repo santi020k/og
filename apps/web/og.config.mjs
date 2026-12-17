@@ -1,9 +1,9 @@
 import { definePresetConfig } from '@santi020k/og/presets'
 import { presetExamples, sizeExamples, themeNames } from './presets.mjs'
-import { pages, site } from './site.mjs'
+import { pages, site, themeColors } from './site.mjs'
 
 const productImage = {
-  image: 'public/icon-512.png',
+  image: 'public/icon.svg',
   imagePresentation: { background: '#071815', fit: 'contain', padding: 15 }
 }
 
@@ -36,8 +36,24 @@ export default definePresetConfig({
       ...(page.variant === 'product' ? productImage : {})
     })
   })), ...galleryCards, ...themeCards, ...sizeCards],
-  cache: { sources: ['presets.mjs', 'public/icon.svg', 'public/icon-512.png'] },
+  cache: { sources: ['presets.mjs', 'public/icon.svg'] },
   clean: true,
+  icons: {
+    background: '#071815',
+    favicon: 'public/favicon.svg',
+    manifest: {
+      backgroundColor: themeColors.dark,
+      description: 'Renderer-agnostic Open Graph image generation.',
+      id: '/',
+      lang: 'en',
+      name: '@santi020k/og',
+      scope: '/',
+      shortName: 'santi og',
+      startUrl: '/',
+      themeColor: themeColors.dark
+    },
+    source: 'public/icon.svg'
+  },
   outputDirectory: 'public/og',
   preset: {
     brand: { domain: 'og.santi020k.com', logo: 'public/icon.svg', name: '@santi020k/og' },

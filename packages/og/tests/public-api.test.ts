@@ -8,6 +8,7 @@ import * as publicApi from '../src/index.js'
 const publicSubpaths = [
   '.',
   './astro',
+  './astro/integration',
   './astro/head',
   './astro/starlight',
   './audit',
@@ -18,13 +19,17 @@ const publicSubpaths = [
   './locales',
   './metadata',
   './metadata/html',
+  './metadata/json-ld',
   './metadata/next',
+  './metadata/unhead',
   './presets',
+  './react',
   './runtime',
   './schema',
   './sharp',
   './satori',
   './takumi',
+  './vite',
   './site'
 ] as const
 
@@ -36,6 +41,7 @@ const rootRuntimeExports = [
   'auditToSarif',
   'compare',
   'createAlternateLinksAuditRule',
+  'createBrowserMetadataAuditRule',
   'createCards',
   'createEncodedRenderer',
   'createImageResponse',
@@ -59,6 +65,7 @@ const rootRuntimeExports = [
   'getRouteManifestImage',
   'getRouteManifestRoute',
   'inspectHtml',
+  'inspectSite',
   'inspectUrl',
   'materializeRemoteImage',
   'parseRouteManifest',

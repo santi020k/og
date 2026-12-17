@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { access, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import sharp from 'sharp'
 
+import { fileExists } from './files.js'
 import { resolveInside } from './paths.js'
 
 export type PresetRemoteImageType =
@@ -42,18 +43,6 @@ const extensions: Readonly<Record<PresetRemoteImageType, string>> = {
 }
 
 const digest = (value: Uint8Array): string => createHash('sha256').update(value).digest('hex')
-
-const exists = async (file: string): Promise<boolean> => {
-  try {
-    await access(file)
-
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-
-    throw error
-  }
-}
 
 const positiveInteger = (value: number, field: string): number => {
   if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${field} must be a positive integer.`)
@@ -180,7 +169,7 @@ const loadRemoteImage = async (
 
   const destination = path.join(directory, `${sha256}${extensions[source.type]}`)
 
-  if (await exists(destination)) {
+  if (await fileExists(destination)) {
     const cachedStats = await stat(destination)
     const cached = cachedStats.size <= maxBytes ? await readFile(destination) : undefined
 

@@ -2,8 +2,31 @@
 
 ## 2.0.0 - 2026-12-16
 
+### Upgrade notes
+
+- Rebuild cached cards once and refresh versioned image URLs. See the
+  [upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x).
+- Every preset card looks different, and cards regenerate once with preset version 8. An unknown
+  `variant` now stops generation.
+- Satori now adds padding to element sizes and paints absolutely positioned elements above static content.
+  [Check custom Satori templates](docs/migrating-existing-projects.md#check-custom-satori-templates)
+  before upgrading.
+- Metadata tags can carry `media`, `sizes` and `type`. Code that renders tags itself must pass them
+  through. See [Check code that renders head tags itself](docs/migrating-existing-projects.md#check-code-that-renders-head-tags-itself).
+  `@santi020k/og/astro/head` now writes tags in the same order as the other outputs.
+- Inspection downloads linked icons and the manifest, and launch audits and inspection check more
+  metadata, so existing sites can score lower than before. The new metadata checks are warnings.
+- Deprecate `collectAstroContentCards` and `readAstroContent` from `@santi020k/og/astro`. Import
+  `collectContentCards` and `readContent` from `@santi020k/og/content`. The aliases are removed in 3.0.
+- A content `directory` that does not exist now stops generation instead of producing no cards, which with
+  `clean` removed every content card. A local content cover outside `root` also stops generation.
+- Mark the Vite plugin, the React component, the Unhead adapter and `santi-og diff` as experimental in
+  `STABILITY.md`, and add a migration guide section on adopting the new 2.0 features.
+
+### Cards and presets
+
 - Redesign the `simple`, `article`, `docs` and `product` presets with larger type, balanced titles
-  and new artwork. Cards regenerate once with preset version 8.
+  and new artwork.
 - Add `cover`, `code`, `stats`, `quote`, `profile` and `event` presets, and optional `author`,
   `meta`, `code`, `stats` and `event` card data.
 - Add `release`, `screenshot`, `compare`, `chart`, `bento` and `poster` presets, with `release`,
@@ -11,51 +34,145 @@
 - Add seven named themes, per-card `theme`, background `pattern` and translated `labels`.
 - Add project layouts with `preset.layouts` and measured text tools. Export `presetThemes` and
   `presetVariants`.
-- Reflow presets for square, portrait and banner sizes instead of stretching them.
+- Reflow presets for square, portrait and banner sizes instead of stretching them. Square and story
+  cards center their artwork above the copy, and story cards use larger titles and copy.
+- Add `typography.fallbacks` and `typography.code.fallbacks` for characters the preset typeface lacks.
+  Each character uses the first fallback that draws it.
+- Warn when a card has characters no font draws, or more items than its layout shows, such as a fifth
+  stat. Add `onWarning` and the `PresetWarning` types. By default, warnings print as Node.js process
+  warnings.
+- Shrink long stat values, release versions and comparison figures to fit before shortening them.
+  Shortened text no longer leaves a space or punctuation before the ellipsis.
 - Add `santi-og init --preset` and `--theme`.
 - Reject unknown preset variants with the list of valid names. Stop treating line breaks and
   repeated spaces in copy as truncated text.
-- Fix the website header cutting through content while scrolling, and add theme and size galleries.
+- Shape preset raster text with the selected font and weight. SVG output keeps selectable text.
+- Render up to four preset cards at a time by default and reuse repeated text measurements. Output is
+  unchanged. Set `concurrency: 1` if custom layouts or decorations share state between cards.
+- Accept valid AVIF images when downloading and reusing pinned preset assets. Reject mislabeled bytes.
+- Download a pinned remote image once when several cards request it together.
+- Add an experimental `@santi020k/og/takumi` renderer for HTML, JSX-shaped and node templates. It needs
+  the optional `@takumi-rs/core` and `@takumi-rs/helpers` packages.
+- Parse strings passed to `html()` in one step. Large embedded images no longer take seconds or minutes.
+
+### Icons and browser metadata
+
+- Generate `favicon.ico`, `favicon.svg`, an Apple touch icon, app icons and `site.webmanifest` from one
+  SVG with the `icons` config. Generation refuses to replace icons it did not create, but replaces its own
+  after an image optimizer strips their marker. `icons.background` must be an opaque hex, `rgb()`, `hsl()`
+  or `hwb()` color, or a color name.
+- Add `icons`, `manifest`, `themeColor` and `colorScheme` to the site options for HTML, Astro and Next.js.
+  Next.js layouts read the colors from `toNextViewport` or `site.nextViewport()`.
+- Check favicons, Apple touch icons, web app manifests, `theme-color`, `viewport` and `charset` with
+  `createBrowserMetadataAuditRule`. The rule is part of `--launch`, `--standards` and
+  `standardAuditRules()`. Inspection reports the same tags and exposes them as `metadata.browser`.
+- Warn about invalid `theme-color` and manifest colors. Add `requireInstallable` to check what a manifest
+  needs before browsers offer to install the site. Inspection and the audit check manifests the same way,
+  and accept manifests saved with a byte-order mark.
+
+### Page metadata and frameworks
+
+- Generate JSON-LD from the page definition. Set `jsonLd` in the site options and every head output adds a
+  graph with the website, publisher, page, article and breadcrumbs, built from the `@santi020k/og/schema`
+  recipes. Pages add extra nodes or opt out. `createJsonLd` lives in `@santi020k/og/metadata/json-ld`, and
+  React gets a `JsonLd` component.
+- Add `@santi020k/og/vite`, a Vite plugin for React, Vue, Svelte, Solid and other Vite apps. It generates
+  images, writes page metadata into HTML entries such as `index.html`, and audits each build. An entry
+  such as `contact.html` is the route `/contact.html`, as the audit reads it, and the page's tags replace
+  the template's own title, description, icons and other tags the page defines.
+- Add the `@santi020k/og/astro/integration` Astro integration. It generates images before `astro dev` and
+  `astro build`, then audits the build and fails it on errors. Its `audit` options, like the Vite
+  plugin's, match the audit config: `maxImageBytes` is a number and `requireUniqueImages` a boolean.
+- Add `MetadataHead` for React 19 from `@santi020k/og/react`, and `toUnhead` for Vue, Nuxt and other Unhead
+  projects from `@santi020k/og/metadata/unhead`. React is an optional peer dependency.
+- Export `selectHeadTags` from `@santi020k/og/metadata`, which every head output uses to apply
+  `noindexPolicy`, `transform` and `extra`.
+- The metadata, site and HTML helpers no longer import Node.js modules, so browser bundles can use them.
+- Separate social copy from document metadata with `socialTitle` and `socialDescription`. Validate
+  the Open Graph type in JavaScript. Support `allowNoindexCards` and language-aware `expectedAlternates`.
+- Emit `twitter:url` through the Next.js adapter.
+
+### Audits, inspection and diffs
+
 - Add `audit --launch` for indexable routes, crawl access, production URLs, metadata conflicts,
   snippets and local OG and X images. Add `--fail-on-warnings` to audit and inspect.
-- Parse final HTML consistently, decode entities once and reject empty builds. Emit `twitter:url`
-  through the Next.js adapter and test the launch checks on exported Astro and Next.js sites.
+- Check metadata beyond the required tags: `og:site_name`, `og:type` values, the `og:locale` format and
+  page language, article dates, a description that repeats the title, HTTP images on HTTPS pages, card
+  image size and proportions, and JSON-LD without a Schema.org `@context` or `@type`. Article dates must
+  exist, and dates without an offset count as UTC, so every machine reads them the same way.
+- Inspect a whole deployed site with `santi-og inspect <url> --sitemap`, or `inspectSite()`, which the
+  package root now exports too. It reads the sitemap from robots.txt, inspects up to 50 pages, and reports
+  titles, descriptions and canonicals that pages share. Pages on the host a site redirects to, such as
+  `www`, count as the site's own.
+- Name the command in the `--json` output of `audit`, `inspect`, `migrate` and `upgrade` with a `command`
+  field, as `check` already does. `inspect --json` adds `scope: "page"` or `scope: "site"`, because the
+  two reports have different shapes. Quality's `santi-og-json` parser reads them.
+- Add `santi-og diff <base> <head>` and `diffBuilds()` to compare the metadata of two builds in a pull request.
+  It fails on pages that are removed or become noindex, on lost social tags and on social images that cannot be
+  read, reports changed social images by pixels, and prints Markdown for a pull request comment. A default
+  image that many pages share is compared once.
+- Read sitemap URLs written as CDATA, and decode each entity once, in audits and inspection alike.
+- Download linked icons and the manifest during inspection. Missing files and HTML fallback pages are errors.
+- Parse final HTML consistently, decode entities once and reject empty builds. Test the launch checks on
+  exported Astro and Next.js sites.
+- Match percent-encoded URLs to built folders with non-ASCII names in audits. Read robots directives
+  from the body and crawler names in `X-Robots-Tag`.
+
+### Content collections
+
+- Resolve content covers that start with `./` or `../` beside the content file, and covers that start with
+  `/` in the public folder, so the Astro blog template's `heroImage` and public URLs work without
+  `resolveCover`. Set `publicDirectory` (default `public`) for another static folder. Covers that already
+  name a file from `root` keep their value and cache key.
+- Leave out a content cover that names no file, with a warning, instead of stopping generation. Add
+  `onWarning` and the `ContentWarning` types. By default, warnings print as Node.js process warnings
+  (`OG_CONTENT_MISSING_COVER`).
+- With `resolveCover`, resolve covers that start with `/` in the public folder instead of as absolute file
+  paths. `resolveContentAsset` takes an optional `{ root, publicDirectory }`.
+- Accept a byte-order mark and trailing spaces or tabs on frontmatter `---` lines. Invalid frontmatter
+  errors name the file. Read content files 16 at a time.
+- Merge `groupArchive` groups that share a slug, such as `JavaScript` and `javascript`, and count each
+  entry once.
+
+### Generation, caching and the CLI
+
+- Fail generation when a worker renderer exits, even with code 0, instead of waiting forever. Card data
+  that cannot be cloned into a worker, such as a function or a `URL`, fails only that card with a clear
+  message. A worker module without the expected export now names the module and the exports it has.
+
+- Rebuild cards when a local module or literal file loaded by the config changes, or a preset option does.
+  `check` used to report them as current. Add `configFile` for scripts that call `generate()`. A dev server
+  that restarts in the same process loads an edited config again, and asks for a restart when a module the
+  config imports has changed.
 - Track effective local preset logos and covers, support literal `renderer.sourceFiles`, and
   keep cleanup tied to recorded output locations when directories move.
-- Rebuild cards when a local module or literal file loaded by the config changes, or a preset option does.
-  `check` used to report them as current. Add `configFile` for scripts that call `generate()`.
+- Keep previous cards until their replacements are written. Cleanup leaves files that another tool has
+  replaced or that the project now uses as inputs.
 - Validate imported version 1 manifests with `parseRouteManifest` and index full routes and images
   for `getRouteManifestRoute` and `getRouteManifestImage`. Reject ambiguous routes and output
   collisions with either manifest before writing.
-- Shape preset raster text with the selected font and weight. SVG output keeps selectable text.
-- Keep previous cards until their replacements are written. Cleanup leaves files that another tool has
-  replaced or that the project now uses as inputs.
-- Match percent-encoded URLs to built folders with non-ASCII names in audits. Read robots directives
-  from the body and crawler names in `X-Robots-Tag`.
-- Preserve shared YAML anchors and support aliased catalogs when upgrading pnpm workspaces.
-- Skip directories when tracing worker sources, so renderers can use a directory as a base URL.
-- Add an experimental `@santi020k/og/takumi` renderer for HTML, JSX-shaped and node templates. It needs
-  the optional `@takumi-rs/core` and `@takumi-rs/helpers` packages.
-- Render up to four preset cards at a time by default and reuse repeated text measurements. Output is
-  unchanged. Set `concurrency: 1` if custom layouts or decorations share state between cards.
-- Parse strings passed to `html()` in one step. Large embedded images no longer take seconds or minutes.
-- Download a pinned remote image once when several cards request it together.
 - Share file digests within a generation. Configure `cache.sourceRoot` for workspace inputs.
 - Add optional `encoding: 'escaped'` filenames and `aggregateScope: 'selected'` for content counts.
-- Separate social copy from document metadata with `socialTitle` and `socialDescription`. Validate
-  the Open Graph type in JavaScript. Support `allowNoindexCards` and language-aware `expectedAlternates`.
+- Skip directories when tracing worker sources, so renderers can use a directory as a base URL.
 - Preview upgrades with `--dry-run`. Preserve pnpm workspace comments and install policy by default.
   Use `--allow-new-release` for an explicit exception scoped to one version.
-- Update the project website to Lumen 6 and use the landscape logo on the site, icons and social cards.
+- Preserve shared YAML anchors and support aliased catalogs when upgrading pnpm workspaces.
+- Make repeated `santi-og upgrade` runs succeed without rewriting current manifests or catalogs.
+- Leave `workspace:`, `link:`, `file:`, `portal:`, `patch:`, `npm:` alias, Git, URL and path specs alone
+  when upgrading. A project that only links the package has nothing to upgrade instead of failing.
+- Read pnpm catalog versions written as plain numbers, and keep each package.json's indentation, line
+  endings and final newline when upgrading.
+
+### Satori renderer
+
+- Draw raster text with the configured fonts when `embedFont: false` is set. SVG output keeps live text.
+  Before, PNG, WebP, JPEG and AVIF used fonts installed on the build machine.
+- Apply `sharp.png` options to PNG output, as the Takumi renderer does.
+
+### Dependencies
+
 - Update Satori to 0.65, Fontkit to 3.1, Sharp to 0.35.6 and Inter to 5.3.2. The Satori adapter now
   uses native ESM and skips system font discovery when rasterizing outlined artwork.
-- Satori now adds padding to element sizes and paints absolutely positioned elements above static content.
-  [Check custom Satori templates](docs/migrating-existing-projects.md#check-custom-satori-templates)
-  before upgrading.
-- Accept valid AVIF images when downloading and reusing pinned preset assets. Reject mislabeled bytes.
-- Make repeated `santi-og upgrade` runs succeed without rewriting current manifests or catalogs.
-- Rebuild cached cards once and refresh versioned image URLs. See the
-  [upgrade guide](docs/migrating-existing-projects.md#upgrading-from-1x).
 
 ## 1.2.2 - 2026-10-25
 

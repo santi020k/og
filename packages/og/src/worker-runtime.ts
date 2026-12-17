@@ -49,6 +49,20 @@ const isRendererFactory = (value: unknown): value is ((options: unknown) => unkn
   typeof value === 'function'
 )
 
+const exportLabel = runtime.exportName === 'default' ? 'default export' : `export named "${runtime.exportName}"`
+
+// Check before a factory runs: it would accept undefined and fail only when the first card renders.
+if (!(runtime.exportName in namespace)) {
+  const exportNames = Object.keys(namespace)
+  const available = exportNames.length > 0 ? `Its exports are: ${exportNames.join(', ')}.` : 'It has no exports.'
+
+  const hint = runtime.factoryModule ?
+    'Export the renderer options as default, or set exportName to the export that holds them.' :
+    'Export the renderer as default, or set exportName to the export that holds it.'
+
+  throw new TypeError(`Worker renderer module ${runtime.module} has no ${exportLabel}. ${available} ${hint}`)
+}
+
 if (runtime.factoryModule) {
   const factoryNamespace = toUnknown(await import(pathToFileURL(runtime.factoryModule).href))
 
@@ -62,7 +76,16 @@ if (runtime.factoryModule) {
     throw new TypeError(`Worker renderer factory ${runtime.factoryModule} must default-export a function.`)
   }
 
-  candidate = factory(candidate)
+  try {
+    candidate = factory(candidate)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+
+    throw new TypeError(
+      `Worker renderer module ${runtime.module} could not create a renderer from its ${exportLabel}: ${message}`,
+      { cause: error }
+    )
+  }
 }
 
 if (!isRenderer(candidate)) {

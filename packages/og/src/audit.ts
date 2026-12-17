@@ -2,9 +2,10 @@ import { glob, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { createImageAuditor, localBase } from './audit-images.js'
-import { normalizeRoute } from './audit-routes.js'
+import { htmlFileRoute, normalizeRoute } from './audit-routes.js'
 import { withStandardRules } from './audit-standards.js'
-import { blocksIndexing, canonicals, meta, type ParsedHtml, parseHtml, robotsContent } from './html.js'
+import { type BrowserMetadata, browserMetadata } from './browser-metadata.js'
+import { blocksIndexing, canonicals, meta, type ParsedHtml, parseHtml, refreshRedirect, robotsContent } from './html.js'
 import { characterCount, metadataProblems, metadataUrl } from './metadata-checks.js'
 import { assertPublicInspectionUrl } from './public-url.js'
 import {
@@ -26,6 +27,8 @@ export interface AuditIssue {
 
 export interface AuditedPage {
   alternates: readonly AuditedAlternateLink[]
+  /** Icons, manifest and other browser head tags. Always set by auditSite. */
+  browser?: BrowserMetadata
   canonical?: string
   description?: string
   file: string
@@ -112,22 +115,6 @@ export interface AuditIssueSummary {
   count: number
   routes: readonly string[]
   severity: AuditSeverity
-}
-
-const routeFromFile = (file: string, directory: string): string => {
-  const relative = path.relative(directory, file).split(path.sep).join('/')
-
-  if (relative === 'index.html') return '/'
-
-  if (relative.endsWith('/index.html')) return `/${relative.slice(0, -'index.html'.length)}`
-
-  return `/${relative}`
-}
-
-const redirect = (parsed: ParsedHtml): string | undefined => {
-  const refresh = parsed.metaTags.find(item => item['http-equiv']?.toLowerCase() === 'refresh')?.content
-
-  return /^\s*\d+\s*;\s*url=(.+)$/iu.exec(refresh ?? '')?.[1]?.trim()
 }
 
 const issue = (
@@ -348,12 +335,12 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
 
   for (const file of files) {
     const parsed = parseHtml(await readFile(file, 'utf8'))
-    const route = routeFromFile(file, directory)
+    const route = htmlFileRoute(file, directory)
     const robots = robotsContent(parsed)
     const pageCanonical = canonicals(parsed)[0]?.href
     const pageDescription = meta(parsed, 'description')
     const pageImage = meta(parsed, 'og:image')
-    const pageRedirect = redirect(parsed)
+    const pageRedirect = refreshRedirect(parsed)
     const twitterImage = meta(parsed, 'twitter:image')
     const title = parsed.titles[0]
 
@@ -370,6 +357,7 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
 
     const page: AuditedPage = {
       alternates,
+      browser: browserMetadata(parsed),
       ...(pageCanonical ? { canonical: pageCanonical } : {}),
       ...(pageDescription ? { description: pageDescription } : {}),
       file,
@@ -561,3 +549,16 @@ export const summarizeAuditIssues = (
 
   return sorted
 }
+
+export {
+  BUILD_DIFF_MARKER,
+  type BuildDiff,
+  type BuildDiffChange,
+  type BuildDiffField,
+  type BuildDiffMarkdownOptions,
+  type BuildDiffOptions,
+  type BuildDiffSeverity,
+  buildDiffToMarkdown,
+  type BuildPageSnapshot,
+  diffBuilds
+} from './build-diff.js'

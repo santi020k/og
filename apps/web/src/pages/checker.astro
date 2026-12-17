@@ -192,6 +192,10 @@ const localCommands = [
         width?: number
       }
       metadata: {
+        browser: {
+          icons: readonly { href: string }[]
+          themeColors: readonly string[]
+        }
         canonical?: string
         description?: string
         language?: string
@@ -280,6 +284,8 @@ const localCommands = [
       const isInspectionResult = (value: unknown): value is InspectionResult => {
         if (!isRecord(value) || typeof value.finalUrl !== 'string' || !Array.isArray(value.checks)) return false
         if (!isRecord(value.metadata) || !isRecord(value.summary)) return false
+        const { browser } = value.metadata
+        if (!isRecord(browser) || !Array.isArray(browser.icons) || !Array.isArray(browser.themeColors)) return false
         if (!isRecord(value.metadata.openGraph) || !isRecord(value.metadata.twitter)) return false
         if (!Array.isArray(value.metadata.schemaTypes)) return false
 
@@ -321,6 +327,8 @@ const localCommands = [
           ['Canonical', result.metadata.canonical],
           ['Robots', result.metadata.robots],
           ['Language', result.metadata.language],
+          ['Favicon', result.metadata.browser.icons.map(icon => icon.href).join(', ') || undefined],
+          ['Theme color', result.metadata.browser.themeColors.join(', ') || undefined],
           ['og:type', result.metadata.openGraph['og:type']],
           ['twitter:card', result.metadata.twitter['twitter:card']],
           ['JSON-LD', result.metadata.schemaTypes.join(', ') || undefined]

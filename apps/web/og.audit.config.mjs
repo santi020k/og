@@ -13,6 +13,7 @@ export default defineAuditConfig({
   requireUniqueImages: true,
   rules: [hostedCanonicalRule],
   ...standardAuditRules({
+    browser: { requireInstallable: true, severity: 'error' },
     sitemap: { reportOrphans: true },
     robots: {
       requiredDirectives: [{ name: 'Allow', value: '/' }],

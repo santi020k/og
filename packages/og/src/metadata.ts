@@ -1,7 +1,11 @@
-import path from 'node:path'
-
-import { type PathCardOptions, pathnameOutput } from './composition.js'
+import { resolveBrowserTags, type SiteBrowserOptions } from './browser-tags.js'
+import { assertText, httpUrl, isoDateString } from './metadata-values.js'
+import { type PathCardOptions, pathnameOutput } from './route-output.js'
+import type { JsonLdNode } from './schema.js'
 import type { OgCard, OgSourceCollection } from './types.js'
+
+export type { SiteBrowserOptions, SiteColorScheme, SiteIcon, SiteIconsMetadata } from './browser-tags.js'
+export { type HeadTagOptions, selectHeadTags } from './metadata-select.js'
 
 export type PageOpenGraphType = 'article' | 'profile' | 'website'
 export type TwitterCardType = 'summary' | 'summary_large_image'
@@ -47,6 +51,38 @@ export interface PageTwitterMetadata {
   site?: string
 }
 
+export type JsonLdArticleType = 'Article' | 'BlogPosting' | 'NewsArticle' | 'TechArticle'
+
+export interface PageBreadcrumb {
+  /** Absolute or site-relative URL. Defaults to the page itself. */
+  href?: string | URL
+  name: string
+}
+
+export interface PageJsonLdOptions {
+  /** Schema.org type of an article page's main node. Defaults to Article. */
+  articleType?: JsonLdArticleType
+  /** The trail from the homepage to this page, ending with the page itself. */
+  breadcrumbs?: readonly PageBreadcrumb[]
+  /** Extra Schema.org nodes, such as recipes from @santi020k/og/schema, added to the page's graph. */
+  nodes?: readonly JsonLdNode[]
+}
+
+export interface SitePublisherMetadata {
+  /** Absolute or site-relative logo URL. */
+  logo?: string | URL
+  name: string
+  /** Profiles of the publisher on other sites. */
+  sameAs?: readonly (string | URL)[]
+  type?: 'Organization' | 'Person'
+  /** Defaults to the site URL. */
+  url?: string | URL
+}
+
+export interface SiteJsonLdOptions {
+  publisher?: SitePublisherMetadata
+}
+
 /** Portable page information shared by HTML metadata and social-card generation. */
 export interface PageMetadata {
   /** Language-specific page URLs emitted as hreflang links and Next.js alternates. */
@@ -56,6 +92,8 @@ export interface PageMetadata {
   canonical?: string | URL
   description: string
   image?: PageImageMetadata
+  /** Structured data options, or false to leave JSON-LD out of this page's head. */
+  jsonLd?: false | PageJsonLdOptions
   keywords?: readonly string[]
   locale?: string
   alternateLocales?: readonly string[]
@@ -72,8 +110,10 @@ export interface PageMetadata {
   type?: PageOpenGraphType
 }
 
-export interface SiteMetadataOptions {
+export interface SiteMetadataOptions extends SiteBrowserOptions {
   defaultImage?: PageImageMetadata
+  /** Add generated JSON-LD to every head output. Pages can opt out with jsonLd: false. */
+  jsonLd?: boolean | SiteJsonLdOptions
   locale?: string
   publicImagePath?: string
   siteName?: string
@@ -118,12 +158,15 @@ export interface MetadataTitleTag {
 export interface MetadataLinkTag {
   href: string
   hreflang?: string
-  rel: 'alternate' | 'canonical'
+  rel: 'alternate' | 'apple-touch-icon' | 'canonical' | 'icon' | 'manifest'
+  sizes?: string
   tag: 'link'
+  type?: string
 }
 
 export interface MetadataMetaTag {
   content: string
+  media?: string
   name?: string
   property?: string
   tag: 'meta'
@@ -156,30 +199,6 @@ const imageTypes: Readonly<Record<string, string>> = {
   '.webp': 'image/webp'
 }
 
-const assertText = (value: string, field: string): void => {
-  if (value.trim().length === 0) throw new Error(`${field} must not be empty`)
-}
-
-const absoluteHttpUrl = (value: string | URL, field: string): URL => {
-  const url = value instanceof URL ? new URL(value) : new URL(value)
-
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`${field} must use http or https: ${url.href}`)
-  }
-
-  return url
-}
-
-const absoluteUrl = (value: string | URL, base: URL, field: string): URL => {
-  const url = value instanceof URL ? new URL(value) : new URL(value, base)
-
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`${field} must use http or https: ${url.href}`)
-  }
-
-  return url
-}
-
 const positiveDimension = (value: number | undefined, fallback: number, field: string): number => {
   const dimension = value ?? fallback
 
@@ -188,14 +207,6 @@ const positiveDimension = (value: number | undefined, fallback: number, field: s
   }
 
   return dimension
-}
-
-const formatDate = (value: Date | string, field: string): string => {
-  const date = value instanceof Date ? value : new Date(value)
-
-  if (Number.isNaN(date.valueOf())) throw new Error(`${field} must be a valid date`)
-
-  return date.toISOString()
 }
 
 const applyTitleTemplate = (title: string, template: string | undefined): string => {
@@ -212,7 +223,7 @@ const publicImageUrl = (
   options: SiteMetadataOptions,
   siteUrl: URL
 ): URL => {
-  if (image.url) return absoluteUrl(image.url, siteUrl, 'image.url')
+  if (image.url) return httpUrl(image.url, siteUrl, 'image.url')
 
   const output = image.output ?? pathnameOutput(page.pathname)
   const publicPath = options.publicImagePath?.replace(/^\/+|\/+$/gu, '') ?? 'og'
@@ -232,7 +243,7 @@ const resolveImage = (
   assertText(image.alt, 'image.alt')
 
   const url = publicImageUrl(image, page, options, siteUrl)
-  const type = image.type ?? imageTypes[path.extname(url.pathname).toLowerCase()]
+  const type = image.type ?? imageTypes[/\.[^./]+$/u.exec(url.pathname)?.[0].toLowerCase() ?? '']
 
   return {
     alt: image.alt,
@@ -271,8 +282,8 @@ export const resolvePageMetadata = (
 ): ResolvedPageMetadata => {
   definePageMetadata(page)
 
-  const siteUrl = absoluteHttpUrl(options.siteUrl, 'siteUrl')
-  const canonical = absoluteUrl(page.canonical ?? page.pathname, siteUrl, 'canonical')
+  const siteUrl = httpUrl(options.siteUrl, undefined, 'siteUrl')
+  const canonical = httpUrl(page.canonical ?? page.pathname, siteUrl, 'canonical')
   const type = page.type ?? (page.article ? 'article' : 'website')
   const twitter = { ...options.twitter, ...page.twitter }
   const image = resolveImage(page, options, siteUrl)
@@ -288,7 +299,7 @@ export const resolvePageMetadata = (
     languages.add(language)
 
     return {
-      href: absoluteUrl(alternate.href, siteUrl, 'alternates.href').href,
+      href: httpUrl(alternate.href, siteUrl, 'alternates.href').href,
       language: alternate.language
     }
   })
@@ -345,6 +356,18 @@ const robotsContent = (robots: Required<PageRobotsMetadata>): string => [
 const metaName = (name: string, content: string): MetadataMetaTag => ({ content, name, tag: 'meta' })
 const metaProperty = (property: string, content: string): MetadataMetaTag => ({ content, property, tag: 'meta' })
 
+const browserTags = (options: SiteBrowserOptions): MetadataTag[] => {
+  const { appleIcons, colorScheme, icons, manifest, themeColors } = resolveBrowserTags(options)
+
+  return [
+    ...icons.map(icon => ({ ...icon, rel: 'icon' as const, tag: 'link' as const })),
+    ...appleIcons.map(icon => ({ ...icon, rel: 'apple-touch-icon' as const, tag: 'link' as const })),
+    ...(manifest ? [{ href: manifest, rel: 'manifest' as const, tag: 'link' as const }] : []),
+    ...themeColors.map(({ color, media }) => ({ ...metaName('theme-color', color), ...(media ? { media } : {}) })),
+    ...(colorScheme ? [metaName('color-scheme', colorScheme)] : [])
+  ]
+}
+
 /** Create stable, renderer-neutral descriptors for HTML metadata. */
 export const createMetaTags = (
   page: PageMetadata,
@@ -400,14 +423,14 @@ export const createMetaTags = (
     if (metadata.article.publishedTime) {
       tags.push(metaProperty(
         'article:published_time',
-        formatDate(metadata.article.publishedTime, 'article.publishedTime')
+        isoDateString(metadata.article.publishedTime, 'article.publishedTime')
       ))
     }
 
     if (metadata.article.modifiedTime) {
       tags.push(metaProperty(
         'article:modified_time',
-        formatDate(metadata.article.modifiedTime, 'article.modifiedTime')
+        isoDateString(metadata.article.modifiedTime, 'article.modifiedTime')
       ))
     }
 
@@ -435,6 +458,8 @@ export const createMetaTags = (
       metaName('twitter:image:alt', metadata.image.alt)
     )
   }
+
+  tags.push(...browserTags(options))
 
   return tags
 }

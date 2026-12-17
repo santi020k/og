@@ -39,7 +39,17 @@ const graphemes = (value: string): string[] => Array.from(
   segment => segment.segment
 )
 
+export interface PresetFallbackFont {
+  /** Font file, absolute or relative to the project root. Collections such as .ttc files are not supported. */
+  file: string
+}
+
 export interface PresetFontOptions {
+  /**
+   * Fonts for characters the typeface cannot draw, such as CJK, Arabic, Hebrew or symbols. Each character uses
+   * the first fallback that has an outline for it. The code typeface uses the text fallbacks unless it sets its own.
+   */
+  fallbacks?: readonly PresetFallbackFont[]
   family?: string
   file?: string
 }
@@ -79,7 +89,8 @@ export interface PresetTextStyle extends FontMetrics {
 }
 
 interface FontFile {
-  dataUrl: string
+  /** Computed on first use, because only SVG output embeds faces and fallback files can be large. */
+  dataUrl: () => string
   font: Font
   weighted: (weight: number) => Font
 }
@@ -103,9 +114,14 @@ const parseFont = (filePath: string, bytes: Buffer): FontFile => {
 
   const weights = new Map<number, Font>()
   const axis = font.variationAxes.wght
+  let dataUrl: string | undefined
 
   return {
-    dataUrl: `data:${fontMime(filePath)};base64,${bytes.toString('base64')}`,
+    dataUrl: () => {
+      dataUrl ??= `data:${fontMime(filePath)};base64,${bytes.toString('base64')}`
+
+      return dataUrl
+    },
     font,
     weighted: weight => {
       if (!axis) return font
@@ -138,6 +154,26 @@ const bundledFont = ({ directory }: BundledFamily, subset: string): Promise<Font
   return loaded
 }
 
+// Shaping hides these, so no font needs a glyph for them.
+const INVISIBLE = /^[\p{Cc}\p{Default_Ignorable_Code_Point}]$/u
+const BLANK = /^\p{White_Space}$/u
+
+/** A font draws a grapheme when it has an outline for every visible code point, so clusters stay in one font. */
+const draws = (file: FontFile, grapheme: string): boolean => {
+  for (const character of grapheme) {
+    if (INVISIBLE.test(character)) continue
+
+    const point = character.codePointAt(0) ?? 0
+
+    if (!file.font.hasGlyphForCodePoint(point)) return false
+
+    // Color bitmap fonts map emoji to glyphs without outlines, which would draw nothing.
+    if (!BLANK.test(character) && !file.font.glyphForCodePoint(point).path.commands.length) return false
+  }
+
+  return true
+}
+
 const textStyle = (
   primary: FontFile,
   fallback: ReadonlyMap<string, FontFile>,
@@ -150,12 +186,12 @@ const textStyle = (
 
     if (!fallback.size) runs.push({ file: primary, text: normalized })
     else {
-      for (const character of normalized) {
-        const file = fallback.get(character) ?? primary
+      for (const grapheme of graphemes(normalized)) {
+        const file = fallback.get(grapheme) ?? primary
         const previous = runs.at(-1)
 
-        if (previous?.file === file) previous.text += character
-        else runs.push({ file, text: character })
+        if (previous?.file === file) previous.text += grapheme
+        else runs.push({ file, text: grapheme })
       }
     }
 
@@ -196,72 +232,91 @@ const textStyle = (
   }
 }
 
-const resolveFont = async (primary: FontFile, family: string, copy: string, bundled: BundledFamily) => {
+const resolveFont = async (
+  primary: FontFile,
+  family: string,
+  copy: string,
+  candidates: readonly (() => Promise<FontFile>)[]
+) => {
   const escapedFamily = family.replaceAll(/[\\"&<>\r\n]/gu, char => `\\${char.charCodeAt(0).toString(16)} `)
 
   const face = (file: FontFile, range = '') => (
-    `@font-face{font-family:"${escapedFamily}";src:url(${file.dataUrl});font-style:normal;font-weight:100 900${range}}`
+    `@font-face{font-family:"${escapedFamily}";src:url(${file.dataUrl()});font-style:normal;font-weight:100 900${range}}`
   )
 
-  let css = face(primary)
   const fallback = new Map<string, FontFile>()
+  const faces: { file: FontFile, points: Set<number> }[] = []
+  const missing = new Set(graphemes(`${copy}…`.normalize('NFC')).filter(grapheme => !draws(primary, grapheme)))
 
-  const missing = new Set(Array.from(`${copy}…`.normalize('NFC')).filter(character => (
-    !primary.font.hasGlyphForCodePoint(character.codePointAt(0) ?? 0)
-  )))
-
-  // Embed only the additional bundled subsets actually needed by this card.
-  for (const subset of bundled.subsets) {
+  // Load and embed only the fonts this card needs, in order of preference.
+  for (const load of candidates) {
     if (!missing.size) break
 
-    const file = await bundledFont(bundled, subset)
-    const range: string[] = []
+    const file = await load()
+    const points = new Set<number>()
 
-    for (const character of missing) {
-      const point = character.codePointAt(0)
+    for (const grapheme of missing) {
+      if (!draws(file, grapheme)) continue
 
-      if (point === undefined || !file.font.hasGlyphForCodePoint(point)) continue
+      fallback.set(grapheme, file)
 
-      fallback.set(character, file)
+      missing.delete(grapheme)
 
-      missing.delete(character)
-
-      range.push(`U+${point.toString(16)}`)
+      for (const character of grapheme) points.add(character.codePointAt(0) ?? 0)
     }
 
-    if (range.length) css += face(file, `;unicode-range:${range.join(',')}`)
+    if (points.size) faces.push({ file, points })
   }
 
   return {
-    css,
+    /** Faces for exported SVG text. Each fallback covers only the code points it draws for this card. */
+    css: () => face(primary) + faces.map(({ file, points }) => (
+      face(file, `;unicode-range:${Array.from(points, point => `U+${point.toString(16)}`).join(',')}`)
+    )).join(''),
     family,
+    /** Graphemes of a string that no configured font can draw, in order. */
+    missingIn: (value: string): string[] => (
+      missing.size ? graphemes(value.normalize('NFC')).filter(grapheme => missing.has(grapheme)) : []
+    ),
     style: (weight: number, letterSpacing = 0) => textStyle(primary, fallback, weight, letterSpacing)
   }
 }
 
-// The renderer can outlive a generation. Compare the bytes before reusing a custom typeface.
+/** Parsed font files by path. Loaders of one renderer share it, so a large fallback is parsed once. */
+export type FontFileCache = Map<string, { bytes: Buffer, parsed: FontFile }>
+
 export const createFontLoader = (
   options?: PresetFontOptions,
-  kind: keyof typeof BUNDLED_FAMILIES = 'text'
+  kind: keyof typeof BUNDLED_FAMILIES = 'text',
+  /** Fallbacks to use when the options set none, so code can share the text fallbacks. */
+  inheritedFallbacks: readonly PresetFallbackFont[] = [],
+  files: FontFileCache = new Map()
 ) => {
   const bundled = BUNDLED_FAMILIES[kind]
-  let cached: { bytes: Buffer, file: string, parsed: FontFile } | undefined
+  const fallbacks = options?.fallbacks ?? inheritedFallbacks
+
+  // The renderer can outlive a generation. Compare the bytes before reusing a custom typeface.
+  const load = async (file: string): Promise<FontFile> => {
+    const bytes = await readFile(file)
+    const cached = files.get(file)
+
+    if (cached?.bytes.equals(bytes)) return cached.parsed
+
+    const parsed = parseFont(file, bytes)
+
+    files.set(file, { bytes, parsed })
+
+    return parsed
+  }
 
   return async (root: string, copy: string) => {
-    let primary: FontFile
+    const primary = options?.file ? await load(path.resolve(root, options.file)) : await bundledFont(bundled, 'latin')
 
-    if (options?.file) {
-      const file = path.resolve(root, options.file)
-      const bytes = await readFile(file)
-
-      if (file !== cached?.file || !cached.bytes.equals(bytes)) cached = { bytes, file, parsed: parseFont(file, bytes) }
-
-      primary = cached.parsed
-    } else {
-      primary = await bundledFont(bundled, 'latin')
-    }
-
-    return resolveFont(primary, options?.family ?? bundled.family, copy, bundled)
+    // Bundled subsets complete the bundled typeface first, so adding a fallback never changes covered text.
+    return resolveFont(primary, options?.family ?? bundled.family, copy, [
+      ...bundled.subsets.map(subset => () => bundledFont(bundled, subset)),
+      ...fallbacks.map(({ file }) => () => load(path.resolve(root, file)))
+    ])
   }
 }
 
@@ -274,10 +329,12 @@ const truncateToWidth = (
   font: FontMetrics
 ): string => {
   const ellipsis = '…'
-  let output = value.replace(/[,.!?;:]?$/u, '')
+  // The ellipsis belongs against the last kept word, never after a space or a comma.
+  const settle = (text: string) => text.replace(/[\s,.!?;:]+$/u, '')
+  let output = settle(value)
 
   while (output && font.measure(`${output}${ellipsis}`, fontSize) > maximumWidth) {
-    output = graphemes(output).slice(0, -1).join('')
+    output = settle(graphemes(output).slice(0, -1).join(''))
   }
 
   return `${output}${ellipsis}`

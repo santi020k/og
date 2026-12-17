@@ -216,14 +216,59 @@ typography: {
 }
 ```
 
-Check the raster output for missing glyphs when you add a language or emoji.
+For other scripts and symbols, add fallback fonts. Each character uses the bundled or configured
+typeface when it can, then the first fallback that draws it, so adding a fallback never changes text
+that already rendered. Fallbacks load only when a card needs them, and SVG output embeds only the ones
+it uses. Code uses the same fallbacks unless `code.fallbacks` sets its own, and `[]` turns them off:
+
+```js
+typography: {
+  fallbacks: [
+    { file: 'public/fonts/NotoSansJP-Regular.otf' },
+    { file: 'public/fonts/NotoSansArabic-Regular.ttf' },
+  ],
+}
+```
+
+Arabic and Hebrew still run left to right, because presets don't shape right-to-left text. Color
+emoji fonts and `.ttc` collections are not supported. A static fallback draws at its own weight.
+
+When no font can draw a character, the card shows an empty box, and generation warns once per card
+with the characters and their code points. See [Warnings](#warnings).
 
 ## Long copy
 
 Titles step down through several sizes and wrap into at most three balanced lines. Quotes can use
 more. Copy that still does not fit ends in an ellipsis, as do long brand names, domains, and
-badges. Code windows shrink to a readable minimum, then shorten the snippet. Put the essential
+badges. Stat values, release versions and comparison figures shrink to fit before they are shortened.
+Code windows shrink to a readable minimum, then shorten the snippet. Put the essential
 words first.
+
+Square and story sizes place the copy at the bottom and center the artwork in the space above it.
+Story cards use larger titles and copy.
+
+## Warnings
+
+Presets warn about problems that still produce an image:
+
+- `missing-glyphs`: no font draws some characters, so they render as empty boxes.
+- `dropped-items`: a layout shows a fixed number of items, such as four stats, five chart bars or four
+  release changes, and the card had more.
+
+By default they print as Node.js process warnings of type `PresetWarning`, with the codes
+`OG_PRESET_MISSING_GLYPHS` and `OG_PRESET_DROPPED_ITEMS`. Pass `onWarning` to handle them yourself,
+for example to fail CI. Warnings never change the image or its cache key, and a cached card doesn't warn
+again.
+
+```js
+definePresetConfig({
+  preset: {
+    onWarning: warning => {
+      throw new Error(warning.message)
+    },
+  },
+})
+```
 
 ## Regenerate after upgrading
 

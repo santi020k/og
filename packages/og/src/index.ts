@@ -17,7 +17,9 @@ export {
 export { type AuditConfig, defineAuditConfig } from './audit-config.js'
 export {
   type AlternateLinksAuditRuleOptions,
+  type BrowserMetadataAuditRuleOptions,
   createAlternateLinksAuditRule,
+  createBrowserMetadataAuditRule,
   createLlmsAuditRule,
   createRedirectsAuditRule,
   createRobotsAuditRule,
@@ -30,6 +32,8 @@ export {
   standardAuditRules,
   type StandardAuditRulesOptions
 } from './audit-rules.js'
+export type { BrowserMetadata } from './browser-metadata.js'
+export type { SiteIcon } from './browser-tags.js'
 export { compare, type OgComparison, type OgImageDetails } from './compare.js'
 export {
   createCards,
@@ -44,6 +48,7 @@ export {
 } from './composition.js'
 export { defineConfig, defineWorkerRenderer } from './config.js'
 export { generate } from './generate.js'
+export type { OgIconsConfig, OgWebManifestConfig } from './icons.js'
 export {
   assertPublicInspectionUrl,
   type InspectedImage,
@@ -51,8 +56,12 @@ export {
   inspectHtml,
   type InspectionCheck,
   type InspectionStatus,
+  inspectSite,
+  type InspectSiteOptions,
   inspectUrl,
   type InspectUrlOptions,
+  type SiteInspection,
+  type SiteInspectionFailure,
   type UrlInspection
 } from './inspect.js'
 export {
@@ -76,7 +85,9 @@ export {
   type PresetConfig,
   type PresetCopyOptions,
   type PresetDecorationContext,
+  type PresetDroppedItemsWarning,
   type PresetEvent,
+  type PresetFallbackFont,
   type PresetFontOptions,
   type PresetImage,
   type PresetImageFit,
@@ -85,6 +96,7 @@ export {
   type PresetLayoutContext,
   type PresetLayoutDefinition,
   type PresetLayoutRenderer,
+  type PresetMissingGlyphsWarning,
   type PresetPattern,
   type PresetRelease,
   type PresetRemoteImage,
@@ -99,6 +111,7 @@ export {
   presetThemes,
   type PresetVariant,
   presetVariants,
+  type PresetWarning,
   type PresetWrapOptions
 } from './presets.js'
 export { createMigrationReport, type MigrationReport } from './report.js'

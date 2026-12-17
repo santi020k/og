@@ -1,5 +1,6 @@
 import path from 'node:path'
 
+import { type PathCardOptions, pathnameOutput } from './route-output.js'
 import type {
   OgCard,
   OgFormat,
@@ -24,13 +25,6 @@ export interface PathCardSpec<T> {
   route?: Omit<NonNullable<OgCard<T>['route']>, 'pathname'>
   sources?: OgCard<T>['sources']
   width?: number
-}
-
-export interface PathCardOptions {
-  directory?: string
-  /** Opt in to escaping the root name, segment separators and literal tildes. */
-  encoding?: 'escaped' | 'legacy'
-  extension?: string
 }
 
 export interface CreateCardsOptions<T, TData> {
@@ -83,39 +77,6 @@ export const fromLegacyCards = <T>(specs: readonly LegacyCardSpec<T>[]): OgCard<
   }))
 )
 
-const escapeSegment = (segment: string): string => {
-  let decoded = segment
-
-  try {
-    decoded = decodeURIComponent(segment)
-  } catch {
-    // A literal percent sign in a raw segment need not start a valid escape.
-  }
-
-  // Decode per segment so an encoded slash cannot change the route hierarchy.
-  return encodeURIComponent(decoded).replaceAll('~', '~7E').replaceAll('-', '~2D').replaceAll('%', '~')
-}
-
-/** Convert a URL pathname into a deterministic, filesystem-safe output name. */
-export const pathnameOutput = (
-  pathname: string,
-  options: PathCardOptions = {}
-): string => {
-  const extension = options.extension?.replace(/^\./u, '') ?? 'webp'
-  const segments = pathname.replace(/^\/+|\/+$/gu, '').split('/')
-  const escaped = options.encoding === 'escaped'
-
-  const stem = escaped ?
-    segments.map(escapeSegment).join('--') :
-    segments.filter(Boolean).map(segment => encodeURIComponent(segment).replaceAll('%', '~')).join('--')
-
-  // A tilde can only precede a hex escape in a segment, so "~index" is reserved for /index.
-  const filename = escaped && stem === 'index' ? '~index' : stem || 'index'
-  const directory = options.directory?.replace(/^\/+|\/+$/gu, '')
-
-  return [directory, `${filename}.${extension}`].filter(Boolean).join('/')
-}
-
 /** Create cards from URL-oriented page definitions without repeating output mapping. */
 export const createPathCards = <T>(
   specs: readonly PathCardSpec<T>[],
@@ -143,3 +104,5 @@ export const relativeOutput = (outputDirectory: string, outFile: string): string
 
 /** Give an existing encoded PNG/WebP/etc. function the OgRenderer type. */
 export const createEncodedRenderer = <T>(render: OgRenderer<T>): OgRenderer<T> => render
+
+export { type PathCardOptions, pathnameOutput } from './route-output.js'
