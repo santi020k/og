@@ -143,6 +143,8 @@ export interface GenerateOptions {
   check?: boolean
   /** Config-file contents or another value that should invalidate every card. */
   configFingerprint?: string
+  /** Config module path. A change to it, or to the local modules and literal files it loads, invalidates every card. */
+  configFile?: string
   /** Override the configured concurrency. */
   concurrency?: OgConcurrency
   /** Regenerate every card. */

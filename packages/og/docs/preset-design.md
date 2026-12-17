@@ -186,8 +186,8 @@ poster: {
 }
 ```
 
-The config file is part of every cache fingerprint. If layouts live in another file, add it to
-`cache.sources`. Fallback glyphs load for text found in the card data. For literals in another
+The config file and the local modules it imports are part of every cache fingerprint, so layouts can
+live in another file. Fallback glyphs load for text found in the card data. For literals in another
 script, put the text in the card. In TypeScript, pass your card type to
 `definePresetConfig<PricingCard>()` to type `data`.
 

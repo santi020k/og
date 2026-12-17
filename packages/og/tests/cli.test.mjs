@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -87,6 +87,77 @@ test('version matches the package manifest', async () => {
   assert.equal(result.code, 0, result.stderr)
 
   assert.equal(result.stdout.trim(), packageManifest.version)
+})
+
+test('check reports cards as stale when a module or file loaded by the config changes', async () => {
+  const workspace = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-imports-'))
+  const cli = path.resolve('dist/cli.js')
+
+  const write = async (directory, file, contents) => {
+    const target = path.join(directory, file)
+
+    await mkdir(path.dirname(target), { recursive: true })
+
+    await writeFile(target, contents)
+  }
+
+  const command = async (directory, name) => {
+    const result = await run(process.execPath, [cli, name, '--json'], path.join(directory, 'app'))
+
+    assert.equal(result.stderr, '')
+
+    return JSON.parse(result.stdout)
+  }
+
+  const first = path.join(workspace, 'first')
+  const second = path.join(workspace, 'second')
+
+  try {
+    await write(first, 'app/og.config.mjs', `import { readFileSync } from 'node:fs'
+import { draw } from './template.mjs'
+
+const note = readFileSync('note.txt', 'utf8')
+
+export default {
+  cards: [{ data: { title: 'Home' }, output: 'index.svg', route: { pathname: '/' } }],
+  renderer: data => draw(data, note),
+  routeManifest: { cacheBust: true },
+}\n`)
+
+    // The published manifest holds this run's fingerprints, so reading it must not make cards stale.
+    await write(first, 'app/template.mjs', `import { existsSync } from 'node:fs'
+import { shared } from '../shared/brand.mjs'
+
+export const published = existsSync(new URL('./public/og/manifest.json', import.meta.url))
+export const draw = ({ title }, note) => \`<svg fill="\${shared}">\${title}\${note}</svg>\`\n`)
+
+    await write(first, 'shared/brand.mjs', 'export const shared = 1\n')
+
+    await write(first, 'app/note.txt', 'one')
+
+    await command(first, 'generate')
+
+    assert.deepEqual((await command(first, 'check')).stale, [])
+
+    // Committed caches move between machines, including inputs outside the project root.
+    await cp(first, second, { recursive: true })
+
+    assert.deepEqual((await command(second, 'check')).stale, [])
+
+    const changes = [['shared/brand.mjs', 'export const shared = 2\n'], ['app/note.txt', 'two']]
+
+    for (const [file, contents] of changes) {
+      await write(first, file, contents)
+
+      assert.deepEqual((await command(first, 'check')).stale, ['index.svg', 'public/og/manifest.json'], file)
+
+      await command(first, 'generate')
+
+      assert.deepEqual((await command(first, 'check')).stale, [], file)
+    }
+  } finally {
+    await rm(workspace, { force: true, recursive: true })
+  }
 })
 
 test('loads an explicitly requested config file', async () => {

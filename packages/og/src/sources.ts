@@ -14,7 +14,8 @@ const isFile = async (filePath: string): Promise<boolean> => {
   try {
     return (await stat(filePath)).isFile()
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    // A matched string can be a URL or other text that no file system path could hold.
+    if (['ENAMETOOLONG', 'ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return false
 
     throw error
   }
@@ -70,7 +71,7 @@ const resolveImport = async (specifier: string, importer: string): Promise<strin
   return undefined
 }
 
-/** Collect a worker entry module and all of its statically imported local modules. */
+/** Collect a worker or config module and all of its statically imported local modules. */
 export const collectTransitiveImports = async (entry: string, root = path.dirname(entry)): Promise<string[]> => {
   const visited = new Set<string>()
 

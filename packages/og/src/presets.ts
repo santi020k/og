@@ -289,6 +289,24 @@ const isLocalFile = (source: PresetImage | undefined): source is string => (
   typeof source === 'string' && source.length > 0 && !source.startsWith('data:') && !remoteUrl.test(source)
 )
 
+/**
+ * Options that change the artwork. Local files are tracked by content, and their paths can differ between
+ * checkouts. The remote image cache and its limits never reach the output.
+ */
+const fingerprintOptions = <T extends PresetCardData>(options: PresetRendererOptions<T>): unknown => {
+  const { brand, remoteImages, typography, ...visual } = options
+
+  return {
+    ...visual,
+    brand: { ...brand, logo: isLocalFile(brand?.logo) ? undefined : brand?.logo },
+    typography: {
+      ...typography,
+      code: { ...typography?.code, file: undefined },
+      file: undefined
+    }
+  }
+}
+
 export const createPresetRenderer = <T extends PresetCardData = PresetCardData>(
   options: PresetRendererOptions<T> = {}
 ): OgRenderer<T> => {
@@ -311,7 +329,7 @@ export const createPresetRenderer = <T extends PresetCardData = PresetCardData>(
     options.typography?.code?.file
   ].filter(isLocalFile)
 
-  return markPresetRenderer(renderer)
+  return markPresetRenderer(renderer, fingerprintOptions(options))
 }
 
 export const definePresetConfig = <T extends PresetCardData = PresetCardData>(

@@ -11,7 +11,7 @@ import {
   readManifest,
   writeManifest } from './manifest.js'
 import { getFormat, resolveInside } from './paths.js'
-import { isPresetRenderer } from './preset-marker.js'
+import { getPresetSettings, isPresetRenderer } from './preset-marker.js'
 import {
   createRouteManifest,
   routeManifestIsCurrent,
@@ -259,6 +259,7 @@ const prepareCard = async <T>(parameters: {
   aliases: readonly (OgOutputTarget | string)[]
   card: OgCard<T>
   config: OgConfig<T>
+  configDigest: string
   directories: ReadonlyMap<string | undefined, string>
   fingerprint: Fingerprint
   options: GenerateOptions
@@ -293,10 +294,12 @@ const prepareCard = async <T>(parameters: {
   const fingerprint = await withSourceContext(
     `Unable to fingerprint OG card ${destinationKey(primary)}`,
     () => parameters.fingerprint([
-      'santi020k-og-cache-v4',
+      'santi020k-og-cache-v5',
       GENERATOR_VERSION,
       typeof parameters.config.cache === 'object' ? parameters.config.cache.key ?? '' : '',
       parameters.options.configFingerprint ?? '',
+      parameters.configDigest,
+      getPresetSettings(parameters.config.renderer) ?? '',
       destinations.map(destination => destination.key),
       card.data,
       context.format,
@@ -374,6 +377,25 @@ const selectItems = async <T>(
   }
 
   return selection
+}
+
+/** Every local module and literal file that a config loads. */
+const collectConfigSources = async (configFile: string | undefined, root: string): Promise<string[]> => {
+  if (configFile === undefined) return []
+
+  const file = path.resolve(root, configFile)
+
+  return withSourceContext(`Unable to inspect OG config ${file}`, () => collectTransitiveImports(file, root))
+}
+
+/** Identify files by their position relative to the config, so checkouts in different places agree. */
+const digestConfigSources = async (sources: readonly string[], root: string): Promise<string> => {
+  const entries = await mapConcurrent(sources, 16, async source => [
+    path.relative(root, source).split(path.sep).join('/'),
+    hashBuffer(await readFile(source))
+  ].join('\0'))
+
+  return hashBuffer(entries.sort().join('\0'))
 }
 
 interface ObsoleteOutput {
@@ -566,8 +588,28 @@ export const generate = async <T>(
     )))
   ).flat()
 
+  let publicManifestPath: string | undefined
+
+  if (config.routeManifest) {
+    publicManifestPath = options.stagingDirectory ?
+      path.join(outputRoot, 'route-manifest.json') :
+      routeManifestPath(config, root)
+  }
+
+  const configSources = await collectConfigSources(options.configFile, root)
+
+  // Files this tool writes can't invalidate the run that writes them. The manifests even hold its fingerprints.
+  const ownFiles = new Set([
+    manifestPath,
+    publicManifestPath,
+    ...Object.entries(previousManifest.entries).map(([key, entry]) => (
+      path.resolve(outputRoot, entry.baseDirectory ?? '.', entry.output ?? key)
+    ))
+  ])
+
+  const configDigest = await digestConfigSources(configSources.filter(source => !ownFiles.has(source)), root)
   const fingerprint = createFingerprint(root, cache.sourceRoot)
-  const inputs = new Set([...globalSources, ...workerSources])
+  const inputs = new Set([...globalSources, ...workerSources, ...configSources])
   // Source I/O is independent of rendering concurrency. All formats use the same inputs.
   const sourceConcurrency = 16
 
@@ -591,6 +633,7 @@ export const generate = async <T>(
       aliases: cardAliases(card, format, primary),
       card,
       config,
+      configDigest,
       directories,
       fingerprint,
       options,
@@ -611,14 +654,6 @@ export const generate = async <T>(
   for (const { sourcePath } of preparedAssets) inputs.add(sourcePath)
 
   const prepared: PreparedItem<T>[] = [...preparedCards, ...preparedAssets]
-  let publicManifestPath: string | undefined
-
-  if (config.routeManifest) {
-    publicManifestPath = options.stagingDirectory ?
-      path.join(outputRoot, 'route-manifest.json') :
-      routeManifestPath(config, root)
-  }
-
   const activePaths = collectOutputPaths(prepared, manifestPath, publicManifestPath)
 
   for (const item of prepared) {

@@ -649,11 +649,15 @@ renderer: createSatoriWorkerRenderer({
 The default `.og-cache.json` fingerprint includes each card's data, dimensions, destinations, config
 contents, declared source-file contents, the generating library version, and an optional semantic
 `cache.key`. Preset configs also record their preset version. Preset renderers automatically
-track local logos and covers for the cards that use them. A custom function renderer can set
+track local logos and covers for the cards that use them, and a changed preset option rebuilds every
+card. A custom function renderer can set
 `renderer.sourceFiles = data => [data.cover]` to include literal file paths, even when filenames
-contain brackets. These inputs are resolved from `config.root` and must exist. Worker entry modules, their statically
-imported local modules, and literal `readFile(...)` or `new URL(...)` assets are discovered
-transitively. Directories are skipped. Declare dynamic paths, including files loaded through a
+contain brackets. These inputs are resolved from `config.root` and must exist.
+
+The CLI follows the config's local imports, and literal `readFile(...)` or `new URL(...)` files. A change
+to any of them rebuilds every card. Worker entry modules are followed the same way. Directories are
+skipped, and so are packages and import aliases. When you call `generate()` yourself, pass
+`{ configFile: fileURLToPath(import.meta.url) }` to track that module and its imports. Declare dynamic paths, including files loaded through a
 directory URL such as `new URL('../', import.meta.url)`, with `cache.sources` or per-card `sources`.
 
 Each generation reads a shared source once for fingerprinting and discards the digest cache

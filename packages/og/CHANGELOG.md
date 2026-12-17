@@ -22,6 +22,8 @@
   through the Next.js adapter and test the launch checks on exported Astro and Next.js sites.
 - Track effective local preset logos and covers, support literal `renderer.sourceFiles`, and
   keep cleanup tied to recorded output locations when directories move.
+- Rebuild cards when a local module or literal file loaded by the config changes, or a preset option does.
+  `check` used to report them as current. Add `configFile` for scripts that call `generate()`.
 - Validate imported version 1 manifests with `parseRouteManifest` and index full routes and images
   for `getRouteManifestRoute` and `getRouteManifestImage`. Reject ambiguous routes and output
   collisions with either manifest before writing.
