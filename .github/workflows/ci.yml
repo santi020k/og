@@ -128,3 +128,31 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           node --input-type=module -e 'const results = JSON.parse(process.env.RESULTS); if (Object.values(results).some(job => job.result !== "success")) process.exit(1);'
+
+  website-scope:
+    name: Detect website changes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.scope.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Every tracked file except root prose counts, so a new build input can't slip past.
+      - name: Compare website inputs with the previous main commit
+        id: scope
+        run: node packages/og/scripts/website-inputs.mjs "$CI_BASE_SHA" "$CI_HEAD_SHA"
+
+  deploy-website:
+    name: Deploy website
+    # The website only deploys from a main commit that passed every required check.
+    needs: [gate, website-scope]
+    if: needs.gate.result == 'success' && needs.website-scope.outputs.changed == 'true'
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-web.yml
+    secrets: inherit

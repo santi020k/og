@@ -1,25 +1,14 @@
 name: Deploy website
 
+# CI calls this workflow after every validation job passes on a main commit that changes the website.
+# A manual run validates main itself first.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/web/**"
-      - "packages/og/**"
-      - ".github/workflows/deploy-web.yml"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "turbo.json"
+  workflow_call: {}
   workflow_dispatch: {}
 
 permissions:
   contents: read
   deployments: write
-
-concurrency:
-  group: deploy-web-${{ github.ref }}
-  cancel-in-progress: false
 
 env:
   CLOUDFLARE_PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME || 'santi020k-og' }}
@@ -27,14 +16,15 @@ env:
   PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
 
 jobs:
-  deploy:
-    name: Build and deploy website
-    if: github.ref == 'refs/heads/main'
+  preflight:
+    name: Validate manual deployment on Node.js ${{ matrix.node-version }}
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: website-production
-      url: ${{ env.PUBLIC_SITE_URL }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -42,7 +32,7 @@ jobs:
       - name: Set up pnpm workspace
         uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
           task-cache-path: .turbo/cache
           task-cache-key: og-tasks
 
@@ -51,10 +41,65 @@ jobs:
         run: |
           echo "QUALITY_TASK_RUNTIME=$(node --version)-$(pnpm --version)-$(node -p 'process.platform + "/" + process.arch')" >> "$GITHUB_ENV"
 
+      - name: Validate
+        run: pnpm run validate
+
+      - name: Test packed consumers
+        if: matrix.node-version == 22
+        run: pnpm run test:consumers
+
+  deploy:
+    name: Build and deploy website
+    needs: preflight
+    # CI only calls this workflow after validation passed. A manual run needs its own preflight.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && needs.preflight.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One deployment at a time. Each checks main again once it starts, so an older build never
+    # replaces a newer one.
+    concurrency:
+      group: deploy-web-${{ github.ref }}
+      cancel-in-progress: false
+    environment:
+      name: website-production
+      url: ${{ env.PUBLIC_SITE_URL }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Check that main still builds this website
+        id: current
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          node packages/og/scripts/website-inputs.mjs "$GITHUB_SHA" FETCH_HEAD
+
+      - name: Leave the deployment to the newer main commit
+        if: steps.current.outputs.changed == 'true'
+        run: echo "::notice::main has moved on to a different website since $GITHUB_SHA. Its own run deploys it."
+
+      - name: Set up pnpm workspace
+        if: steps.current.outputs.changed == 'false'
+        uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
+        with:
+          node-version: 22
+          task-cache-path: .turbo/cache
+          task-cache-key: og-tasks
+
+      - name: Bind task cache to the resolved runtime
+        if: steps.current.outputs.changed == 'false'
+        shell: bash
+        run: |
+          echo "QUALITY_TASK_RUNTIME=$(node --version)-$(pnpm --version)-$(node -p 'process.platform + "/" + process.arch')" >> "$GITHUB_ENV"
+
       - name: Build website
+        if: steps.current.outputs.changed == 'false'
         run: pnpm run build
 
       - name: Deploy to Cloudflare Pages
+        if: steps.current.outputs.changed == 'false'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

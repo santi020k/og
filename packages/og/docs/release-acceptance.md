@@ -59,7 +59,7 @@ Open the release branch as a pull request into `main`, resolve review findings, 
 required CI and the Node.js 22/24 consumer gates before merging. Dispatch the Release workflow
 from `main` with the matching package version; publication is refused from other branches.
 Verify that the workflow, npm artifact, tag, and GitHub Release all refer to that merged commit.
-The website deployment also runs only from `main`.
+The website deployment also runs only from `main`, and only after CI passes for that commit.
 
 A published npm version or Git tag must never be replaced. If package validation fails after
 publication, fix forward with a new patch version through the same pull-request and Actions
