@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { generate } from '../src/generate.js'
-import { definePresetConfig, type PresetCardData } from '../src/presets.js'
+import { definePresetConfig, type PresetCardData, type PresetConfig, type PresetLayoutContext } from '../src/presets.js'
 import type { OgCard } from '../src/types.js'
 
 let root: string
@@ -201,5 +201,33 @@ describe('preset source fingerprints', () => {
     await expect(generate(config('https://example.com/cover.png'))).rejects.toThrow('must use a pinned')
 
     await expect(generate(config('missing.png'))).rejects.toThrow(/index\.svg.*missing\.png/u)
+  })
+
+  test('regenerates cards when preset options change without a config file', async () => {
+    const stale = async (preset: PresetConfig['preset']) => (
+      await generate(definePresetConfig({ ...shared, ...(preset ? { preset } : {}) }), { check: true })
+    ).stale
+
+    const shared = { cards: [{ data: { layout: 'plain', title: 'Home' }, output: 'home.svg' }], root }
+    const layout = ({ text }: PresetLayoutContext) => text('One', { size: 40, x: 72, y: 300 })
+    const preset = { brand: { logo: 'logo.png', name: 'Example' }, layouts: { plain: layout }, theme: 'ocean' } as const
+
+    await writeImage('logo.png', 'red')
+
+    await generate(definePresetConfig({ ...shared, preset }))
+
+    expect(await stale(preset)).toEqual([])
+
+    // The same file under another spelling, as in a checkout elsewhere.
+    expect(await stale({ ...preset, brand: { ...preset.brand, logo: path.join(root, 'logo.png') } })).toEqual([])
+
+    expect(await stale({ ...preset, theme: 'paper' })).toEqual(['home.svg'])
+
+    expect(await stale({ ...preset, brand: { ...preset.brand, name: 'Renamed' } })).toEqual(['home.svg'])
+
+    expect(await stale({
+      ...preset,
+      layouts: { plain: ({ text }) => text('Two', { size: 40, x: 72, y: 300 }) }
+    })).toEqual(['home.svg'])
   })
 })

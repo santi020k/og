@@ -363,6 +363,7 @@ const executeGeneration = async (
 
   const result = await generate(config, {
     check: command === 'check',
+    configFile: configPath,
     configFingerprint: configContents,
     ...(concurrency === undefined ? {} : { concurrency }),
     ...(commandOptions.force === undefined ? {} : { force: commandOptions.force }),
