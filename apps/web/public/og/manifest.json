@@ -1,5 +1,5 @@
 {
-  "generatorVersion": "2.0.0",
+  "generatorVersion": "2.0.1",
   "routes": {
     "/": {
       "alt": "Generate deterministic Open Graph images with @santi020k/og",
@@ -10,8 +10,8 @@
           "height": 630,
           "output": "pages/home.webp",
           "primary": true,
-          "url": "/og/pages/home.webp?v=c37633c66523",
-          "version": "c37633c66523",
+          "url": "/og/pages/home.webp?v=fdf0de80d1f2",
+          "version": "fdf0de80d1f2",
           "width": 1200
         }
       ],
@@ -31,8 +31,8 @@
           "height": 630,
           "output": "pages/docs.webp",
           "primary": true,
-          "url": "/og/pages/docs.webp?v=5abd14b4e7f2",
-          "version": "5abd14b4e7f2",
+          "url": "/og/pages/docs.webp?v=82113432105c",
+          "version": "82113432105c",
           "width": 1200
         }
       ],
@@ -52,8 +52,8 @@
           "height": 630,
           "output": "pages/checker.webp",
           "primary": true,
-          "url": "/og/pages/checker.webp?v=a190cac5a48c",
-          "version": "a190cac5a48c",
+          "url": "/og/pages/checker.webp?v=1cb0359ac58c",
+          "version": "1cb0359ac58c",
           "width": 1200
         }
       ],
