@@ -61,6 +61,29 @@ The generator and fingerprint changes rebuild cached outputs once. With
 Rebuild your site with the refreshed manifest and commit tracked outputs and manifests together.
 The manifest stays at version 1 and `check --json` keeps `stale` as an array of paths.
 
+### Check custom Satori templates
+
+This applies to configs that use `createSatoriRenderer` or `createSatoriWorkerRenderer`. Version 2
+moves from Satori 0.36 to 0.65, which follows two browser layout rules that 0.36 ignored. Affected
+cards still generate without an error, so look at the images:
+
+- Padding and borders now add to `width` and `height`. An element with `width:100%` and padding
+  overflows its parent, and content can run off the right or bottom edge. Set
+  `box-sizing:border-box` on every element that combines a size with padding or a border. It isn't
+  inherited.
+- Elements with `position:absolute` now paint above siblings without a `position`, even when they come
+  first. An absolute background can cover the copy. Set `position:relative` on the content that belongs
+  above it.
+
+```html
+<div style="display:flex;position:relative;box-sizing:border-box;width:100%;height:100%;padding:72px">
+  <img src="..." style="position:absolute;left:0;top:0;width:100%;height:100%" />
+  <div style="display:flex;position:relative">Copy stays above the background</div>
+</div>
+```
+
+Text spacing can also change slightly, so check titles for different line breaks.
+
 ### Check your release pipeline
 
 - Run the [launch audit](./site-metadata-and-auditing.md#block-a-broken-launch) after the framework

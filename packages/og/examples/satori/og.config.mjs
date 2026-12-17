@@ -11,7 +11,7 @@ export default defineConfig({
   renderer: createSatoriRenderer({
     satori: { fonts: [{ data: regular, name: 'Inter', weight: 400 }] },
     template: ({ title }) => html`
-      <div style="display:flex;width:100%;height:100%;background:#111827;color:#fff;padding:72px;font:72px Inter">
+      <div style="display:flex;box-sizing:border-box;width:100%;height:100%;background:#111827;color:#fff;padding:72px;font:72px Inter">
         ${title}
       </div>
     `
