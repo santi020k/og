@@ -36,9 +36,11 @@ cache keys. Recheck rendered docs anchors, reduced motion, and back-to-top after
 Cloudflare Pages serves directory routes with a trailing slash. Keep Astro's trailing-slash policy,
 shared page definitions, and internal links aligned. The website audit additionally requires an
 exact canonical match to each built HTML route; normalized route coverage alone misses this issue.
-The release job pins npm 12.2.3 (compatible with its Node.js 22 runtime) and publishes directly
-through GitHub OIDC. Its npm trusted publisher must match `santi020k/og`, workflow `release.yml`,
-and environment `release`, with direct publishing allowed. No npm token is injected.
+The release workflow starts after every CI run on `main` and publishes only a package version npm
+does not have yet. Its release job pins npm 12.2.3 (compatible with its Node.js 22 runtime) and
+publishes directly through GitHub OIDC. Its npm trusted publisher must match `santi020k/og`,
+workflow `release.yml`, and environment `release`, with direct publishing allowed. No npm token is
+injected.
 
 ## Affected CI checks
 

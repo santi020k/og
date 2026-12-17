@@ -1,13 +1,16 @@
 name: Release
 
+# CI starts this workflow when it finishes on main. When that push run passed and npm does not have
+# the version in packages/og/package.json, the release publishes it, checks the registry package,
+# and then tags the commit and creates the GitHub release. Other main commits release nothing.
+# A manual run from main does the same for main's latest commit.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
-      version:
-        description: Version to publish
-        required: true
-        default: 2.0.0
-        type: string
       revalidate:
         description: Repeat full validation even when CI already passed for this commit
         required: false
@@ -22,21 +25,64 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    name: Find an unreleased version
+    # Only a successful CI push run on main of this repository starts a release.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      dist_tag: ${{ steps.plan.outputs.dist_tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases must run from main."
+          exit 1
+
+      - name: Check out the CI commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Compare the package version with npm and the Git tags
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: node packages/og/scripts/release-plan.mjs
+
   release:
     name: Publish npm package and GitHub release
+    needs: plan
+    if: needs.plan.outputs.action == 'publish' || needs.plan.outputs.action == 'finish'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
       name: release
-      url: https://www.npmjs.com/package/@santi020k/og/v/${{ inputs.version }}
+      url: https://www.npmjs.com/package/@santi020k/og/v/${{ needs.plan.outputs.version }}
     permissions:
       actions: read
       contents: write
       id-token: write
+    env:
+      RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - name: Check out repository
+      - name: Check out release commit
         uses: actions/checkout@v6
         with:
+          ref: ${{ needs.plan.outputs.sha }}
           fetch-depth: 0
 
       - name: Set up pnpm workspace
@@ -55,37 +101,6 @@ jobs:
         run: |
           npm install --global npm@12.2.3
           npm --version
-
-      - name: Verify release version
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "Releases must run from merged main."
-            exit 1
-          fi
-
-          PACKAGE_VERSION=$(node -p "require('./packages/og/package.json').version")
-
-          if [ "$PACKAGE_VERSION" != "$RELEASE_VERSION" ]; then
-            echo "Package version $PACKAGE_VERSION does not match requested release $RELEASE_VERSION."
-            exit 1
-          fi
-
-          if ! node -e "process.exit(/^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$/.test(process.argv[1]) ? 0 : 1)" "$RELEASE_VERSION"; then
-            echo "Release version $RELEASE_VERSION is not valid SemVer."
-            exit 1
-          fi
-
-          if npm view "@santi020k/og@$RELEASE_VERSION" version >/dev/null 2>&1; then
-            echo "@santi020k/og@$RELEASE_VERSION is already published."
-            exit 1
-          fi
-
-          if git ls-remote --exit-code --tags origin "refs/tags/v$RELEASE_VERSION" >/dev/null 2>&1; then
-            echo "Tag v$RELEASE_VERSION already exists."
-            exit 1
-          fi
 
       # The CI push run on main already ran the full gate on Node.js 22 and 24 and the packed
       # consumers for this exact commit. Without that confirmed result, both steps run here.
@@ -106,18 +121,18 @@ jobs:
       - name: Audit release dependencies
         run: pnpm audit --audit-level moderate
 
-      # prepack always rebuilds and validates the package that is published.
-
+      # prepack always rebuilds and validates the package that is published. A rerun after a
+      # publication that never got its tag skips this step and finishes from the registry package.
       - name: Publish package
+        if: needs.plan.outputs.action == 'publish'
         working-directory: packages/og
         env:
+          DIST_TAG: ${{ needs.plan.outputs.dist_tag }}
           NPM_CONFIG_PROVENANCE: "true"
-        run: npm publish --access public
+        run: npm publish --access public --tag "$DIST_TAG"
 
       - name: Verify published package
         shell: bash
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           # Ask the registry directly: the exact version document and the install
           # manifest that the consumer test resolves next. Back off from 2 to 10 seconds.
@@ -147,21 +162,24 @@ jobs:
           echo "Verified @santi020k/og@$RELEASE_VERSION in the npm registry."
 
       - name: Test registry package in consumers
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
         run: pnpm --filter @santi020k/og run test:consumers -- --version "$RELEASE_VERSION"
 
       - name: Create tag and GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git tag -a "v$RELEASE_VERSION" -m "Release v$RELEASE_VERSION"
           git push origin "v$RELEASE_VERSION"
+
+          prerelease=()
+          if [ "$PRERELEASE" = true ]; then prerelease=(--prerelease); fi
+
           gh release create "v$RELEASE_VERSION" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --generate-notes \
-            --title "v$RELEASE_VERSION"
+            --title "v$RELEASE_VERSION" \
+            "${prerelease[@]}"

@@ -33,12 +33,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 
   // Any uncertainty keeps release validation on; this step never fails the release by itself.
   try {
-    const { GITHUB_REPOSITORY: repository, GITHUB_SHA: sha, GITHUB_TOKEN: token } = process.env
+    // The release names its commit: a workflow_run release runs with main's latest commit as GITHUB_SHA.
+    const { GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token } = process.env
+    const sha = process.env.RELEASE_SHA ?? process.env.GITHUB_SHA
     const run = await findReleaseEvidence({ repository, sha, token })
 
     trusted = run !== null
 
-    process.stdout.write(trusted ? `CI run ${run.id} (attempt ${run.run_attempt}) succeeded for ${process.env.GITHUB_SHA}: ${run.html_url}\n` : 'No successful CI push run on main was found for this commit; the release validates it again.\n')
+    process.stdout.write(trusted ? `CI run ${run.id} (attempt ${run.run_attempt}) succeeded for ${sha}: ${run.html_url}\n` : 'No successful CI push run on main was found for this commit; the release validates it again.\n')
   } catch (error) {
     process.stdout.write(`Could not confirm CI for this commit (${error instanceof Error ? error.message : 'unknown error'}); the release validates it again.\n`)
   }
