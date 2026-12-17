@@ -69,6 +69,10 @@
       "types": "./dist/renderers/satori.d.ts",
       "default": "./dist/renderers/satori.js"
     },
+    "./takumi": {
+      "types": "./dist/renderers/takumi.d.ts",
+      "default": "./dist/renderers/takumi.js"
+    },
     "./schema": {
       "types": "./dist/schema.d.ts",
       "default": "./dist/schema.js"
@@ -117,8 +121,22 @@
     "sharp": "^0.35.6",
     "yaml": "^2.9.1"
   },
+  "peerDependencies": {
+    "@takumi-rs/core": "2.23.2",
+    "@takumi-rs/helpers": "2.23.2"
+  },
+  "peerDependenciesMeta": {
+    "@takumi-rs/core": {
+      "optional": true
+    },
+    "@takumi-rs/helpers": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@santi020k/eslint-config-basic": "^3.8.0",
+    "@takumi-rs/core": "2.23.2",
+    "@takumi-rs/helpers": "2.23.2",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@typescript-eslint/eslint-plugin": "^8.76.0",

@@ -24,6 +24,7 @@ const publicSubpaths = [
   './schema',
   './sharp',
   './satori',
+  './takumi',
   './site'
 ] as const
 

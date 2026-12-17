@@ -30,6 +30,8 @@
   from the body and crawler names in `X-Robots-Tag`.
 - Preserve shared YAML anchors and support aliased catalogs when upgrading pnpm workspaces.
 - Skip directories when tracing worker sources, so renderers can use a directory as a base URL.
+- Add an experimental `@santi020k/og/takumi` renderer for HTML, JSX-shaped and node templates. It needs
+  the optional `@takumi-rs/core` and `@takumi-rs/helpers` packages.
 - Render up to four preset cards at a time by default and reuse repeated text measurements. Output is
   unchanged. Set `concurrency: 1` if custom layouts or decorations share state between cards.
 - Parse strings passed to `html()` in one step. Large embedded images no longer take seconds or minutes.
