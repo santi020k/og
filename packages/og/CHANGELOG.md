@@ -29,6 +29,7 @@
 - Match percent-encoded URLs to built folders with non-ASCII names in audits. Read robots directives
   from the body and crawler names in `X-Robots-Tag`.
 - Preserve shared YAML anchors and support aliased catalogs when upgrading pnpm workspaces.
+- Skip directories when tracing worker sources, so renderers can use a directory as a base URL.
 - Share file digests within a generation. Configure `cache.sourceRoot` for workspace inputs.
 - Add optional `encoding: 'escaped'` filenames and `aggregateScope: 'selected'` for content counts.
 - Separate social copy from document metadata with `socialTitle` and `socialDescription`. Validate

@@ -586,7 +586,8 @@ track local logos and covers for the cards that use them. A custom function rend
 `renderer.sourceFiles = data => [data.cover]` to include literal file paths, even when filenames
 contain brackets. These inputs are resolved from `config.root` and must exist. Worker entry modules, their statically
 imported local modules, and literal `readFile(...)` or `new URL(...)` assets are discovered
-transitively. Dynamic paths should still be declared with `cache.sources` or per-card `sources`.
+transitively. Directories are skipped. Declare dynamic paths, including files loaded through a
+directory URL such as `new URL('../', import.meta.url)`, with `cache.sources` or per-card `sources`.
 
 Each generation reads a shared source once for fingerprinting and discards the digest cache
 when the run ends. Paths inside `config.root` have relative identities by default. For an app

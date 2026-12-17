@@ -1,4 +1,4 @@
-import { access, glob, readFile } from 'node:fs/promises'
+import { glob, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -9,11 +9,10 @@ const globPattern = /[*?[\]{}]/u
 const importPattern = /(?:\bimport\s*(?:[^'"()]*?\sfrom\s*)?\(?|\bexport\s+[^'"()]*?\sfrom\s*|\brequire\s*\()\s*['"]([^'"]+)['"]/gu
 const filePattern = /(?:\breadFile(?:Sync)?\s*\(|\bnew\s+URL\s*\()\s*['"]([^'"]+)['"]/gu
 
-const exists = async (filePath: string): Promise<boolean> => {
+/** Traced paths can name a directory, such as a base URL for other assets. Only files have content to hash. */
+const isFile = async (filePath: string): Promise<boolean> => {
   try {
-    await access(filePath)
-
-    return true
+    return (await stat(filePath)).isFile()
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
 
@@ -65,7 +64,7 @@ const resolveImport = async (specifier: string, importer: string): Promise<strin
   const candidates = [resolved, `${resolved}.js`, `${resolved}.mjs`, `${resolved}.cjs`, `${resolved}.ts`]
 
   for (const candidate of candidates) {
-    if (await exists(candidate)) return candidate
+    if (await isFile(candidate)) return candidate
   }
 
   return undefined
@@ -102,7 +101,7 @@ export const collectTransitiveImports = async (entry: string, root = path.dirnam
       const base = file.startsWith('.') ? path.dirname(normalized) : root
       const resolved = path.isAbsolute(file) ? file : path.resolve(base, file)
 
-      if (await exists(resolved)) visited.add(resolved)
+      if (await isFile(resolved)) visited.add(resolved)
     }
   }
 
