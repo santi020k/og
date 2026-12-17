@@ -87,7 +87,9 @@ the lockfile and the website's public configuration; generated Cloudflare functi
 outputs are restored with the website. Live dependency audits and production URL
 inspection remain outside the task cache. Scheduled inspection reuses the package
 build through Turbo while fetching every target again. Production deployments
-remain serialized and are no longer cancelled midway by a newer push.
+remain serialized and are no longer cancelled midway by a newer push. The CI push run
+on `main` calls `deploy-web.yml` only after its required checks pass, and only when
+`packages/og/scripts/website-inputs.mjs` finds a change outside root prose.
 
 Run `QUALITY_BINARY=/path/to/quality node --test packages/og/tests/quality-impact.node-test.mjs`
 for actual CLI policy fixtures. Before release, run `pnpm validate` and the existing

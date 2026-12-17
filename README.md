@@ -127,7 +127,12 @@ pnpm test:consumers
 ## Deployment and release
 
 The website and its protected public-URL inspection function deploy to the `santi020k-og`
-Cloudflare Pages project when changes reach `main`. GitHub uses the `website-production`
+Cloudflare Pages project when changes reach `main`. The CI run on that `main` commit deploys only
+after every required check passes: validation on Node.js 22 and 24 and the packed consumer tests.
+A commit that changes only root prose such as this README deploys nothing. A manual run of
+**Deploy website** validates `main` on both Node.js versions first. Each deployment checks `main`
+again before it builds, and leaves the work to a newer commit that changes the website, so an
+older build never replaces a newer one. GitHub uses the `website-production`
 environment, the `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` secrets, and these repository variables:
 
