@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 - 2026-12-16
+## 2.0.0 - 2026-12-17
 
 ### Upgrade notes
 
@@ -139,7 +139,6 @@
 - Fail generation when a worker renderer exits, even with code 0, instead of waiting forever. Card data
   that cannot be cloned into a worker, such as a function or a `URL`, fails only that card with a clear
   message. A worker module without the expected export now names the module and the exports it has.
-
 - Rebuild cards when a local module or literal file loaded by the config changes, or a preset option does.
   `check` used to report them as current. Add `configFile` for scripts that call `generate()`. A dev server
   that restarts in the same process loads an edited config again, and asks for a restart when a module the
