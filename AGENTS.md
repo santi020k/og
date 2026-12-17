@@ -4,8 +4,8 @@
 independent from any product brand or framework.
 
 - Public types and generation behavior live in `src`.
-- Sharp and Satori integrations live behind the `@santi020k/og/sharp` and
-  `@santi020k/og/satori` exports.
+- Sharp, Satori and Takumi integrations live behind the `@santi020k/og/sharp`,
+  `@santi020k/og/satori` and `@santi020k/og/takumi` exports.
 - Project-specific content discovery, copy, assets, and card design belong in consumer configs.
 - Preserve deterministic output, path traversal protection, content-aware caching, and tracked-only
   cleanup.

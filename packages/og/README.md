@@ -527,6 +527,58 @@ export default defineConfig({
 })
 ```
 
+## Takumi (experimental)
+
+[Takumi](https://takumi.kane.tw) lays out and draws HTML and CSS in Rust. It supports CSS grid,
+filters, color emoji fonts and WOFF2, and it's much faster than Satori on cards with photos, blur or
+shadows. Takumi isn't installed with this package, so add the tested version:
+
+```bash
+pnpm add -D --save-exact @takumi-rs/core@2.23.2 @takumi-rs/helpers@2.23.2
+```
+
+```js
+import { readFile } from 'node:fs/promises'
+import { defineConfig } from '@santi020k/og'
+import { createTakumiRenderer } from '@santi020k/og/takumi'
+
+const renderer = createTakumiRenderer({
+  fonts: [{ data: await readFile('public/fonts/Inter.woff2'), name: 'Inter' }],
+  template: ({ cover, title }) => ({
+    type: 'container',
+    style: { display: 'flex', width: '100%', height: '100%', fontFamily: 'Inter', fontSize: 72 },
+    children: [
+      { type: 'image', src: cover, style: { width: 400, height: '100%', objectFit: 'cover' } },
+      { type: 'text', text: title },
+    ],
+  }),
+})
+
+renderer.sourceFiles = ({ cover }) => [cover]
+
+export default defineConfig({
+  cache: { sources: ['public/fonts/Inter.woff2'] },
+  cards: [{ output: 'index.webp', data: { cover: 'public/cover.jpg', title: 'Hello' } }],
+  concurrency: 4,
+  renderer,
+})
+```
+
+A template returns a Takumi node, a JSX element, the result of the Satori `html` helper, or an HTML
+string. Nodes and elements treat card data as text. In an HTML string, escape it yourself.
+
+- Image paths are files inside `config.root`. List them in `renderer.sourceFiles` or the card's
+  `sources` so that changing an image rebuilds its cards.
+- Templates never download files. Pass fonts as bytes, and the bytes of a remote image as
+  `images: { [src]: bytes }`.
+- A card fails when no font covers one of its characters. Add a font for emoji and for each script
+  you use, or set `allowMissingGlyphs: true`.
+- Takumi includes padding and borders in an element's `width` and `height`. For templates written for
+  Satori, set `takumi: { css: ['*{box-sizing:content-box}'] }` to keep their layout.
+
+This entry point can change in a minor release. Pixels can also change when the supported Takumi
+version does.
+
 ## Runtime image routes
 
 Use the same renderer in prerendered or on-demand Fetch-compatible routes without repeating
@@ -568,7 +620,8 @@ CPU, `{ mode: 'auto', max: 16 }` for detected-but-bounded concurrency, or a fixe
 
 Without a `concurrency` setting, presets render up to four cards at a time, other renderer functions
 render one, and workers use every available CPU. Set `concurrency: 1` if a preset layout or
-decoration shares mutable state between cards.
+decoration shares mutable state between cards. Takumi draws outside the main thread, so
+`concurrency: 4` helps without a worker.
 
 For Satori, the worker helper can load a module that exports `SatoriRendererOptions`, avoiding a
 wrapper module that only calls `createSatoriRenderer`:

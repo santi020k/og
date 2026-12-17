@@ -19,6 +19,9 @@ static images before the application build, and deploys only the generated asset
 renderers available makes the CLI, presets, and custom-renderer escape hatches work immediately and
 avoids optional-native-dependency failures across package managers.
 
+Takumi is the exception. `@santi020k/og/takumi` needs the optional peer dependencies
+`@takumi-rs/core` and `@takumi-rs/helpers` at the exact version tested with each release.
+
 These dependencies do not enter a browser bundle or static deployment unless a consumer imports
 the package into its application runtime. A project using on-demand image responses should treat
 the renderer and its native binaries as server deployment dependencies.
@@ -55,6 +58,8 @@ The stable package subpaths are:
 - `@santi020k/og/schema`
 - `@santi020k/og/sharp` and `@santi020k/og/satori`
 - `@santi020k/og/site`
+
+`@santi020k/og/takumi` is experimental. Its options and output can change in a minor release.
 
 ## Intentionally outside the compatibility promise
 
