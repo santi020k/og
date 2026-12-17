@@ -40,6 +40,36 @@ describe('createSharpRenderer', () => {
   })
 })
 
+describe('html', () => {
+  const markup = (source: string) => `
+    <style>.title { color: red }</style>
+    <div class="flex p-4" style="display:flex;font-size:32px">
+      <img src="${source}" width="10" /><p class="title">Café &amp; 日本 🚀 ... done</p>
+    </div>
+  `
+
+  it('parses a string like the same tagged template', () => {
+    const fromString = html(markup('cover.png'))
+
+    const fromTemplate = html`
+    <style>.title { color: red }</style>
+    <div class="flex p-4" style="display:flex;font-size:32px">
+      <img src="${'cover.png'}" width="10" /><p class="title">Café &amp; 日本 🚀 ... done</p>
+    </div>
+  `
+
+    expect(fromString).toEqual(fromTemplate)
+  })
+
+  it('parses a string with a large embedded image without copying it per character', () => {
+    const source = `data:image/png;base64,${'iVBORw0KGgo/+'.repeat(80_000)}`
+    // Copying this string per character takes minutes.
+    const node = html(markup(source))
+
+    expect(JSON.stringify(node)).toContain(source)
+  }, 5000)
+})
+
 describe('createSatoriRenderer', () => {
   const renderer = createSatoriRenderer({
     satori: { fonts: [] },
