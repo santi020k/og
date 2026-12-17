@@ -566,6 +566,10 @@ The renderer module default-exports the same `(data, context) => output` functio
 config. Card data sent to workers must support structured cloning. Use `'auto'` for every available
 CPU, `{ mode: 'auto', max: 16 }` for detected-but-bounded concurrency, or a fixed integer.
 
+Without a `concurrency` setting, presets render up to four cards at a time, other renderer functions
+render one, and workers use every available CPU. Set `concurrency: 1` if a preset layout or
+decoration shares mutable state between cards.
+
 For Satori, the worker helper can load a module that exports `SatoriRendererOptions`, avoiding a
 wrapper module that only calls `createSatoriRenderer`:
 

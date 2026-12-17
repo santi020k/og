@@ -30,6 +30,9 @@
   from the body and crawler names in `X-Robots-Tag`.
 - Preserve shared YAML anchors and support aliased catalogs when upgrading pnpm workspaces.
 - Skip directories when tracing worker sources, so renderers can use a directory as a base URL.
+- Render up to four preset cards at a time by default and reuse repeated text measurements. Output is
+  unchanged. Set `concurrency: 1` if custom layouts or decorations share state between cards.
+- Download a pinned remote image once when several cards request it together.
 - Share file digests within a generation. Configure `cache.sourceRoot` for workspace inputs.
 - Add optional `encoding: 'escaped'` filenames and `aggregateScope: 'selected'` for content counts.
 - Separate social copy from document metadata with `socialTitle` and `socialDescription`. Validate

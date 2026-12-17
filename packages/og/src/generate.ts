@@ -11,6 +11,7 @@ import {
   readManifest,
   writeManifest } from './manifest.js'
 import { getFormat, resolveInside } from './paths.js'
+import { isPresetRenderer } from './preset-marker.js'
 import {
   createRouteManifest,
   routeManifestIsCurrent,
@@ -141,6 +142,9 @@ const getConcurrency = <T>(config: OgConfig<T>, options: GenerateOptions): numbe
   if (configured === 'auto' || typeof configured === 'object') return autoConcurrency(configured)
 
   if (isWorkerRenderer(config.renderer)) return autoConcurrency('auto')
+
+  // Presets keep no state between cards, and Sharp does most of their work outside the main thread.
+  if (isPresetRenderer(config.renderer)) return autoConcurrency({ max: 4, mode: 'auto' })
 
   return 1
 }

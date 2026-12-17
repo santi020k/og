@@ -119,7 +119,10 @@ export interface OgConfig<T = unknown> {
   cache?: boolean | OgCacheOptions
   /** Remove outputs previously tracked by this tool when their cards disappear. */
   clean?: boolean
-  /** Maximum active renders. Defaults to 1 for functions and available CPUs for workers. */
+  /**
+   * Maximum active renders. Defaults to up to 4 for presets, 1 for other functions and available CPUs
+   * for workers.
+   */
   concurrency?: OgConcurrency
   /** Default image height. */
   height?: number
