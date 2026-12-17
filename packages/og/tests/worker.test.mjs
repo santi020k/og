@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -107,5 +107,46 @@ test('worker caches survive relocation and still track transitive helper changes
     assert.equal(await readFile(path.join(moved, 'public/og/index.svg'), 'utf8'), '<svg>Worker?</svg>')
   } finally {
     await Promise.all([original, moved].map(root => rm(root, { force: true, recursive: true })))
+  }
+})
+
+test('worker tracing skips directories and keeps tracking files beside them', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'og-worker-directory-'))
+
+  try {
+    await mkdir(path.join(root, 'scripts', 'helper'), { recursive: true })
+
+    await writeFile(path.join(root, 'scripts', 'helper.mjs'), 'export const suffix = "!"')
+
+    await writeFile(path.join(root, 'label.txt'), 'One')
+
+    // The directory URL is a base for other files, and "./helper" names both a directory and a module.
+    await writeFile(path.join(root, 'scripts', 'renderer.mjs'), `import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+const root = new URL('../', import.meta.url)
+const require = createRequire(import.meta.url)
+const { suffix } = require('./helper.mjs')
+const label = await readFile(new URL('../label.txt', import.meta.url), 'utf8')
+export const load = () => import('./helper')
+export default data => \`<svg>\${data.title}\${label}\${suffix}\${root.pathname.endsWith('/')}</svg>\`
+`)
+
+    const config = {
+      cards: [{ data: { title: 'Card' }, output: 'index.svg' }],
+      renderer: defineWorkerRenderer({ module: path.join(root, 'scripts', 'renderer.mjs') }),
+      root
+    }
+
+    assert.deepEqual((await generate(config)).generated, ['index.svg'])
+
+    assert.deepEqual((await generate(config)).skipped, ['index.svg'])
+
+    await writeFile(path.join(root, 'label.txt'), 'Two')
+
+    assert.deepEqual((await generate(config)).generated, ['index.svg'])
+
+    assert.equal(await readFile(path.join(root, 'public/og/index.svg'), 'utf8'), '<svg>CardTwo!true</svg>')
+  } finally {
+    await rm(root, { force: true, recursive: true })
   }
 })
