@@ -4,6 +4,17 @@ const uint24LittleEndian = (bytes: Uint8Array, offset: number): number => (
 
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10] as const
 
+/**
+ * Whether the bytes at `offset` spell `text` in ASCII. Signatures are compared byte by byte, because
+ * decoding a header as UTF-8 can join the bytes around them, such as the size of a RIFF file, into
+ * one character and move the signature.
+ */
+const hasAscii = (bytes: Uint8Array, offset: number, text: string): boolean => {
+  const expected = new TextEncoder().encode(text)
+
+  return bytes.length >= offset + expected.length && expected.every((value, index) => bytes[offset + index] === value)
+}
+
 /** Read the pixel size from the header of a PNG, GIF, WebP or JPEG file without decoding it. */
 export const imageDimensions = (
   bytes: Uint8Array,
@@ -15,24 +26,20 @@ export const imageDimensions = (
     return { height: view.getUint32(20), width: view.getUint32(16) }
   }
 
-  const signature = new TextDecoder().decode(bytes.slice(0, 12))
-
-  if (bytes.length >= 10 && (signature.startsWith('GIF87a') || signature.startsWith('GIF89a'))) {
+  if (bytes.length >= 10 && (hasAscii(bytes, 0, 'GIF87a') || hasAscii(bytes, 0, 'GIF89a'))) {
     return { height: view.getUint16(8, true), width: view.getUint16(6, true) }
   }
 
-  if (bytes.length >= 30 && signature.startsWith('RIFF') && signature.slice(8) === 'WEBP') {
-    const format = new TextDecoder().decode(bytes.slice(12, 16))
-
-    if (format === 'VP8X') {
+  if (bytes.length >= 30 && hasAscii(bytes, 0, 'RIFF') && hasAscii(bytes, 8, 'WEBP')) {
+    if (hasAscii(bytes, 12, 'VP8X')) {
       return { height: uint24LittleEndian(bytes, 27) + 1, width: uint24LittleEndian(bytes, 24) + 1 }
     }
 
-    if (format === 'VP8 ' && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+    if (hasAscii(bytes, 12, 'VP8 ') && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
       return { height: view.getUint16(28, true) & 0x3fff, width: view.getUint16(26, true) & 0x3fff }
     }
 
-    if (format === 'VP8L' && bytes[20] === 0x2f) {
+    if (hasAscii(bytes, 12, 'VP8L') && bytes[20] === 0x2f) {
       const first = bytes[21] ?? 0
       const second = bytes[22] ?? 0
       const third = bytes[23] ?? 0
