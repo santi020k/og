@@ -62,6 +62,19 @@ describe('preset typography', () => {
     }
   })
 
+  it('shapes repeated text once and keeps results correct after the cache fills', async () => {
+    const font = (await createFontLoader()('.', 'abc')).style(650)
+    const first = font.outline('Repeated title', 60)
+
+    expect(font.outline('Repeated title', 60)).toEqual(first)
+
+    expect(font.measure('Repeated title', 30)).toBeCloseTo(first.width / 2)
+
+    for (let index = 0; index < 1100; index += 1) font.measure(`w${index}`, 20)
+
+    expect(font.outline('Repeated title', 60)).toEqual(first)
+  })
+
   it('uses the same variable font weight and letter spacing for wrapping and outlines', async () => {
     const title = 'A useful preview'
     const font = await createFontLoader()('.', title)

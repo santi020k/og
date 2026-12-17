@@ -2,11 +2,37 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
-import { create, type Font } from 'fontkit'
+import { create, type Font, type GlyphRun } from 'fontkit'
 
 const packageRequire = createRequire(import.meta.url)
 const bundledFonts = new Map<string, Promise<FontFile>>()
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+// Wrapping measures the same words and lines many times, and cards often share copy.
+const MAXIMUM_CACHED_RUNS = 1000
+const shapedRuns = new WeakMap<Font, Map<string, GlyphRun>>()
+
+const shapeText = (font: Font, text: string): GlyphRun => {
+  let runs = shapedRuns.get(font)
+
+  if (!runs) {
+    runs = new Map()
+
+    shapedRuns.set(font, runs)
+  }
+
+  const cached = runs.get(text)
+
+  if (cached) return cached
+
+  const run = font.layout(text)
+
+  // A server can keep one font for its whole lifetime.
+  if (runs.size >= MAXIMUM_CACHED_RUNS) runs.clear()
+
+  runs.set(text, run)
+
+  return run
+}
 
 const graphemes = (value: string): string[] => Array.from(
   graphemeSegmenter.segment(value),
@@ -140,7 +166,7 @@ const textStyle = (
     for (const { file, text } of runs) {
       const font = file.weighted(weight)
       const scale = size / font.unitsPerEm
-      const run = font.layout(text)
+      const run = shapeText(font, text)
 
       // Font coordinates point up. Use the shaped offsets and advances for both paths and wrapping.
       for (const [index, position] of run.positions.entries()) {

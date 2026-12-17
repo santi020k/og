@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 
 import sharp from 'sharp'
@@ -37,6 +37,52 @@ afterEach(async () => {
 })
 
 describe('preset renderer', () => {
+  it('renders up to four cards at a time by default without changing the output', async () => {
+    const root = await createRoot()
+    let active = 0
+    let peak = 0
+
+    const config = definePresetConfig({
+      cache: false,
+      cards: Array.from({ length: 8 }, (_, index) => ({ data: { title: `Card ${index}` }, output: `${index}.png` })),
+      preset: {
+        decoration: async () => {
+          active += 1
+
+          peak = Math.max(peak, active)
+
+          await new Promise(resolve => setTimeout(resolve, 20))
+
+          active -= 1
+
+          return ''
+        }
+      },
+      root
+    })
+
+    const read = () => Promise.all(config.cards instanceof Array ?
+      config.cards.map(card => readFile(path.join(root, 'public/og', card.output))) :
+      [])
+
+    const result = await generate(config)
+    const together = await read()
+
+    expect(peak).toBe(Math.min(4, availableParallelism()))
+
+    expect(result.generated).toEqual(Array.from({ length: 8 }, (_, index) => `${index}.png`))
+
+    peak = 0
+
+    await generate({ ...config, concurrency: 1 })
+
+    expect(peak).toBe(1)
+
+    expect(together).toHaveLength(8)
+
+    expect(await read()).toEqual(together)
+  })
+
   it('renders neutral layouts in every supported raster workflow', async () => {
     const renderer = createPresetRenderer({
       brand: { domain: 'example.com', name: 'Example' },

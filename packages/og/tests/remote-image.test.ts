@@ -168,3 +168,35 @@ describe('bounded remote preset downloads', () => {
     expect(await readdir(root)).toEqual([])
   })
 })
+
+test('downloads an image once when cards request it together, and retries after a failure', async () => {
+  const root = await createRoot()
+
+  const bytes = await sharp({ create: { background: '#fff', channels: 3, height: 2, width: 2 } })
+    .png()
+    .toBuffer()
+
+  const source = {
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    type: 'image/png' as const,
+    url: 'https://images.example/shared.png'
+  }
+
+  const request = vi.fn(() => Promise.resolve(new Response(null, { status: 503 })))
+
+  vi.stubGlobal('fetch', request)
+
+  const load = () => Promise.allSettled([1, 2, 3].map(() => materializeRemoteImage(source, root)))
+
+  expect((await load()).map(result => result.status)).toEqual(['rejected', 'rejected', 'rejected'])
+
+  expect(request).toHaveBeenCalledTimes(1)
+
+  request.mockImplementation(() => Promise.resolve(new Response(new Uint8Array(bytes), {
+    headers: { 'content-type': 'image/png' }
+  })))
+
+  expect((await load()).map(result => result.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled'])
+
+  expect(request).toHaveBeenCalledTimes(2)
+})

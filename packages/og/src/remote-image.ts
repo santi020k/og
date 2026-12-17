@@ -160,11 +160,12 @@ const readRemoteImage = async (
   }
 }
 
-/** Download a pinned remote image once and reuse its verified content-addressed cache file. */
-export const materializeRemoteImage = async (
+const pendingImages = new Map<string, Promise<string>>()
+
+const loadRemoteImage = async (
   source: PresetRemoteImage,
   root: string,
-  options: PresetRemoteImageOptions = {}
+  options: PresetRemoteImageOptions
 ): Promise<string> => {
   const resolvedRoot = path.resolve(root)
   const sha256 = validateSource(source)
@@ -209,4 +210,32 @@ export const materializeRemoteImage = async (
   await rename(temporary, destination)
 
   return destination
+}
+
+/** Download a pinned remote image once and reuse its verified content-addressed cache file. */
+export const materializeRemoteImage = async (
+  source: PresetRemoteImage,
+  root: string,
+  options: PresetRemoteImageOptions = {}
+): Promise<string> => {
+  const key = JSON.stringify([
+    path.resolve(root),
+    source.url,
+    source.type,
+    source.sha256,
+    options.cacheDirectory,
+    options.maxBytes,
+    options.timeoutMilliseconds
+  ])
+
+  const pending = pendingImages.get(key)
+
+  if (pending) return pending
+
+  // Cards rendered together can share an image before its cache file exists.
+  const loading = loadRemoteImage(source, root, options).finally(() => pendingImages.delete(key))
+
+  pendingImages.set(key, loading)
+
+  return loading
 }
