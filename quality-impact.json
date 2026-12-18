@@ -10,7 +10,16 @@
     "pnpm-workspace.yaml",
     "turbo.json"
   ],
-  "ignored_inputs": [],
+  "ignored_inputs": [
+    ".git-blame-ignore-revs",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "improvement.md",
+    "improvements.md"
+  ],
   "nodes": {
     "package": {
       "inputs": ["packages/og/"],
