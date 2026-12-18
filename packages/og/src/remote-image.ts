@@ -8,12 +8,12 @@ import { fileExists } from './files.js'
 import { resolveInside } from './paths.js'
 
 export type PresetRemoteImageType =
-  | 'image/avif' |
-  'image/gif' |
-  'image/jpeg' |
-  'image/png' |
-  'image/svg+xml' |
-  'image/webp'
+  | 'image/avif'
+  | 'image/gif'
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/svg+xml'
+  | 'image/webp'
 
 export interface PresetRemoteImage {
   /** SHA-256 digest of the expected response bytes. */
@@ -98,7 +98,9 @@ const readRemoteImage = async (
     const responseType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
 
     if (responseType && responseType !== source.type) {
-      throw new Error(`Remote preset image type mismatch for ${source.url}: expected ${source.type}, received ${responseType}`)
+      throw new Error(
+        `Remote preset image type mismatch for ${source.url}: expected ${source.type}, received ${responseType}`
+      )
     }
 
     const declaredLength = Number(response.headers.get('content-length'))

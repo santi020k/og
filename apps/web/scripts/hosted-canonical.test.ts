@@ -3,12 +3,19 @@ import { describe, expect, test } from 'vitest'
 import { hostedCanonicalRule } from './hosted-canonical.mjs'
 
 const page = (canonical: string, indexable = true): AuditedPage => ({
-  alternates: [], canonical, file: '/dist/docs/index.html', indexable,
-  route: '/docs/', schemaTypes: []
+  alternates: [],
+  canonical,
+  file: '/dist/docs/index.html',
+  indexable,
+  route: '/docs/',
+  schemaTypes: []
 })
-const run = (input: AuditedPage) => hostedCanonicalRule({
-  directory: '/dist', page: input, siteUrl: new URL('https://og.santi020k.com')
-})
+const run = (input: AuditedPage) =>
+  hostedCanonicalRule({
+    directory: '/dist',
+    page: input,
+    siteUrl: new URL('https://og.santi020k.com')
+  })
 
 describe('Cloudflare directory canonicals', () => {
   test('rejects a canonical that redirects to the slash route', async () => {

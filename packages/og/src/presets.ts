@@ -2,8 +2,6 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import sharp from 'sharp'
-
-import { createSharpRenderer } from './renderers/sharp.js'
 import { defineConfig } from './config.js'
 import { fileExists } from './files.js'
 import { createCanvas, escapeXml, round } from './preset-canvas.js'
@@ -24,6 +22,7 @@ import type {
   PresetWarning
 } from './preset-types.js'
 import { materializeRemoteImage } from './remote-image.js'
+import { createSharpRenderer } from './renderers/sharp.js'
 import type { OgConfig, OgRenderContext, OgRenderer } from './types.js'
 import { createFontLoader, type FontFileCache, type PresetFontOptions } from './typography.js'
 import { PRESET_VERSION } from './version.js'
@@ -38,15 +37,14 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   '.webp': 'image/webp'
 }
 
-const SVG_EMBEDDABLE_RASTER_TYPES = new Set([
-  'image/jpeg',
-  'image/png'
-])
+const SVG_EMBEDDABLE_RASTER_TYPES = new Set(['image/jpeg', 'image/png'])
 
 const remoteUrl = /^https?:\/\//iu
 
 const effectiveBrand = (brand: PresetBrand | undefined, data: PresetCardData): PresetBrand => ({
-  name: 'Open Graph', ...brand, ...data.brand
+  name: 'Open Graph',
+  ...brand,
+  ...data.brand
 })
 
 const resolveImage = async (
@@ -85,7 +83,7 @@ const resolveImage = async (
 
   const filePath = path.isAbsolute(source) ? source : path.resolve(context.root, source)
 
-  if (!await fileExists(filePath)) return source
+  if (!(await fileExists(filePath))) return source
 
   const mime = MIME_TYPES[path.extname(filePath).toLowerCase()]
 
@@ -97,9 +95,7 @@ const resolveImage = async (
     return `data:${mime};base64,${bytes.toString('base64')}`
   }
 
-  const normalized = await sharp(bytes)
-    .png({ adaptiveFiltering: true, compressionLevel: 9 })
-    .toBuffer()
+  const normalized = await sharp(bytes).png({ adaptiveFiltering: true, compressionLevel: 9 }).toBuffer()
 
   return `data:image/png;base64,${normalized.toString('base64')}`
 }
@@ -120,7 +116,9 @@ const isVariant = (value: string): value is PresetVariant => Object.hasOwn(built
 const resolveVariant = (value: string): PresetVariant => {
   if (isVariant(value)) return value
 
-  throw new Error(`Unknown preset variant "${value}". Use ${Object.keys(builtInLayouts).join(', ')}, or name a project layout with layout.`)
+  throw new Error(
+    `Unknown preset variant "${value}". Use ${Object.keys(builtInLayouts).join(', ')}, or name a project layout with layout.`
+  )
 }
 
 const resolveLayout = <T extends PresetCardData>(
@@ -143,9 +141,11 @@ interface PresetFonts {
 
 const MAXIMUM_LISTED_GRAPHEMES = 20
 
-const codePoints = (grapheme: string): string => Array.from(grapheme, character => (
-  `U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
-)).join(' ')
+const codePoints = (grapheme: string): string =>
+  Array.from(
+    grapheme,
+    character => `U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
+  ).join(' ')
 
 const cardName = (context: OgRenderContext): string => {
   const relative = path.relative(context.root, context.outputPath)
@@ -160,7 +160,8 @@ const missingGlyphsWarning = (context: OgRenderContext, characters: readonly str
 
   return {
     characters,
-    message: `${cardName(context)}: no preset font has a glyph for ${listed.join(', ')}${more ? ` and ${more} more` : ''}, ` +
+    message:
+      `${cardName(context)}: no preset font has a glyph for ${listed.join(', ')}${more ? ` and ${more} more` : ''}, ` +
       `so ${one ? 'it renders as an empty box' : 'they render as empty boxes'}. ` +
       `Add a font that covers ${one ? 'it' : 'them'} to preset.typography.fallbacks.`,
     outputPath: context.outputPath,
@@ -170,7 +171,8 @@ const missingGlyphsWarning = (context: OgRenderContext, characters: readonly str
 
 const droppedItemsWarning = (context: OgRenderContext, dropped: DroppedItems): PresetWarning => ({
   ...dropped,
-  message: `${cardName(context)}: the ${dropped.layout} layout shows up to ${dropped.limit} items from ${dropped.field}, ` +
+  message:
+    `${cardName(context)}: the ${dropped.layout} layout shows up to ${dropped.limit} items from ${dropped.field}, ` +
     `so ${dropped.dropped} more ${dropped.dropped === 1 ? 'was' : 'were'} left out.`,
   outputPath: context.outputPath,
   type: 'dropped-items'
@@ -184,11 +186,7 @@ const emitPresetWarning = (warning: PresetWarning): void => {
   })
 }
 
-const resolvePresentation = (
-  data: PresetCardData,
-  options: PresetRendererOptions<never>,
-  panel: string
-) => {
+const resolvePresentation = (data: PresetCardData, options: PresetRendererOptions<never>, panel: string) => {
   const presentation = {
     background: panel,
     fit: 'cover' as PresetImageFit,
@@ -225,10 +223,7 @@ const renderPresetSvg = async <T extends PresetCardData>(
   const badge = (data.badge ?? data.eyebrow ?? (custom ? '' : label)).toUpperCase()
   const glyphs = collectCopy([data, brand.name, domain, badge]).join(' ')
 
-  const [font, code] = await Promise.all([
-    fonts.text(context.root, glyphs),
-    fonts.code(context.root, glyphs)
-  ])
+  const [font, code] = await Promise.all([fonts.text(context.root, glyphs), fonts.code(context.root, glyphs)])
 
   // Lay out at a fixed scale along the tighter dimension. The other one gains space instead of stretching.
   const scale = Math.min(context.width / 1200, context.height / 630)
@@ -237,14 +232,15 @@ const renderPresetSvg = async <T extends PresetCardData>(
   const missing = new Set<string>()
   const warn = options.onWarning ?? emitPresetWarning
 
-  const paint: LayoutScene['paint'] = colors => createCanvas({
-    ...colors,
-    code,
-    copy: { badge, description: data.description, title: data.title },
-    font,
-    format: context.format,
-    missing
-  })
+  const paint: LayoutScene['paint'] = colors =>
+    createCanvas({
+      ...colors,
+      code,
+      copy: { badge, description: data.description, title: data.title },
+      font,
+      format: context.format,
+      missing
+    })
 
   const canvas = paint({ accent, theme })
   const decoration = custom ? undefined : await options.decoration?.(data, context, { accent, theme })
@@ -260,7 +256,8 @@ const renderPresetSvg = async <T extends PresetCardData>(
     height,
     image,
     logo,
-    onImage: pattern === 'beams' || (!custom && (variant === 'cover' || (variant === 'screenshot' && image !== undefined))),
+    onImage:
+      pattern === 'beams' || (!custom && (variant === 'cover' || (variant === 'screenshot' && image !== undefined))),
     paint,
     presentation: resolvePresentation(data, options, theme.panel),
     suppressArt: decoration !== undefined,
@@ -272,28 +269,28 @@ const renderPresetSvg = async <T extends PresetCardData>(
   }
 
   const customFooter: FooterOptions | false = custom?.footer === false ? false : { wide: true }
-  const footer = custom ? customFooter : builtIn.footer ?? {}
+  const footer = custom ? customFooter : (builtIn.footer ?? {})
   const header = (custom ?? builtIn).header !== false
 
-  const content = custom ?
-    await custom.render({
-      accent,
-      copy: canvas.copy,
-      data,
-      escape: escapeXml,
-      format: context.format,
-      height,
-      image,
-      readableOn: surface => readableOn(surface, theme),
-      text: canvas.text,
-      theme,
-      width,
-      wrap: canvas.wrap
-    }) :
-    builtIn.render(scene)
+  const content = custom
+    ? await custom.render({
+        accent,
+        copy: canvas.copy,
+        data,
+        escape: escapeXml,
+        format: context.format,
+        height,
+        image,
+        readableOn: surface => readableOn(surface, theme),
+        text: canvas.text,
+        theme,
+        width,
+        wrap: canvas.wrap
+      })
+    : builtIn.render(scene)
 
   const body = [
-    custom ? '' : builtIn.backdrop?.(scene) ?? '',
+    custom ? '' : (builtIn.backdrop?.(scene) ?? ''),
     // Rings sit where artwork goes, so they only accompany copy on its own.
     pattern === 'rings' && !custom && image ? '' : renderPattern(scene, pattern, !custom && variant === 'poster'),
     content,
@@ -323,12 +320,13 @@ const renderPresetSvg = async <T extends PresetCardData>(
     ${body}
   </g>
   ${decoration ?? ''}
-</svg>`.replaceAll(/[ \t]+$/gmu, '').trim()
+</svg>`
+    .replaceAll(/[ \t]+$/gmu, '')
+    .trim()
 }
 
-const isLocalFile = (source: PresetImage | undefined): source is string => (
+const isLocalFile = (source: PresetImage | undefined): source is string =>
   typeof source === 'string' && source.length > 0 && !source.startsWith('data:') && !remoteUrl.test(source)
-)
 
 /**
  * Options that change the artwork. Local files are tracked by content, and their paths can differ between
@@ -367,37 +365,39 @@ export const createPresetRenderer = <T extends PresetCardData = PresetCardData>(
     webp: options.sharp?.webp ?? { effort: 4, quality: 86 }
   })
 
-  renderer.sourceFiles = data => [
-    effectiveBrand(options.brand, data).logo,
-    data.image,
-    data.author?.avatar,
-    options.typography?.file,
-    options.typography?.code?.file,
-    ...(options.typography?.fallbacks ?? []).map(font => font.file),
-    ...(options.typography?.code?.fallbacks ?? []).map(font => font.file)
-  ].filter(isLocalFile)
+  renderer.sourceFiles = data =>
+    [
+      effectiveBrand(options.brand, data).logo,
+      data.image,
+      data.author?.avatar,
+      options.typography?.file,
+      options.typography?.code?.file,
+      ...(options.typography?.fallbacks ?? []).map(font => font.file),
+      ...(options.typography?.code?.fallbacks ?? []).map(font => font.file)
+    ].filter(isLocalFile)
 
   return markPresetRenderer(renderer, fingerprintOptions(options))
 }
 
-export const definePresetConfig = <T extends PresetCardData = PresetCardData>(
-  config: PresetConfig<T>
-): OgConfig<T> => {
+export const definePresetConfig = <T extends PresetCardData = PresetCardData>(config: PresetConfig<T>): OgConfig<T> => {
   const { preset, ...shared } = config
   const configuredCache = shared.cache
   const configuredLogo = preset?.brand?.logo
   const remoteLogoDigest = typeof configuredLogo === 'object' ? configuredLogo.sha256.toLowerCase() : undefined
 
-  const cache = configuredCache === false ?
-    false :
-    {
-      ...(typeof configuredCache === 'object' ? configuredCache : {}),
-      key: [
-        `preset-v${PRESET_VERSION}`,
-        remoteLogoDigest ? `remote-logo-${remoteLogoDigest}` : undefined,
-        typeof configuredCache === 'object' ? configuredCache.key : undefined
-      ].filter(Boolean).join(':')
-    }
+  const cache =
+    configuredCache === false
+      ? false
+      : {
+          ...(typeof configuredCache === 'object' ? configuredCache : {}),
+          key: [
+            `preset-v${PRESET_VERSION}`,
+            remoteLogoDigest ? `remote-logo-${remoteLogoDigest}` : undefined,
+            typeof configuredCache === 'object' ? configuredCache.key : undefined
+          ]
+            .filter(Boolean)
+            .join(':')
+        }
 
   return defineConfig({ ...shared, cache, renderer: createPresetRenderer<T>(preset) })
 }
@@ -436,9 +436,9 @@ export {
   type PresetStat,
   type PresetTextOptions,
   type PresetVariant,
-  presetVariants,
   type PresetWarning,
-  type PresetWrapOptions
+  type PresetWrapOptions,
+  presetVariants
 } from './preset-types.js'
 export type {
   PresetRemoteImage,

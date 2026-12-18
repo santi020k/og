@@ -29,7 +29,9 @@ test('a version npm does not have is published under latest, or next for a prere
   })
 
   assert.deepEqual(
-    (({ action, distTag, prerelease }) => ({ action, distTag, prerelease }))(planRelease({ version: '2.1.0-beta.1', sha, published: false, gitHead: null, tagged: false })),
+    (({ action, distTag, prerelease }) => ({ action, distTag, prerelease }))(
+      planRelease({ version: '2.1.0-beta.1', sha, published: false, gitHead: null, tagged: false })
+    ),
     { action: 'publish', distTag: 'next', prerelease: true }
   )
 })
@@ -51,7 +53,10 @@ test('a rerun finishes a version this commit published without a tag', () => {
 })
 
 test('a tag without its npm version or an invalid version stops the release', () => {
-  assert.throws(() => planRelease({ version: '2.0.0', sha, published: false, gitHead: null, tagged: true }), /Tag v2\.0\.0 exists/u)
+  assert.throws(
+    () => planRelease({ version: '2.0.0', sha, published: false, gitHead: null, tagged: true }),
+    /Tag v2\.0\.0 exists/u
+  )
 
   for (const version of ['2.0', 'v2.0.0', '2.0.0+build', '', undefined]) {
     const plan = () => planRelease({ version, sha, published: false, gitHead: null, tagged: false })
@@ -95,7 +100,9 @@ test('the tag lookup asks GitHub for the exact tag reference', async () => {
 
   assert.equal(await hasReleaseTag({ repository: 'santi020k/og', version: '2.0.0', token: 'token', request }), true)
 
-  assert.deepEqual(requests, [{ url: 'https://api.github.com/repos/santi020k/og/git/ref/tags/v2.0.0', authorization: 'Bearer token' }])
+  assert.deepEqual(requests, [
+    { url: 'https://api.github.com/repos/santi020k/og/git/ref/tags/v2.0.0', authorization: 'Bearer token' }
+  ])
 
   const lookup = request => hasReleaseTag({ repository: 'santi020k/og', version: '2.0.0', token: 'token', request })
 
@@ -109,11 +116,20 @@ test('the tag lookup asks GitHub for the exact tag reference', async () => {
 test('the plan combines both lookups and rejects incomplete input before any request', async () => {
   const request = respond({}, 404)
 
-  assert.equal((await resolveReleasePlan({ repository: 'santi020k/og', sha, token: 'token', version: '2.0.0', request })).action, 'publish')
+  assert.equal(
+    (await resolveReleasePlan({ repository: 'santi020k/og', sha, token: 'token', version: '2.0.0', request })).action,
+    'publish'
+  )
 
   const unreachable = () => assert.fail('incomplete input must not call a registry')
 
-  for (const input of [{ sha, token: 'token', version: '2.0.0' }, { repository: 'santi020k/og', sha: 'main', token: 'token', version: '2.0.0' }, { repository: 'santi020k/og', sha, version: '2.0.0' }, { repository: 'og?x=1', sha, token: 'token', version: '2.0.0' }, { repository: 'santi020k/og', sha, token: 'token', version: 'latest' }]) {
+  for (const input of [
+    { sha, token: 'token', version: '2.0.0' },
+    { repository: 'santi020k/og', sha: 'main', token: 'token', version: '2.0.0' },
+    { repository: 'santi020k/og', sha, version: '2.0.0' },
+    { repository: 'og?x=1', sha, token: 'token', version: '2.0.0' },
+    { repository: 'santi020k/og', sha, token: 'token', version: 'latest' }
+  ]) {
     await assert.rejects(resolveReleasePlan({ ...input, request: unreachable }))
   }
 })
@@ -126,7 +142,11 @@ test('the command fails without writing outputs when it cannot plan', () => {
   try {
     for (const env of [{}, { GITHUB_REPOSITORY: 'santi020k/og', RELEASE_SHA: 'not-a-sha', GITHUB_TOKEN: 'token' }]) {
       assert.throws(
-        () => execFileSync(process.execPath, [script], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env }, stdio: 'pipe' }),
+        () =>
+          execFileSync(process.execPath, [script], {
+            env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env },
+            stdio: 'pipe'
+          }),
         error => error.status === 1 && /::error::The release plan needs/u.test(error.stdout.toString())
       )
     }
@@ -143,9 +163,9 @@ test('CI on main starts the release, which publishes only a version npm does not
   assert.ok(workflow.includes('  workflow_run:\n    workflows: [CI]\n    types: [completed]\n    branches: [main]\n'))
 
   const conditions = [
-    'github.event.workflow_run.conclusion == \'success\'',
-    'github.event.workflow_run.event == \'push\'',
-    'github.event.workflow_run.head_branch == \'main\'',
+    "github.event.workflow_run.conclusion == 'success'",
+    "github.event.workflow_run.event == 'push'",
+    "github.event.workflow_run.head_branch == 'main'",
     'github.event.workflow_run.head_repository.full_name == github.repository'
   ]
 
@@ -153,11 +173,15 @@ test('CI on main starts the release, which publishes only a version npm does not
     assert.ok(workflow.includes(condition), condition)
   }
 
-  assert.ok(workflow.includes('    needs: plan\n    if: needs.plan.outputs.action == \'publish\' || needs.plan.outputs.action == \'finish\'\n'))
+  assert.ok(
+    workflow.includes(
+      "    needs: plan\n    if: needs.plan.outputs.action == 'publish' || needs.plan.outputs.action == 'finish'\n"
+    )
+  )
 
   assert.ok(workflow.includes('    environment:\n      name: release\n'))
 
-  assert.ok(workflow.includes('      - name: Publish package\n        if: needs.plan.outputs.action == \'publish\'\n'))
+  assert.ok(workflow.includes("      - name: Publish package\n        if: needs.plan.outputs.action == 'publish'\n"))
 
   assert.ok(workflow.includes('run: npm publish --access public --tag "$DIST_TAG"\n'))
 

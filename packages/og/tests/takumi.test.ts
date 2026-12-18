@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import sharp from 'sharp'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it as test, vi } from 'vitest'
 
 import { generate } from '../src/generate.js'
 import { html } from '../src/renderers/satori.js'
@@ -30,7 +30,11 @@ afterEach(async () => {
 })
 
 const context = (format: OgRenderContext['format'] = 'png'): OgRenderContext => ({
-  format, height: 100, outputPath: path.join(root, `card.${format}`), root, width: 200
+  format,
+  height: 100,
+  outputPath: path.join(root, `card.${format}`),
+  root,
+  width: 200
 })
 
 const render = async (
@@ -40,24 +44,24 @@ const render = async (
 ) => createTakumiRenderer<object>({ fonts, template: () => template, ...options })({}, context(format))
 
 const centerOf = async (output: Awaited<ReturnType<typeof render>>): Promise<number[]> => [
-  ...await sharp(output).ensureAlpha().extract({ height: 1, left: 100, top: 50, width: 1 }).raw().toBuffer()
+  ...(await sharp(output).ensureAlpha().extract({ height: 1, left: 100, top: 50, width: 1 }).raw().toBuffer())
 ]
 
 const solid = (background: string) => sharp({ create: { background, channels: 3, height: 10, width: 10 } })
 const image = (source: string) => `<img src="${source}" style="${fill}">`
 
 describe('createTakumiRenderer', () => {
-  it.each(['png', 'webp', 'jpeg', 'avif'] as const)('encodes %s output', async format => {
+  test.each(['png', 'webp', 'jpeg', 'avif'] as const)('encodes %s output', async format => {
     const metadata = await sharp(await render(`<div style="${fill};background:#123">Hi</div>`, format)).metadata()
 
     expect(metadata).toMatchObject({ height: 100, mediaType: `image/${format}`, width: 200 })
   })
 
-  it('returns SVG output as text', async () => {
+  test('returns SVG output as text', async () => {
     expect(await render('<div>Hi</div>', 'svg')).toMatch(/^<svg/u)
   })
 
-  it.each([
+  test.each([
     ['HTML', `<div style="${fill};background:#0f0"></div>`],
     ['HTML with a style element', `<style>.a{${fill};background:#0f0}</style><div class="a"></div>`],
     ['a Takumi node', { style: { background: '#0f0', height: '100%', width: '100%' }, type: 'container' }],
@@ -66,7 +70,7 @@ describe('createTakumiRenderer', () => {
     expect(await centerOf(await render(template))).toEqual([0, 255, 0, 255])
   })
 
-  it('keeps transparency with and without Sharp options', async () => {
+  test('keeps transparency with and without Sharp options', async () => {
     const template = `<div style="${fill};background:rgba(255,0,0,.5)"></div>`
 
     expect(await centerOf(await render(template))).toEqual([255, 0, 0, 128])
@@ -74,13 +78,13 @@ describe('createTakumiRenderer', () => {
     expect(await centerOf(await render(template, 'png', { sharp: { png: {} } }))).toEqual([255, 0, 0, 128])
   })
 
-  it.each(['png', 'jpeg', 'webp', 'avif'] as const)('draws a %s file from the project', async format => {
+  test.each(['png', 'jpeg', 'webp', 'avif'] as const)('draws a %s file from the project', async format => {
     await writeFile(path.join(root, `cover.${format}`), await solid('#fff').toFormat(format).toBuffer())
 
     expect(await centerOf(await render(image(`cover.${format}`)))).toEqual([255, 255, 255, 255])
   })
 
-  it('reads a root-relative src from the project root', async () => {
+  test('reads a root-relative src from the project root', async () => {
     await mkdir(path.join(root, 'images'))
 
     await writeFile(path.join(root, 'images/cover.png'), await solid('#0f0').png().toBuffer())
@@ -88,7 +92,7 @@ describe('createTakumiRenderer', () => {
     expect(await centerOf(await render(image('/images/cover.png')))).toEqual([0, 255, 0, 255])
   })
 
-  it('draws the new bytes when one renderer sees a changed file', async () => {
+  test('draws the new bytes when one renderer sees a changed file', async () => {
     const renderer = createTakumiRenderer<object>({ fonts, template: () => image('cover.png') })
 
     await writeFile(path.join(root, 'cover.png'), await solid('#f00').png().toBuffer())
@@ -100,7 +104,7 @@ describe('createTakumiRenderer', () => {
     expect(await centerOf(await renderer({}, context()))).toEqual([0, 0, 255, 255])
   })
 
-  it('never downloads images but accepts supplied bytes', async () => {
+  test('never downloads images but accepts supplied bytes', async () => {
     const request = vi.fn()
     const source = 'https://images.example/cover.png'
 
@@ -117,7 +121,7 @@ describe('createTakumiRenderer', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('rejects font URLs from untyped configs without a download', async () => {
+  test('rejects font URLs from untyped configs without a download', async () => {
     const request = vi.fn()
     const urls: unknown = ['https://fonts.example/font.woff2']
 
@@ -128,7 +132,7 @@ describe('createTakumiRenderer', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('rejects missing images and paths outside the project', async () => {
+  test('rejects missing images and paths outside the project', async () => {
     await mkdir(path.join(root, 'project'))
 
     await writeFile(path.join(root, 'secret.png'), await solid('#f00').png().toBuffer())
@@ -144,7 +148,7 @@ describe('createTakumiRenderer', () => {
     await expect(renderer({ src: 'missing.png' }, project)).rejects.toThrow('ENOENT')
   })
 
-  it('names characters no font draws unless missing glyphs are allowed', async () => {
+  test('names characters no font draws unless missing glyphs are allowed', async () => {
     await expect(render('<div>Hi 日</div>')).rejects.toThrow('No Takumi font draws: 日')
 
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -152,8 +156,11 @@ describe('createTakumiRenderer', () => {
     await expect(render('<div>Hi 日</div>', 'png', { allowMissingGlyphs: true })).resolves.toBeInstanceOf(Buffer)
   })
 
-  it('generates identical files at any concurrency', async () => {
-    const cards = Array.from({ length: 6 }, (_, index) => ({ data: { title: `Card ${index}` }, output: `${index}.webp` }))
+  test('generates identical files at any concurrency', async () => {
+    const cards = Array.from({ length: 6 }, (_, index) => ({
+      data: { title: `Card ${index}` },
+      output: `${index}.webp`
+    }))
 
     const run = async (concurrency: number) => {
       await generate({

@@ -1,6 +1,6 @@
-import type { SharpRendererOptions } from './renderers/sharp.js'
 import type { PresetTheme, PresetThemeInput } from './preset-themes.js'
 import type { PresetRemoteImage, PresetRemoteImageOptions } from './remote-image.js'
+import type { SharpRendererOptions } from './renderers/sharp.js'
 import type { Awaitable, OgConfig, OgRenderContext } from './types.js'
 import type { PresetTypographyOptions } from './typography.js'
 
@@ -227,7 +227,8 @@ export interface PresetLayoutDefinition<T extends PresetCardData = PresetCardDat
 }
 
 export type PresetLayout<T extends PresetCardData = PresetCardData> =
-  PresetLayoutDefinition<T> | PresetLayoutRenderer<T>
+  | PresetLayoutDefinition<T>
+  | PresetLayoutRenderer<T>
 
 interface PresetWarningBase {
   /** Readable summary that names the card. */
@@ -287,7 +288,6 @@ export interface PresetRendererOptions<T extends PresetCardData = PresetCardData
   variant?: PresetVariant
 }
 
-export interface PresetConfig<T extends PresetCardData = PresetCardData>
-  extends Omit<OgConfig<T>, 'renderer'> {
+export interface PresetConfig<T extends PresetCardData = PresetCardData> extends Omit<OgConfig<T>, 'renderer'> {
   preset?: PresetRendererOptions<T>
 }

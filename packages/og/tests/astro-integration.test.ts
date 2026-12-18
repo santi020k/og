@@ -28,10 +28,13 @@ const build = async (options?: OgAstroOptions, command = 'build') => {
   await hooks['astro:build:done']({ dir: pathToFileURL(`${root}/dist/`), logger })
 }
 
-const page = (head: string) => mkdir(path.join(root, 'dist'), { recursive: true }).then(() => writeFile(
-  path.join(root, 'dist/index.html'),
-  `<!doctype html><html lang="en"><head>${head}</head><body><h1>Home</h1></body></html>`
-))
+const page = (head: string) =>
+  mkdir(path.join(root, 'dist'), { recursive: true }).then(() =>
+    writeFile(
+      path.join(root, 'dist/index.html'),
+      `<!doctype html><html lang="en"><head>${head}</head><body><h1>Home</h1></body></html>`
+    )
+  )
 
 const complete = `<title>Home</title><meta name="description" content="A home page.">
   <meta name="robots" content="noindex">`
@@ -48,10 +51,13 @@ afterEach(async () => {
 
 describe('Astro integration', () => {
   test('generates before the build and passes a clean audit', async () => {
-    await writeFile(path.join(root, 'og.config.mjs'), `export default {
+    await writeFile(
+      path.join(root, 'og.config.mjs'),
+      `export default {
       cards: [{ data: 'Home', output: 'home.svg' }],
       renderer: title => '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><title>' + title + '</title></svg>'
-    }`)
+    }`
+    )
 
     await page(complete)
 
@@ -74,7 +80,10 @@ describe('Astro integration', () => {
 
     await page(complete)
 
-    await writeFile(path.join(root, 'og.audit.config.mjs'), 'export default { failOnWarnings: true, maxTitleLength: 2 }')
+    await writeFile(
+      path.join(root, 'og.audit.config.mjs'),
+      'export default { failOnWarnings: true, maxTitleLength: 2 }'
+    )
 
     await expect(build({ audit: { launch: true } })).rejects.toThrow('error(s)')
 

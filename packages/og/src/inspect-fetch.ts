@@ -80,7 +80,7 @@ export const fetchWithRedirects = async (
   options: InspectFetchOptions,
   signal: AbortSignal,
   accept = 'text/html,application/xhtml+xml'
-): Promise<{ redirects: string[], response: Response, url: URL }> => {
+): Promise<{ redirects: string[]; response: Response; url: URL }> => {
   let url = input
   const redirects: string[] = []
 

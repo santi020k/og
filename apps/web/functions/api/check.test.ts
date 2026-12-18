@@ -2,9 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { onRequestPost } from './check.js'
 
-const request = (url: string, headers: HeadersInit = {}): Request => new Request(
-  'https://og.santi020k.com/api/check',
-  {
+const request = (url: string, headers: HeadersInit = {}): Request =>
+  new Request('https://og.santi020k.com/api/check', {
     body: JSON.stringify({ turnstileToken: 'verified-token', url }),
     headers: {
       'cf-connecting-ip': '192.0.2.10',
@@ -13,8 +12,7 @@ const request = (url: string, headers: HeadersInit = {}): Request => new Request
       ...Object.fromEntries(new Headers(headers))
     },
     method: 'POST'
-  }
-)
+  })
 
 const context = (input: Request) => ({
   env: { TURNSTILE_SECRET_KEY: 'test-secret' },
@@ -25,11 +23,18 @@ const turnstileTestSecret = '1x0000000000000000000000000000000AA'
 
 describe('hosted checker protections', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({
-      action: 'inspect',
-      hostname: 'og.santi020k.com',
-      success: true
-    }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({
+            action: 'inspect',
+            hostname: 'og.santi020k.com',
+            success: true
+          })
+        )
+      )
+    )
   })
 
   afterEach(() => {
@@ -52,7 +57,11 @@ describe('hosted checker protections', () => {
 
   test('rejects oversized bodies when content length is unavailable', async () => {
     const input = new Request('https://og.santi020k.com/api/check', {
-      body: JSON.stringify({ padding: 'x'.repeat(4_096), turnstileToken: 'verified-token', url: 'https://example.com' }),
+      body: JSON.stringify({
+        padding: 'x'.repeat(4_096),
+        turnstileToken: 'verified-token',
+        url: 'https://example.com'
+      }),
       headers: {
         'content-type': 'application/json',
         origin: 'https://og.santi020k.com'
@@ -69,11 +78,18 @@ describe('hosted checker protections', () => {
   })
 
   test('rejects invalid or mismatched human verification', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({
-      action: 'inspect',
-      hostname: 'attacker.example',
-      success: true
-    }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({
+            action: 'inspect',
+            hostname: 'attacker.example',
+            success: true
+          })
+        )
+      )
+    )
 
     const response = await onRequestPost(context(request('https://example.com')))
 
@@ -81,7 +97,10 @@ describe('hosted checker protections', () => {
   })
 
   test('fails closed when Turnstile verification errors', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('Unavailable'))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('Unavailable')))
+    )
 
     const response = await onRequestPost(context(request('https://example.com')))
 
@@ -89,10 +108,17 @@ describe('hosted checker protections', () => {
   })
 
   test('accepts Cloudflare test credentials during local development', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({
-      hostname: 'example.com',
-      success: true
-    }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({
+            hostname: 'example.com',
+            success: true
+          })
+        )
+      )
+    )
 
     const response = await onRequestPost({
       env: { TURNSTILE_SECRET_KEY: turnstileTestSecret },

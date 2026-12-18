@@ -14,8 +14,8 @@ tasks:
     name: Repository check (validate)
     command: pnpm
     args:
-    - run
-    - validate
+      - run
+      - validate
     required: true
     parser: generic
 hooks:

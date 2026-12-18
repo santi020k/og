@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it as test, vi } from 'vitest'
 
 import { generate } from '../src/generate.js'
 import type { OgConfig, OgRenderer } from '../src/types.js'
@@ -22,7 +22,7 @@ afterEach(async () => {
 })
 
 describe('portable generation cache', () => {
-  it('can identify workspace sources relative to a parent without expanding the output root', async () => {
+  test('can identify workspace sources relative to a parent without expanding the output root', async () => {
     const original = await createRoot()
     const moved = await createRoot()
     const renderer = vi.fn<OgRenderer<string>>(title => `<svg>${title}</svg>`)
@@ -53,13 +53,16 @@ describe('portable generation cache', () => {
 
     await writeFile(path.join(moved, 'shared.txt'), 'Changed')
 
-    expect((await generate(config(moved), { check: true })).stale)
-      .toEqual(['docs.svg', 'copied.txt', 'public/og/manifest.json'])
+    expect((await generate(config(moved), { check: true })).stale).toEqual([
+      'docs.svg',
+      'copied.txt',
+      'public/og/manifest.json'
+    ])
 
     await expect(generate({ ...config(moved), outputDirectory: '../outside' })).rejects.toThrow('must stay inside')
   })
 
-  it('reuses copied cards, aliases, assets and versioned URLs after a checkout moves', async () => {
+  test('reuses copied cards, aliases, assets and versioned URLs after a checkout moves', async () => {
     const original = await createRoot()
     const moved = await createRoot()
     const external = path.join(await createRoot(), 'shared.txt')
@@ -76,13 +79,15 @@ describe('portable generation cache', () => {
     const config = (root: string): OgConfig<{ title: string }> => ({
       assets: [{ source: path.join(root, 'content/brand.txt'), output: 'brand.txt' }],
       cache: { sources: [external, 'content/brand.txt', path.join(root, 'content/brand.txt')] },
-      cards: [{
-        aliases: ['alias.svg'],
-        data: { title: 'Portable' },
-        output: 'article.svg',
-        route: { pathname: '/article/' },
-        sources: [path.join(root, 'content/article.md')]
-      }],
+      cards: [
+        {
+          aliases: ['alias.svg'],
+          data: { title: 'Portable' },
+          output: 'article.svg',
+          route: { pathname: '/article/' },
+          sources: [path.join(root, 'content/article.md')]
+        }
+      ],
       renderer,
       root,
       routeManifest: { cacheBust: true }
@@ -128,7 +133,7 @@ describe('portable generation cache', () => {
     expect((await generate(config(moved))).generated).toEqual(['article.svg', 'alias.svg'])
   })
 
-  it('retains source identity even when renamed files have identical bytes', async () => {
+  test('retains source identity even when renamed files have identical bytes', async () => {
     const root = await createRoot()
 
     await mkdir(path.join(root, 'first'))

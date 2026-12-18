@@ -25,11 +25,12 @@ const element = (tag: MetadataTag, index: number): ReactElement => {
   return createElement('meta', { content, key, media, name, property })
 }
 
-const script = (document: JsonLdDocument): ReactElement => createElement('script', {
-  dangerouslySetInnerHTML: { __html: serializeJsonLd(document) },
-  key: 'json-ld',
-  type: 'application/ld+json'
-})
+const script = (document: JsonLdDocument): ReactElement =>
+  createElement('script', {
+    dangerouslySetInnerHTML: { __html: serializeJsonLd(document) },
+    key: 'json-ld',
+    type: 'application/ld+json'
+  })
 
 /**
  * Render a page's metadata from any React 19 component. React moves the tags into the document head.

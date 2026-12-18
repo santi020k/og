@@ -65,7 +65,8 @@ export const presetExamples = [
     data: {
       badge: 'Quick start',
       code: {
-        content: 'export default definePresetConfig({\n  // One card per route\n  cards: await collectCards(),\n  preset: {\n    theme: \'ocean\',\n    brand: { name: \'Acme\' },\n  },\n})',
+        content:
+          "export default definePresetConfig({\n  // One card per route\n  cards: await collectCards(),\n  preset: {\n    theme: 'ocean',\n    brand: { name: 'Acme' },\n  },\n})",
         filename: 'og.config.mjs'
       },
       description: 'Highlighted, measured, and easy to read.',

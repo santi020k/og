@@ -75,15 +75,11 @@ const localizedPathname = (pathname: string, prefix: string): string => {
   return neutral === '/' ? `/${prefix}/` : `/${prefix}${neutral}`
 }
 
-const href = (pathname: string, siteUrl: string | URL | undefined): string => (
+const href = (pathname: string, siteUrl: string | URL | undefined): string =>
   siteUrl ? new URL(pathname, siteUrl).href : pathname
-)
 
 /** Build portable hreflang alternates from a neutral or already-localized pathname. */
-export const createLocaleAlternates = (
-  pathname: string,
-  options: LocaleAlternatesOptions
-): PageAlternateMetadata[] => {
+export const createLocaleAlternates = (pathname: string, options: LocaleAlternatesOptions): PageAlternateMetadata[] => {
   const locales = validateLocales(options)
   const neutral = neutralPathname(pathname, locales)
 
@@ -95,9 +91,9 @@ export const createLocaleAlternates = (
   if (options.includeXDefault ?? true) {
     const configuredDefault = options.defaultLanguage?.toLowerCase()
 
-    const defaultLocale = configuredDefault ?
-      locales.find(locale => locale.language.toLowerCase() === configuredDefault) :
-      locales[0]
+    const defaultLocale = configuredDefault
+      ? locales.find(locale => locale.language.toLowerCase() === configuredDefault)
+      : locales[0]
 
     if (!defaultLocale) throw new Error(`Unknown default locale: ${options.defaultLanguage ?? '(not configured)'}`)
 
@@ -111,8 +107,7 @@ export const createLocaleAlternates = (
 }
 
 /** Create the expectedHrefs callback consumed by createAlternateLinksAuditRule. */
-export const createLocaleAuditHrefs = (
-  options: LocaleAlternatesOptions
-): ((page: AuditedPage) => readonly string[]) => page => (
-  createLocaleAlternates(page.route, options).map(alternate => alternate.href.toString())
-)
+export const createLocaleAuditHrefs =
+  (options: LocaleAlternatesOptions): ((page: AuditedPage) => readonly string[]) =>
+  page =>
+    createLocaleAlternates(page.route, options).map(alternate => alternate.href.toString())

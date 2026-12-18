@@ -53,12 +53,12 @@ export interface InspectUrlOptions {
   timeoutMilliseconds?: number
 }
 
-export const check = (
-  status: InspectionStatus,
-  code: string,
-  label: string,
-  message: string
-): InspectionCheck => ({ code, label, message, status })
+export const check = (status: InspectionStatus, code: string, label: string, message: string): InspectionCheck => ({
+  code,
+  label,
+  message,
+  status
+})
 
 /** Score inspection checks from 0–100, with warnings earning half credit. */
 export const scoreInspectionChecks = (checks: readonly InspectionCheck[]): number => {

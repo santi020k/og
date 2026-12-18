@@ -36,23 +36,32 @@ const page = definePageMetadata({
 const hidden = definePageMetadata({ ...page, pathname: '/private/', robots: { follow: false, index: false } })
 
 /** Each rendered tag, with attributes in one order, so output from every framework can be compared. */
-const tagsIn = (html: string): string[] => [...html.matchAll(/<(title|meta|link)\b([^>]*)>(?:([^<]*)<\/title>)?/giu)]
-  .flatMap(([, name = '', attributes = '', text]) => {
-    const pairs = [...attributes.matchAll(/([\w:-]+)="([^"]*)"/gu)]
-      .map(([, key = '', value = '']) => `${key.toLowerCase()}=${value}`)
-      .sort()
+const tagsIn = (html: string): string[] =>
+  [...html.matchAll(/<(title|meta|link)\b([^>]*)>(?:([^<]*)<\/title>)?/giu)]
+    .flatMap(([, name = '', attributes = '', text]) => {
+      const pairs = [...attributes.matchAll(/([\w:-]+)="([^"]*)"/gu)]
+        .map(([, key = '', value = '']) => `${key.toLowerCase()}=${value}`)
+        .sort()
 
-    // Unhead adds charset and viewport by default; those are not page metadata.
-    if (pairs.some(pair => pair.startsWith('charset=') || pair === 'name=viewport')) return []
+      // Unhead adds charset and viewport by default; those are not page metadata.
+      if (pairs.some(pair => pair.startsWith('charset=') || pair === 'name=viewport')) return []
 
-    return [`${name.toLowerCase()} ${pairs.join(' ')}${text === undefined ? '' : ` ${text}`}`]
-  })
-  .sort()
+      return [`${name.toLowerCase()} ${pairs.join(' ')}${text === undefined ? '' : ` ${text}`}`]
+    })
+    .sort()
 
 const expected = tagsIn(renderMetaTags(selectHeadTags(page, site)))
 
 describe('React', () => {
-  const render = (props: Parameters<typeof MetadataHead>[0]) => renderToString(createElement('html', null, createElement('head'), createElement('body', null, createElement('main', null, createElement(MetadataHead, props)))))
+  const render = (props: Parameters<typeof MetadataHead>[0]) =>
+    renderToString(
+      createElement(
+        'html',
+        null,
+        createElement('head'),
+        createElement('body', null, createElement('main', null, createElement(MetadataHead, props)))
+      )
+    )
 
   test('moves the same tags as the HTML renderer into the head', () => {
     const html = render({ page, site })
@@ -67,7 +76,12 @@ describe('React', () => {
   })
 
   test('applies the noindex policy and extra tags', () => {
-    const html = render({ extra: [{ content: 'abc', name: 'google-site-verification', tag: 'meta' }], noindexPolicy: 'minimal', page: hidden, site })
+    const html = render({
+      extra: [{ content: 'abc', name: 'google-site-verification', tag: 'meta' }],
+      noindexPolicy: 'minimal',
+      page: hidden,
+      site
+    })
 
     expect(html).not.toContain('og:title')
 
@@ -118,32 +132,40 @@ describe('Vite', () => {
 
     await writeFile(path.join(root, 'about/index.html'), template('<h1>About</h1>'))
 
-    await writeFile(path.join(root, 'og.config.mjs'), `export default {
+    await writeFile(
+      path.join(root, 'og.config.mjs'),
+      `export default {
       cards: [{ data: 'Home', output: 'index.svg' }],
       renderer: title => '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><title>' + title + '</title></svg>'
-    }`)
+    }`
+    )
 
     return root
   }
 
-  const run = (root: string, options: OgViteOptions) => build({
-    build: {
-      rolldownOptions: { input: { about: path.join(root, 'about/index.html'), main: path.join(root, 'index.html') } }
-    },
-    configFile: false,
-    logLevel: 'silent',
-    plugins: [og(options)],
-    root
-  })
+  const run = (root: string, options: OgViteOptions) =>
+    build({
+      build: {
+        rolldownOptions: { input: { about: path.join(root, 'about/index.html'), main: path.join(root, 'index.html') } }
+      },
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [og(options)],
+      root
+    })
 
-  const pages = (route: string) => route === '/' ?
-    definePageMetadata({ ...page, image: { alt: 'Home card', height: 630, output: 'index.svg', width: 1200 } }) :
-    definePageMetadata({ ...hidden, pathname: route, title: 'About' })
+  const pages = (route: string) =>
+    route === '/'
+      ? definePageMetadata({ ...page, image: { alt: 'Home card', height: 630, output: 'index.svg', width: 1200 } })
+      : definePageMetadata({ ...hidden, pathname: route, title: 'About' })
 
   test('generates images, writes metadata into HTML entries and audits the build', async () => {
     const root = await project()
 
-    await run(root, { audit: { siteUrl: 'https://example.com' }, head: { page: pages, site: { ...site, icons: false, jsonLd: true } } })
+    await run(root, {
+      audit: { siteUrl: 'https://example.com' },
+      head: { page: pages, site: { ...site, icons: false, jsonLd: true } }
+    })
 
     const home = await readFile(path.join(root, 'dist/index.html'), 'utf8')
 
@@ -157,7 +179,9 @@ describe('Vite', () => {
 
     expect(home).toContain('<meta property="og:image" content="https://example.com/og/index.svg">')
 
-    await expect(readFile(path.join(root, 'dist/about/index.html'), 'utf8')).resolves.toContain('<title>About — Example</title>')
+    await expect(readFile(path.join(root, 'dist/about/index.html'), 'utf8')).resolves.toContain(
+      '<title>About — Example</title>'
+    )
   })
 
   test('fails the build when the audit finds errors, unless the audit is off', async () => {
@@ -170,20 +194,29 @@ describe('Vite', () => {
   })
 
   test('maps HTML files to the routes the build audit reads', () => {
-    expect(['/index.html', 'about/index.html', '/blog/post.html'].map(htmlRoute)).toEqual(['/', '/about/', '/blog/post.html'])
+    expect(['/index.html', 'about/index.html', '/blog/post.html'].map(htmlRoute)).toEqual([
+      '/',
+      '/about/',
+      '/blog/post.html'
+    ])
   })
 
   test('passes its own audit for HTML entries outside index.html', async () => {
     const root = await project()
 
-    await writeFile(path.join(root, 'contact.html'), (await readFile(path.join(root, 'index.html'), 'utf8')).replace('Home', 'Contact'))
+    await writeFile(
+      path.join(root, 'contact.html'),
+      (await readFile(path.join(root, 'index.html'), 'utf8')).replace('Home', 'Contact')
+    )
 
     const routes: string[] = []
 
     const contactPage = (route: string) => {
       routes.push(route)
 
-      return route === '/contact.html' ? definePageMetadata({ ...hidden, pathname: route, title: 'Contact' }) : pages(route)
+      return route === '/contact.html'
+        ? definePageMetadata({ ...hidden, pathname: route, title: 'Contact' })
+        : pages(route)
     }
 
     await build({
@@ -198,14 +231,17 @@ describe('Vite', () => {
       },
       configFile: false,
       logLevel: 'silent',
-      plugins: [og({ audit: { siteUrl: 'https://example.com' }, head: { page: contactPage, site: { ...site, icons: false } } })],
+      plugins: [
+        og({ audit: { siteUrl: 'https://example.com' }, head: { page: contactPage, site: { ...site, icons: false } } })
+      ],
       root
     })
 
     expect(routes).toContain('/contact.html')
 
-    await expect(readFile(path.join(root, 'dist/contact.html'), 'utf8'))
-      .resolves.toContain('<link rel="canonical" href="https://example.com/contact.html">')
+    await expect(readFile(path.join(root, 'dist/contact.html'), 'utf8')).resolves.toContain(
+      '<link rel="canonical" href="https://example.com/contact.html">'
+    )
   })
 
   test('replaces only the template tags that the page metadata defines', () => {
@@ -231,15 +267,20 @@ describe('Vite', () => {
 
     expect(html).toContain('href="/feed.xml"')
 
-    expect(tagsIn(/<head>([\s\S]*)<\/head>/u.exec(html)?.[1] ?? '').filter(tag => !tag.includes('feed.xml'))).toEqual(expected)
+    expect(tagsIn(/<head>([\s\S]*)<\/head>/u.exec(html)?.[1] ?? '').filter(tag => !tag.includes('feed.xml'))).toEqual(
+      expected
+    )
   })
 
   test('replaces the template JSON-LD when the page has its own', () => {
-    const transform = (jsonLd: boolean) => og({ head: { page: () => page, site: { ...site, jsonLd } } })
-      .transformIndexHtml.handler(`<!doctype html><html><head>
+    const transform = (jsonLd: boolean) =>
+      og({ head: { page: () => page, site: { ...site, jsonLd } } }).transformIndexHtml.handler(
+        `<!doctype html><html><head>
         <script type="application/ld+json">{"@type":"WebSite"}</script>
         <script type="module" src="/main.js"></script>
-      </head><body></body></html>`, { path: '/index.html' })
+      </head><body></body></html>`,
+        { path: '/index.html' }
+      )
 
     const scripts = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">/gu)].length
 
@@ -275,8 +316,9 @@ describe('Vite', () => {
   test('names the HTML entry that has no head', () => {
     const plugin = og({ head: { page: () => page, site } })
 
-    expect(() => plugin.transformIndexHtml.handler('<p>No head</p>', { path: '/landing.html' }))
-      .toThrow('Cannot add metadata to /landing.html, because it has no <head> element.')
+    expect(() => plugin.transformIndexHtml.handler('<p>No head</p>', { path: '/landing.html' })).toThrow(
+      'Cannot add metadata to /landing.html, because it has no <head> element.'
+    )
   })
 
   test('has the shape of a Vite plugin', () => {
@@ -302,7 +344,8 @@ describe('browser bundles', () => {
 
       // Type-only imports disappear from the bundle.
       for (const [, specifier = ''] of source.matchAll(/^(?:import|export)(?!\s+type\b)[^'"]*?from\s*'([^']+)'/gmu)) {
-        if (specifier.startsWith('.')) pending.push(path.resolve(path.dirname(file), specifier.replace(/\.js$/u, '.ts')))
+        if (specifier.startsWith('.'))
+          pending.push(path.resolve(path.dirname(file), specifier.replace(/\.js$/u, '.ts')))
         else packages.add(specifier)
       }
     }

@@ -2,10 +2,31 @@
   "name": "@santi020k/og",
   "version": "2.0.1",
   "description": "Generate deterministic Open Graph images with reusable presets or project-owned renderers.",
-  "type": "module",
+  "keywords": [
+    "open-graph",
+    "og-image",
+    "social-image",
+    "satori",
+    "sharp",
+    "astro",
+    "seo"
+  ],
+  "homepage": "https://og.santi020k.com",
+  "bugs": {
+    "url": "https://github.com/santi020k/og/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/santi020k/og.git",
+    "directory": "packages/og"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Santiago Molina",
+    "url": "https://santi020k.com"
+  },
   "sideEffects": false,
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -102,6 +123,8 @@
       "default": "./dist/site.js"
     }
   },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "bin": {
     "santi-og": "./dist/cli.js"
   },
@@ -117,16 +140,16 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "check:pack": "publint",
     "clean": "node scripts/clean.mjs",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "lint:spell": "tilde check --cache",
+    "prepack": "pnpm run validate",
     "test": "vitest run && node --test tests/*.test.mjs",
     "test:consumers": "node scripts/test-consumers.mjs",
     "test:coverage": "vitest run --coverage && node --test tests/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "check:pack": "publint",
-    "validate": "pnpm run clean && pnpm run build && pnpm run typecheck && pnpm run test:coverage && pnpm run lint:spell && pnpm run check:pack",
-    "prepack": "pnpm run validate"
+    "validate": "pnpm run clean && pnpm run build && pnpm run typecheck && pnpm run test:coverage && pnpm run lint:spell && pnpm run check:pack"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
@@ -138,6 +161,21 @@
     "satori-html": "^0.3.2",
     "sharp": "^0.35.6",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@takumi-rs/core": "2.23.2",
+    "@takumi-rs/helpers": "2.23.2",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "publint": "^0.3.25",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "~6.0.3",
+    "unhead": "3.5.5",
+    "vite": "8.4.4",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@takumi-rs/core": "2.23.2",
@@ -155,50 +193,12 @@
       "optional": true
     }
   },
-  "devDependencies": {
-    "@takumi-rs/core": "2.23.2",
-    "@takumi-rs/helpers": "2.23.2",
-    "@types/node": "^22.20.8",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitest/coverage-v8": "^5.1.2",
-    "publint": "^0.3.25",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "typescript": "~6.0.3",
-    "unhead": "3.5.5",
-    "vite": "8.4.4",
-    "vitest": "^5.1.2"
-  },
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=22.18.0"
   },
-  "packageManager": "pnpm@12.29.0",
   "publishConfig": {
     "access": "public",
     "provenance": true
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/santi020k/og.git",
-    "directory": "packages/og"
-  },
-  "homepage": "https://og.santi020k.com",
-  "bugs": {
-    "url": "https://github.com/santi020k/og/issues"
-  },
-  "keywords": [
-    "open-graph",
-    "og-image",
-    "social-image",
-    "satori",
-    "sharp",
-    "astro",
-    "seo"
-  ],
-  "author": {
-    "name": "Santiago Molina",
-    "url": "https://santi020k.com"
-  },
-  "license": "MIT"
+  }
 }

@@ -41,7 +41,7 @@ catalogs:
 
     expect(await upgrade(workspace)).toEqual({
       changes: 1,
-      workspace: workspace.replace('og\': \'1.2.2\'', 'og\': \'2.0.0\'')
+      workspace: workspace.replace("og': '1.2.2'", "og': '2.0.0'")
     })
   })
 
@@ -94,20 +94,25 @@ catalog: *versions
 
     const { workspace } = await upgrade(source.replaceAll('\n', lineBreak))
 
-    expect(workspace).toBe(`versions: &versions
+    expect(workspace).toBe(
+      `versions: &versions
   '@santi020k/og': "2.0.0"
   other: 1.2.2
 catalog: *versions
-`.replaceAll('\n', lineBreak))
+`.replaceAll('\n', lineBreak)
+    )
   })
 })
 
 describe('workspace catalogs', () => {
   test('reads an unquoted version that YAML parses as a number', async () => {
-    await writeFile(path.join(root, 'pnpm-workspace.yaml'), `catalog:
+    await writeFile(
+      path.join(root, 'pnpm-workspace.yaml'),
+      `catalog:
   '@santi020k/og': 1.0 # Pinned
   other: 1.0
-`)
+`
+    )
 
     const { changes } = await upgradeProject({ root, version: '2.0.0' })
 
@@ -120,10 +125,12 @@ describe('workspace catalogs', () => {
   })
 
   test('keeps a numeric version as written for other entries that alias it', async () => {
-    expect(await upgrade(`catalog:
+    expect(
+      await upgrade(`catalog:
   '@santi020k/og': &old 1.0
   other: *old
-`)).toEqual({
+`)
+    ).toEqual({
       changes: 1,
       workspace: `catalog:
   '@santi020k/og': 2.0.0
@@ -192,15 +199,14 @@ describe('package.json formatting', () => {
     ['no final line break', '  ', '\n', ''],
     ['one line', '', '\n', '\n']
   ])('keeps %s', async (_, indent, lineBreak, end) => {
-    const format = (manifest: object) => (
-      `${JSON.stringify(manifest, null, indent).replaceAll('\n', lineBreak)}${end}`
-    )
+    const format = (manifest: object) => `${JSON.stringify(manifest, null, indent).replaceAll('\n', lineBreak)}${end}`
 
-    const project = (version: string) => format({
-      dependencies: { '@santi020k/og': version },
-      name: 'root',
-      workspaces: ['apps/*']
-    })
+    const project = (version: string) =>
+      format({
+        dependencies: { '@santi020k/og': version },
+        name: 'root',
+        workspaces: ['apps/*']
+      })
 
     const site = (version: string) => format({ name: 'site', devDependencies: { '@santi020k/og': version } })
     const member = path.join(root, 'apps', 'site', 'package.json')

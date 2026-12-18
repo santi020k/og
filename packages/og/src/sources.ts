@@ -5,7 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { OgSourceCollection } from './types.js'
 
 const globPattern = /[*?[\]{}]/u
-const importPattern = /(?:\bimport\s*(?:[^'"()]*?\sfrom\s*)?\(?|\bexport\s+[^'"()]*?\sfrom\s*|\brequire\s*\()\s*['"]([^'"]+)['"]/gu
+const importPattern =
+  /(?:\bimport\s*(?:[^'"()]*?\sfrom\s*)?\(?|\bexport\s+[^'"()]*?\sfrom\s*|\brequire\s*\()\s*['"]([^'"]+)['"]/gu
 const filePattern = /(?:\breadFile(?:Sync)?\s*\(|\bnew\s+URL\s*\()\s*['"]([^'"]+)['"]/gu
 
 /** Traced paths can name a directory, such as a base URL for other assets. Only files have content to hash. */
@@ -20,9 +21,7 @@ const isFile = async (filePath: string): Promise<boolean> => {
   }
 }
 
-const collectPatterns = async (
-  collection: OgSourceCollection | undefined
-): Promise<readonly string[]> => {
+const collectPatterns = async (collection: OgSourceCollection | undefined): Promise<readonly string[]> => {
   if (!collection) return []
 
   return typeof collection === 'function' ? collection() : collection

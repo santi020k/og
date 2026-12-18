@@ -18,7 +18,12 @@ const artwork = (color: string) => `<svg xmlns="http://www.w3.org/2000/svg" view
   <circle cx="5" cy="5" r="5" fill="${color}"/></svg>`
 
 const files = [
-  'apple-touch-icon.png', 'favicon.ico', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'
+  'apple-touch-icon.png',
+  'favicon.ico',
+  'favicon.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png'
 ]
 
 const labels = (...names: string[]) => names.map(name => `@icons:${name}`)
@@ -35,7 +40,11 @@ const config = (icons?: Partial<OgIconsConfig>, options: Partial<OgConfig<string
 const read = (name: string) => readFile(path.join(root, 'public', name))
 
 const pixel = async (name: string, left: number, top: number) => [
-  ...await sharp(await read(name)).ensureAlpha().extract({ height: 1, left, top, width: 1 }).raw().toBuffer()
+  ...(await sharp(await read(name))
+    .ensureAlpha()
+    .extract({ height: 1, left, top, width: 1 })
+    .raw()
+    .toBuffer())
 ]
 
 beforeEach(async () => {
@@ -56,7 +65,12 @@ describe('icon generation', () => {
 
     expect(readIcoSizes(await read('favicon.ico'))).toEqual(['16x16', '32x32', '48x48'])
 
-    for (const [name, size] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512], ['icon-maskable-512.png', 512]] as const) {
+    for (const [name, size] of [
+      ['apple-touch-icon.png', 180],
+      ['icon-192.png', 192],
+      ['icon-512.png', 512],
+      ['icon-maskable-512.png', 512]
+    ] as const) {
       expect(await sharp(await read(name)).metadata()).toMatchObject({ format: 'png', height: size, width: size })
     }
 
@@ -110,7 +124,9 @@ describe('icon generation', () => {
     await generate(config())
 
     // Optimizers drop text chunks from PNG files.
-    const optimized = await sharp(await read('icon-192.png')).png().toBuffer()
+    const optimized = await sharp(await read('icon-192.png'))
+      .png()
+      .toBuffer()
 
     await writeFile(path.join(root, 'public/icon-192.png'), optimized)
 
@@ -156,8 +172,11 @@ describe('icon generation', () => {
     const site = defineSite({ icons: true, manifest: true, siteUrl: 'https://example.com', themeColor: '#123456' })
     const head = site.html({ description: 'Example', pathname: '/', title: 'Example' })
 
-    await writeFile(path.join(root, 'public/index.html'), `<html lang="en"><head><meta charset="utf-8">
-      <meta name="viewport" content="width=device-width">${head}</head></html>`)
+    await writeFile(
+      path.join(root, 'public/index.html'),
+      `<html lang="en"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width">${head}</head></html>`
+    )
 
     const options = { directory: 'public', root, siteUrl: 'https://example.com' }
     const rule = createBrowserMetadataAuditRule({ requireInstallable: true })
@@ -167,7 +186,11 @@ describe('icon generation', () => {
     expect(issues).toEqual(baseline)
 
     expect(JSON.parse((await read('site.webmanifest')).toString())).toMatchObject({
-      background_color: '#ffffff', name: 'Example', short_name: 'Ex', start_url: '.', theme_color: '#123456'
+      background_color: '#ffffff',
+      name: 'Example',
+      short_name: 'Ex',
+      start_url: '.',
+      theme_color: '#123456'
     })
   })
 
@@ -178,7 +201,9 @@ describe('icon generation', () => {
 
     await expect(generate(config({ background: 'var(--brand)' }))).rejects.toThrow('icons.background')
 
-    await expect(generate(config({ background: 'oklch(0.6 0.1 200)' }))).rejects.toThrow('icons.background must be a hex')
+    await expect(generate(config({ background: 'oklch(0.6 0.1 200)' }))).rejects.toThrow(
+      'icons.background must be a hex'
+    )
 
     for (const background of ['transparent', 'rgba(0, 0, 255, 0.5)', '#00f8']) {
       await expect(generate(config({ background }))).rejects.toThrow('icons.background must be opaque')
@@ -188,14 +213,19 @@ describe('icon generation', () => {
 
     await expect(generate(config({ outputDirectory: '../outside' }))).rejects.toThrow('must stay inside')
 
-    await expect(generate(config({}, { outputDirectories: { '@icons': 'other' } }))).rejects.toThrow('Invalid OG output directory name')
+    await expect(generate(config({}, { outputDirectories: { '@icons': 'other' } }))).rejects.toThrow(
+      'Invalid OG output directory name'
+    )
 
-    await expect(generate(config({}, { cards: [{ data: '', output: 'icon-192.png' }], outputDirectory: 'public' })))
-      .rejects.toThrow('Duplicate OG output')
+    await expect(
+      generate(config({}, { cards: [{ data: '', output: 'icon-192.png' }], outputDirectory: 'public' }))
+    ).rejects.toThrow('Duplicate OG output')
   })
 
   test('compares cards without trying to decode icons', async () => {
-    expect(await compare(config({}, { cards: [{ data: '', output: 'card.svg' }] }))).toMatchObject([{ output: 'card.svg' }])
+    expect(await compare(config({}, { cards: [{ data: '', output: 'card.svg' }] }))).toMatchObject([
+      { output: 'card.svg' }
+    ])
   })
 
   test('stores 256 pixel ICO images as zero', () => {

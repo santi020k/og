@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it as test } from 'vitest'
 
 import {
   createMetaTags,
@@ -43,7 +43,7 @@ const article = definePageMetadata({
 })
 
 describe('portable metadata', () => {
-  it('resolves canonical and image URLs with safe defaults', () => {
+  test('resolves canonical and image URLs with safe defaults', () => {
     const metadata = resolvePageMetadata(article, site)
 
     expect(metadata).toMatchObject({
@@ -74,7 +74,7 @@ describe('portable metadata', () => {
     })
   })
 
-  it('creates complete Open Graph, article, and X metadata descriptors', () => {
+  test('creates complete Open Graph, article, and X metadata descriptors', () => {
     const tags = createMetaTags(article, site)
 
     expect(tags).toContainEqual({
@@ -94,7 +94,7 @@ describe('portable metadata', () => {
     expect(tags).toContainEqual({ content: 'es_ES', property: 'og:locale:alternate', tag: 'meta' })
   })
 
-  it('separates document and manifest text from social tags and default card data', () => {
+  test('separates document and manifest text from social tags and default card data', () => {
     const page = {
       ...article,
       socialDescription: 'Social summary',
@@ -126,14 +126,16 @@ describe('portable metadata', () => {
       route: { description: article.description, title: article.title }
     })
 
-    expect(toNextMetadata({ ...article, socialDescription: 'Short' }, site).twitter.title).toBe('Portable metadata — Example')
+    expect(toNextMetadata({ ...article, socialDescription: 'Short' }, site).twitter.title).toBe(
+      'Portable metadata — Example'
+    )
 
     expect(() => definePageMetadata({ ...article, socialTitle: ' ' })).toThrow('socialTitle')
 
     expect(() => definePageMetadata({ ...article, socialDescription: '' })).toThrow('socialDescription')
   })
 
-  it('renders escaped HTML for framework-free templates', () => {
+  test('renders escaped HTML for framework-free templates', () => {
     const page = definePageMetadata({
       description: 'Design & build <safely>',
       image: { alt: 'A "safe" card', output: 'safe.png' },
@@ -141,9 +143,11 @@ describe('portable metadata', () => {
       title: 'Docs <Guide>'
     })
 
-    const html = renderMetaTags(createMetaTags(page, {
-      siteUrl: 'https://example.com'
-    }))
+    const html = renderMetaTags(
+      createMetaTags(page, {
+        siteUrl: 'https://example.com'
+      })
+    )
 
     expect(html).toContain('<title>Docs &lt;Guide&gt;</title>')
 
@@ -152,7 +156,7 @@ describe('portable metadata', () => {
     expect(html).toContain('content="A &quot;safe&quot; card"')
   })
 
-  it('creates a card from the same definition with explicit renderer mapping', () => {
+  test('creates a card from the same definition with explicit renderer mapping', () => {
     const card = createPageCard(article, {
       data: page => ({
         badge: 'Guide',
@@ -182,18 +186,20 @@ describe('portable metadata', () => {
       width: 1200
     })
 
-    expect(createPageCard({
-      description: 'Home description',
-      pathname: '/',
-      title: 'Home'
-    })).toEqual({
+    expect(
+      createPageCard({
+        description: 'Home description',
+        pathname: '/',
+        title: 'Home'
+      })
+    ).toEqual({
       data: { description: 'Home description', title: 'Home' },
       output: 'index.webp',
       route: { description: 'Home description', pathname: '/', title: 'Home' }
     })
   })
 
-  it('converts the shared definition to Next.js Metadata API fields', () => {
+  test('converts the shared definition to Next.js Metadata API fields', () => {
     const metadata = toNextMetadata(article, site)
 
     expect(metadata.metadataBase).toEqual(new URL('https://example.com/base/'))
@@ -204,13 +210,15 @@ describe('portable metadata', () => {
 
     expect(metadata.openGraph).toMatchObject({
       authors: ['Ada Lovelace'],
-      images: [{
-        alt: article.image.alt,
-        height: 630,
-        type: 'image/webp',
-        url: 'https://example.com/social/articles/portable.webp',
-        width: 1200
-      }],
+      images: [
+        {
+          alt: article.image.alt,
+          height: 630,
+          type: 'image/webp',
+          url: 'https://example.com/social/articles/portable.webp',
+          width: 1200
+        }
+      ],
       publishedTime: '2026-08-20T14:00:00.000Z',
       type: 'article'
     })
@@ -230,7 +238,7 @@ describe('portable metadata', () => {
     })
   })
 
-  it('links generated icons, a manifest and browser colors in HTML and Next.js', () => {
+  test('links generated icons, a manifest and browser colors in HTML and Next.js', () => {
     const options: SiteMetadataOptions = {
       colorScheme: 'light dark',
       icons: { publicPath: '/base/' },
@@ -250,7 +258,8 @@ describe('portable metadata', () => {
       '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
       '<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">',
       '<meta name="color-scheme" content="light dark">'
-    ]) expect(html).toContain(tag)
+    ])
+      expect(html).toContain(tag)
 
     expect(metadata.icons).toEqual({
       apple: [{ sizes: '180x180', url: '/base/apple-touch-icon.png' }],
@@ -271,9 +280,11 @@ describe('portable metadata', () => {
     })
   })
 
-  it('accepts custom icons, adds nothing by default and rejects invalid values', () => {
-    const tags = (options: Partial<SiteMetadataOptions>) => createMetaTags(article, { ...site, ...options })
-      .flatMap(tag => tag.tag === 'link' && tag.rel !== 'canonical' ? [tag.href] : [])
+  test('accepts custom icons, adds nothing by default and rejects invalid values', () => {
+    const tags = (options: Partial<SiteMetadataOptions>) =>
+      createMetaTags(article, { ...site, ...options }).flatMap(tag =>
+        tag.tag === 'link' && tag.rel !== 'canonical' ? [tag.href] : []
+      )
 
     expect(tags({})).toEqual([])
 
@@ -281,7 +292,10 @@ describe('portable metadata', () => {
 
     expect(tags({ icons: { publicPath: 'https://cdn.example/app/' } })[0]).toBe('https://cdn.example/app/favicon.ico')
 
-    expect(tags({ icons: { icon: [{ href: '/logo.svg' }] }, manifest: '/app.json' })).toEqual(['/logo.svg', '/app.json'])
+    expect(tags({ icons: { icon: [{ href: '/logo.svg' }] }, manifest: '/app.json' })).toEqual([
+      '/logo.svg',
+      '/app.json'
+    ])
 
     expect(() => tags({ icons: { apple: [{ href: ' ' }] } })).toThrow('href')
 
@@ -290,49 +304,70 @@ describe('portable metadata', () => {
     expect(toNextViewport(site)).toEqual({})
   })
 
-  it('uses summary cards without images and honors robots overrides', () => {
-    const metadata = resolvePageMetadata({
-      description: 'Private page',
-      pathname: '/private',
-      robots: { follow: false, index: false },
-      title: 'Private'
-    }, { siteUrl: 'http://localhost:3000' })
+  test('uses summary cards without images and honors robots overrides', () => {
+    const metadata = resolvePageMetadata(
+      {
+        description: 'Private page',
+        pathname: '/private',
+        robots: { follow: false, index: false },
+        title: 'Private'
+      },
+      { siteUrl: 'http://localhost:3000' }
+    )
 
     expect(metadata.twitter.card).toBe('summary')
 
     expect(metadata.robots).toMatchObject({ follow: false, index: false })
 
-    expect(createMetaTags({
-      description: 'Private page',
-      image: { alt: 'Preview', url: 'http://localhost:3000/preview.png' },
-      pathname: '/private',
-      title: 'Private'
-    }, { siteUrl: 'http://localhost:3000' })).not.toContainEqual(expect.objectContaining({
-      property: 'og:image:secure_url'
-    }))
+    expect(
+      createMetaTags(
+        {
+          description: 'Private page',
+          image: { alt: 'Preview', url: 'http://localhost:3000/preview.png' },
+          pathname: '/private',
+          title: 'Private'
+        },
+        { siteUrl: 'http://localhost:3000' }
+      )
+    ).not.toContainEqual(
+      expect.objectContaining({
+        property: 'og:image:secure_url'
+      })
+    )
   })
 
-  it.each([
+  test.each([
     [{ description: '', pathname: '/', title: 'Title' }, site, 'description must not be empty'],
     [{ description: 'Description', pathname: '/', title: '' }, site, 'title must not be empty'],
-    [{ description: 'Description', pathname: '/', title: 'Title' }, {
-      siteUrl: 'file:///tmp/site'
-    }, 'siteUrl must be an http or https URL'],
-    [{ description: 'Description', image: { alt: 'Card', width: 0 }, pathname: '/', title: 'Title' }, {
-      siteUrl: 'https://example.com'
-    }, 'image.width must be a positive integer'],
-    [{
-      article: {},
-      description: 'Description',
-      pathname: '/',
-      title: 'Title',
-      type: 'website'
-    }, site, 'article metadata requires the Open Graph article type']
-  ] satisfies readonly [PageMetadata, SiteMetadataOptions, string][])('rejects invalid metadata %#', (
-    page,
-    options,
-    message
-  ) => {
-    expect(() => resolvePageMetadata(page, options)).toThrow(message)
-  })
+    [
+      { description: 'Description', pathname: '/', title: 'Title' },
+      {
+        siteUrl: 'file:///tmp/site'
+      },
+      'siteUrl must be an http or https URL'
+    ],
+    [
+      { description: 'Description', image: { alt: 'Card', width: 0 }, pathname: '/', title: 'Title' },
+      {
+        siteUrl: 'https://example.com'
+      },
+      'image.width must be a positive integer'
+    ],
+    [
+      {
+        article: {},
+        description: 'Description',
+        pathname: '/',
+        title: 'Title',
+        type: 'website'
+      },
+      site,
+      'article metadata requires the Open Graph article type'
+    ]
+  ] satisfies readonly [PageMetadata, SiteMetadataOptions, string][])(
+    'rejects invalid metadata %#',
+    (page, options, message) => {
+      expect(() => resolvePageMetadata(page, options)).toThrow(message)
+    }
+  )
 })

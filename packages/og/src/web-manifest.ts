@@ -90,7 +90,11 @@ export const webManifestProblems = (
   const gaps = requireInstallable ? installabilityGaps(manifest) : []
 
   if (gaps.length) {
-    problems.push({ code: 'web-manifest-not-installable', error: false, message: `The web app manifest needs ${gaps.join(', ')}.` })
+    problems.push({
+      code: 'web-manifest-not-installable',
+      error: false,
+      message: `The web app manifest needs ${gaps.join(', ')}.`
+    })
   }
 
   if (webManifestIcons(manifest).includes(undefined)) {

@@ -14,13 +14,7 @@ import { generate } from './generate.js'
 import { inspectSite, inspectUrl, type SiteInspection, type UrlInspection } from './inspect.js'
 import { type PresetThemeName, presetThemes } from './preset-themes.js'
 import { type PresetVariant, presetVariants } from './preset-types.js'
-import {
-  auditProject,
-  CONFIG_NAMES,
-  findConfig,
-  loadConfig,
-  type ProjectAuditOptions
-} from './project.js'
+import { auditProject, CONFIG_NAMES, findConfig, loadConfig, type ProjectAuditOptions } from './project.js'
 import { createMigrationReport } from './report.js'
 import { upgradeProject } from './upgrade.js'
 import { GENERATOR_VERSION } from './version.js'
@@ -91,15 +85,15 @@ const parseConcurrency = (value: string | undefined): number | 'auto' | undefine
 
 /** Example data for presets that draw more than a title and description. */
 const starterFields: Partial<Record<PresetVariant, string>> = {
-  bento: '      stats: [{ label: \'Pages\', value: \'128\' }, { label: \'Themes\', value: \'7\' }],\n',
-  chart: '      chart: [{ amount: 48, label: \'Before\' }, { amount: 12, label: \'After\' }],\n',
-  code: '      code: { content: \'pnpm add my-project\', filename: \'Terminal\' },\n',
-  compare: '      compare: { after: { label: \'After\', value: \'12 s\' }, before: { label: \'Before\', value: \'48 s\' } },\n',
-  event: '      event: { day: \'24\', location: \'Online\', month: \'Oct\', time: \'18:00 UTC\' },\n',
-  profile: '      author: { name: \'Your name\' },\n',
-  quote: '      author: { name: \'Your name\', role: \'Maintainer\' },\n',
-  release: '      release: { changes: [{ kind: \'Added\', text: \'Social cards\' }], version: \'1.0\' },\n',
-  stats: '      stats: [{ label: \'Pages\', value: \'128\' }, { label: \'Cached\', value: \'99%\' }],\n'
+  bento: "      stats: [{ label: 'Pages', value: '128' }, { label: 'Themes', value: '7' }],\n",
+  chart: "      chart: [{ amount: 48, label: 'Before' }, { amount: 12, label: 'After' }],\n",
+  code: "      code: { content: 'pnpm add my-project', filename: 'Terminal' },\n",
+  compare: "      compare: { after: { label: 'After', value: '12 s' }, before: { label: 'Before', value: '48 s' } },\n",
+  event: "      event: { day: '24', location: 'Online', month: 'Oct', time: '18:00 UTC' },\n",
+  profile: "      author: { name: 'Your name' },\n",
+  quote: "      author: { name: 'Your name', role: 'Maintainer' },\n",
+  release: "      release: { changes: [{ kind: 'Added', text: 'Social cards' }], version: '1.0' },\n",
+  stats: "      stats: [{ label: 'Pages', value: '128' }, { label: 'Cached', value: '99%' }],\n"
 }
 
 const initialConfig = (variant: PresetVariant, theme: PresetThemeName): string => `\
@@ -129,9 +123,7 @@ export default definePresetConfig({
 })
 `
 
-const isPreset = (value: string): value is PresetVariant => (
-  presetVariants.some(variant => variant === value)
-)
+const isPreset = (value: string): value is PresetVariant => presetVariants.some(variant => variant === value)
 
 const isTheme = (value: string): value is PresetThemeName => Object.hasOwn(presetThemes, value)
 
@@ -175,10 +167,7 @@ const reportCheck = (stale: readonly string[], total: number): void => {
   process.stdout.write(`All ${total} OG image(s) are current.\n`)
 }
 
-const executeGeneration = async (
-  command: string,
-  commandOptions: GenerationCommandOptions
-): Promise<void> => {
+const executeGeneration = async (command: string, commandOptions: GenerationCommandOptions): Promise<void> => {
   const configPath = await findConfig(commandOptions.config)
   const configContents = await readFile(configPath, 'utf8')
   const loaded = await loadConfig(configPath)
@@ -197,11 +186,13 @@ const executeGeneration = async (
       ...(concurrency === undefined ? {} : { concurrency })
     })
 
-    const exceedsThreshold = threshold !== undefined && comparisons.some(comparison => (
-      comparison.status !== 'identical' && (
-        comparison.pixelDifference === undefined || comparison.pixelDifference.ratio > threshold
+    const exceedsThreshold =
+      threshold !== undefined &&
+      comparisons.some(
+        comparison =>
+          comparison.status !== 'identical' &&
+          (comparison.pixelDifference === undefined || comparison.pixelDifference.ratio > threshold)
       )
-    ))
 
     if (commandOptions.json) {
       process.stdout.write(`${JSON.stringify({ command, comparisons, version: VERSION }, null, 2)}\n`)
@@ -215,9 +206,9 @@ const executeGeneration = async (
       const actual = `${comparison.actual.width ?? '?'}x${comparison.actual.height ?? '?'} ${comparison.actual.format ?? 'unknown'} ${comparison.actual.bytes} B`
       const expected = comparison.expected ? `, previous ${comparison.expected.bytes} B` : ''
 
-      const pixels = comparison.pixelDifference ?
-        `, pixels ${comparison.pixelDifference.different}/${comparison.pixelDifference.total} (${(comparison.pixelDifference.ratio * 100).toFixed(4)}%)` :
-        ''
+      const pixels = comparison.pixelDifference
+        ? `, pixels ${comparison.pixelDifference.different}/${comparison.pixelDifference.total} (${(comparison.pixelDifference.ratio * 100).toFixed(4)}%)`
+        : ''
 
       process.stdout.write(`  ${comparison.status.padEnd(9)} ${comparison.output}: ${actual}${expected}${pixels}\n`)
     }
@@ -233,13 +224,13 @@ const executeGeneration = async (
     configFingerprint: configContents,
     ...(concurrency === undefined ? {} : { concurrency }),
     ...(commandOptions.force === undefined ? {} : { force: commandOptions.force }),
-    ...(commandOptions.silent || commandOptions.json ?
-      {} :
-      {
-        onEvent: event => {
-          process.stdout.write(`  ${event.type.padEnd(5)} ${event.output}\n`)
-        }
-      })
+    ...(commandOptions.silent || commandOptions.json
+      ? {}
+      : {
+          onEvent: event => {
+            process.stdout.write(`  ${event.type.padEnd(5)} ${event.output}\n`)
+          }
+        })
   })
 
   if (command === 'check') {
@@ -261,7 +252,7 @@ const executeGeneration = async (
   } else {
     process.stdout.write(
       `Generated ${result.generated.length}, skipped ${result.skipped.length}, cleaned ${result.cleaned.length} ` +
-      `in ${Math.round(result.elapsedMilliseconds)}ms (generator ${result.version}${result.cacheKey ? `, ${result.cacheKey}` : ''}).\n`
+        `in ${Math.round(result.elapsedMilliseconds)}ms (generator ${result.version}${result.cacheKey ? `, ${result.cacheKey}` : ''}).\n`
     )
   }
 }
@@ -282,7 +273,7 @@ const executeMigrationReport = async (requestedConfig: string | undefined, json:
 
   process.stdout.write(`  ${report.logicalCards} logical card(s), ${report.physicalOutputs} physical output(s)\n`)
 
-  const renderer = report.customRenderer ? 'custom renderer' : report.cacheKey ?? 'preset renderer'
+  const renderer = report.customRenderer ? 'custom renderer' : (report.cacheKey ?? 'preset renderer')
 
   process.stdout.write(`  ${report.configLines} config line(s), ${renderer}\n`)
 
@@ -313,10 +304,12 @@ const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], jso
   if (!result.dryRun) process.stdout.write(`Run ${result.packageManager} install to refresh the lockfile.\n`)
 }
 
-const executeAudit = async (options: ProjectAuditOptions & {
-  json: boolean
-  sarif: boolean
-}): Promise<void> => {
+const executeAudit = async (
+  options: ProjectAuditOptions & {
+    json: boolean
+    sarif: boolean
+  }
+): Promise<void> => {
   if (options.json && options.sarif) throw new Error('Use either --json or --sarif, not both.')
 
   const { maxImageBytes } = options
@@ -342,7 +335,9 @@ const executeAudit = async (options: ProjectAuditOptions & {
       process.stdout.write('Root causes:\n')
 
       for (const summary of summaries) {
-        process.stdout.write(`  ${summary.severity.padEnd(7)} [${summary.code}] ${summary.count} finding(s) across ${summary.routes.length} route(s)\n`)
+        process.stdout.write(
+          `  ${summary.severity.padEnd(7)} [${summary.code}] ${summary.count} finding(s) across ${summary.routes.length} route(s)\n`
+        )
       }
     }
 
@@ -354,19 +349,26 @@ const executeAudit = async (options: ProjectAuditOptions & {
   if (!result.passed) process.exitCode = 1
 }
 
-const escapeHtml = (value: string): string => value
-  .replaceAll('&', '&amp;')
-  .replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;')
-  .replaceAll('"', '&quot;')
-  .replaceAll('\'', '&#39;')
+const escapeHtml = (value: string): string =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 
 const inspectionReportHtml = (result: UrlInspection): string => {
-  const checks = result.checks.map(item => `<li class="${item.status}">
+  const checks = result.checks
+    .map(
+      item => `<li class="${item.status}">
     <span>${escapeHtml(item.status)}</span><div><strong>${escapeHtml(item.label)}</strong><p>${escapeHtml(item.message)}</p></div>
-  </li>`).join('')
+  </li>`
+    )
+    .join('')
 
-  const image = result.image ? `<img src="${escapeHtml(result.image.url)}" alt="${escapeHtml(result.metadata.openGraph['og:image:alt'] ?? 'Inspected social image')}" referrerpolicy="no-referrer">` : ''
+  const image = result.image
+    ? `<img src="${escapeHtml(result.image.url)}" alt="${escapeHtml(result.metadata.openGraph['og:image:alt'] ?? 'Inspected social image')}" referrerpolicy="no-referrer">`
+    : ''
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Metadata inspection — ${escapeHtml(result.finalUrl)}</title><style>
@@ -402,12 +404,15 @@ const serveInspectionReport = async (result: UrlInspection): Promise<void> => {
       return
     }
 
-    response.writeHead(200, {
-      'cache-control': 'no-store',
-      'content-security-policy': 'default-src \'none\'; img-src http: https:; style-src \'unsafe-inline\'; base-uri \'none\'; frame-ancestors \'none\'',
-      'content-type': 'text/html; charset=utf-8',
-      'referrer-policy': 'no-referrer'
-    }).end(html)
+    response
+      .writeHead(200, {
+        'cache-control': 'no-store',
+        'content-security-policy':
+          "default-src 'none'; img-src http: https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        'content-type': 'text/html; charset=utf-8',
+        'referrer-policy': 'no-referrer'
+      })
+      .end(html)
   })
 
   await new Promise<void>((resolve, reject) => {
@@ -436,7 +441,7 @@ const reportInspection = (result: UrlInspection): void => {
 
   process.stdout.write(
     `Score ${result.score}/100: ${result.summary.pass} passed, ${result.summary.warning} warning(s), ${result.summary.error} error(s) ` +
-    `in ${result.elapsedMilliseconds}ms.\n`
+      `in ${result.elapsedMilliseconds}ms.\n`
   )
 }
 
@@ -459,13 +464,13 @@ const reportSiteInspection = (result: SiteInspection): void => {
 
   process.stdout.write(
     `Inspected ${result.pages.length} page(s), lowest score ${result.score}/100: ` +
-    `${result.summary.warning} warning(s), ${result.summary.error} error(s).\n`
+      `${result.summary.warning} warning(s), ${result.summary.error} error(s).\n`
   )
 }
 
 const executeInspect = async (
   urls: readonly string[],
-  options: { failOnWarnings: boolean, json: boolean, limit: string | undefined, open: boolean, sitemap: boolean }
+  options: { failOnWarnings: boolean; json: boolean; limit: string | undefined; open: boolean; sitemap: boolean }
 ): Promise<void> => {
   const { failOnWarnings, json, open } = options
   const [url] = urls
@@ -509,27 +514,27 @@ const reportBuildDiff = (diff: BuildDiff): void => {
   for (const change of diff.changes) {
     const values = [change.before && `was ${change.before}`, change.after && `now ${change.after}`].filter(Boolean)
 
-    const detail = values.length && change.field !== 'schemaTypes' && change.field !== 'alternates' ?
-      ` (${values.join(', ')})` :
-      ''
+    const detail =
+      values.length && change.field !== 'schemaTypes' && change.field !== 'alternates' ? ` (${values.join(', ')})` : ''
 
     process.stdout.write(`${change.severity.padEnd(7)} ${change.route}  ${change.message}${detail}\n`)
   }
 
   process.stdout.write(
     `Compared ${String(diff.pages.base)} and ${String(diff.pages.head)} page(s): ${String(error)} error(s), ` +
-    `${String(warning)} warning(s), ${String(info)} other change(s). ` +
-    `${String(diff.added.length)} added, ${String(diff.removed.length)} removed.\n`
+      `${String(warning)} warning(s), ${String(info)} other change(s). ` +
+      `${String(diff.added.length)} added, ${String(diff.removed.length)} removed.\n`
   )
 }
 
 const executeDiff = async (
   directories: readonly string[],
-  options: { exclude: readonly string[], failOnWarnings: boolean, json: boolean, markdown: boolean }
+  options: { exclude: readonly string[]; failOnWarnings: boolean; json: boolean; markdown: boolean }
 ): Promise<void> => {
   const [base, head, extra] = directories
 
-  if (!base || !head || extra) throw new Error('The diff command compares two build directories: santi-og diff <base> <head>.')
+  if (!base || !head || extra)
+    throw new Error('The diff command compares two build directories: santi-og diff <base> <head>.')
 
   if (options.json && options.markdown) throw new Error('Use either --json or --markdown, not both.')
 
@@ -612,7 +617,8 @@ const run = async (): Promise<void> => {
   }
 
   for (const option of ['preset', 'theme'] as const) {
-    if (parsed.values[option] !== undefined && command !== 'init') throw new Error(`--${option} requires the init command.`)
+    if (parsed.values[option] !== undefined && command !== 'init')
+      throw new Error(`--${option} requires the init command.`)
   }
 
   if (failOnWarnings && !['audit', 'diff', 'inspect'].includes(command)) {
@@ -638,7 +644,9 @@ const run = async (): Promise<void> => {
       launch: parsed.values.launch ?? false,
       llms: parsed.values.llms ?? false,
       manifest: parsed.values.manifest,
-      ...(parsed.values['max-image-bytes'] === undefined ? {} : { maxImageBytes: Number(parsed.values['max-image-bytes']) }),
+      ...(parsed.values['max-image-bytes'] === undefined
+        ? {}
+        : { maxImageBytes: Number(parsed.values['max-image-bytes']) }),
       requireUniqueImages: parsed.values['unique-images'] ?? false,
       root: parsed.values.root,
       sarif: parsed.values.sarif ?? false,
@@ -681,12 +689,15 @@ const run = async (): Promise<void> => {
   }
 
   if (command === 'upgrade') {
-    await executeUpgrade({
-      allowNewRelease: parsed.values['allow-new-release'] ?? false,
-      dryRun: parsed.values['dry-run'] ?? false,
-      ...(parsed.values.root ? { root: parsed.values.root } : {}),
-      version: parsed.values.to ?? VERSION
-    }, parsed.values.json ?? false)
+    await executeUpgrade(
+      {
+        allowNewRelease: parsed.values['allow-new-release'] ?? false,
+        dryRun: parsed.values['dry-run'] ?? false,
+        ...(parsed.values.root ? { root: parsed.values.root } : {}),
+        version: parsed.values.to ?? VERSION
+      },
+      parsed.values.json ?? false
+    )
 
     return
   }

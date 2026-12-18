@@ -12,20 +12,38 @@ const semver = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u
  * person, because a published version or tag is never replaced.
  */
 export const planRelease = ({ version, sha, published, gitHead, tagged }) => {
-  if (typeof version !== 'string' || !semver.test(version)) throw new Error(`Package version ${String(version)} is not valid SemVer.`)
+  if (typeof version !== 'string' || !semver.test(version))
+    throw new Error(`Package version ${String(version)} is not valid SemVer.`)
 
   const prerelease = version.includes('-')
   const plan = { version, prerelease, distTag: prerelease ? 'next' : 'latest' }
 
   if (!published) {
-    if (tagged) throw new Error(`Tag v${version} exists, but npm has no ${packageName}@${version}. Check the tag before releasing this version.`)
+    if (tagged)
+      throw new Error(
+        `Tag v${version} exists, but npm has no ${packageName}@${version}. Check the tag before releasing this version.`
+      )
 
-    return { ...plan, action: 'publish', notice: `Releasing ${packageName}@${version} from ${sha} under the ${plan.distTag} tag.` }
+    return {
+      ...plan,
+      action: 'publish',
+      notice: `Releasing ${packageName}@${version} from ${sha} under the ${plan.distTag} tag.`
+    }
   }
 
-  if (tagged) return { ...plan, action: 'none', notice: `${packageName}@${version} is already released. Change the package version to release again.` }
+  if (tagged)
+    return {
+      ...plan,
+      action: 'none',
+      notice: `${packageName}@${version} is already released. Change the package version to release again.`
+    }
 
-  if (gitHead === sha) return { ...plan, action: 'finish', notice: `${packageName}@${version} was published from ${sha} but has no tag yet. Finishing its release.` }
+  if (gitHead === sha)
+    return {
+      ...plan,
+      action: 'finish',
+      notice: `${packageName}@${version} was published from ${sha} but has no tag yet. Finishing its release.`
+    }
 
   return {
     ...plan,
@@ -35,7 +53,9 @@ export const planRelease = ({ version, sha, published, gitHead, tagged }) => {
 }
 
 export const readPublishedVersion = async ({ version, request = fetch }) => {
-  const response = await request(`${registryUrl}/${encodeURIComponent(version)}`, { headers: { accept: 'application/json' } })
+  const response = await request(`${registryUrl}/${encodeURIComponent(version)}`, {
+    headers: { accept: 'application/json' }
+  })
 
   if (response.status === 404) return { published: false, gitHead: null }
 
@@ -52,7 +72,11 @@ export const hasReleaseTag = async ({ repository, version, token, request = fetc
   const tag = `v${version}`
 
   const response = await request(`https://api.github.com/repos/${repository}/git/ref/tags/${encodeURIComponent(tag)}`, {
-    headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, 'x-github-api-version': '2022-11-28' }
+    headers: {
+      accept: 'application/vnd.github+json',
+      authorization: `Bearer ${token}`,
+      'x-github-api-version': '2022-11-28'
+    }
   })
 
   if (response.status === 404) return false
@@ -71,7 +95,8 @@ export const resolveReleasePlan = async ({ repository, sha, token, version, requ
     throw new Error('The release plan needs GITHUB_REPOSITORY, a full RELEASE_SHA and GITHUB_TOKEN.')
   }
 
-  if (typeof version !== 'string' || !semver.test(version)) throw new Error(`Package version ${String(version)} is not valid SemVer.`)
+  if (typeof version !== 'string' || !semver.test(version))
+    throw new Error(`Package version ${String(version)} is not valid SemVer.`)
 
   const [{ published, gitHead }, tagged] = await Promise.all([
     readPublishedVersion({ version, request }),
@@ -98,7 +123,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       prerelease: String(plan.prerelease)
     }
 
-    if (output) appendFileSync(output, Object.entries(outputs).map(([name, value]) => `${name}=${value}\n`).join(''))
+    if (output)
+      appendFileSync(
+        output,
+        Object.entries(outputs)
+          .map(([name, value]) => `${name}=${value}\n`)
+          .join('')
+      )
   } catch (error) {
     process.stdout.write(`::error::${error instanceof Error ? error.message : 'The release plan failed.'}\n`)
 

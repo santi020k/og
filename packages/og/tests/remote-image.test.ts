@@ -30,28 +30,40 @@ describe('bounded remote preset downloads', () => {
     let canceled = false
     let pulls = 0
 
-    const body = new ReadableStream<Uint8Array>({
-      cancel() {
-        canceled = true
-      },
-      pull(controller) {
-        pulls += 1
+    const body = new ReadableStream<Uint8Array>(
+      {
+        cancel() {
+          canceled = true
+        },
+        pull(controller) {
+          pulls += 1
 
-        controller.enqueue(new Uint8Array(4))
-      }
-    }, { highWaterMark: 0 })
+          controller.enqueue(new Uint8Array(4))
+        }
+      },
+      { highWaterMark: 0 }
+    )
 
     const headers = new Headers({ 'content-type': 'image/png' })
 
     if (length !== undefined) headers.set('content-length', length)
 
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(body, { headers }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(body, { headers })))
+    )
 
-    await expect(materializeRemoteImage({
-      sha256: '0'.repeat(64),
-      type: 'image/png',
-      url: 'https://images.example/card.png'
-    }, root, { maxBytes: 5 })).rejects.toThrow('exceeds 5 bytes')
+    await expect(
+      materializeRemoteImage(
+        {
+          sha256: '0'.repeat(64),
+          type: 'image/png',
+          url: 'https://images.example/card.png'
+        },
+        root,
+        { maxBytes: 5 }
+      )
+    ).rejects.toThrow('exceeds 5 bytes')
 
     expect(canceled).toBe(true)
 
@@ -67,22 +79,38 @@ describe('bounded remote preset downloads', () => {
     let canceled = false
     const pull = vi.fn()
 
-    const body = new ReadableStream<Uint8Array>({
-      cancel() {
-        canceled = true
+    const body = new ReadableStream<Uint8Array>(
+      {
+        cancel() {
+          canceled = true
+        },
+        pull
       },
-      pull
-    }, { highWaterMark: 0 })
+      { highWaterMark: 0 }
+    )
 
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(body, {
-      headers: { 'content-length': '100', 'content-type': 'image/png' }
-    }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(body, {
+            headers: { 'content-length': '100', 'content-type': 'image/png' }
+          })
+        )
+      )
+    )
 
-    await expect(materializeRemoteImage({
-      sha256: '0'.repeat(64),
-      type: 'image/png',
-      url: 'https://images.example/card.png'
-    }, root, { maxBytes: 5 })).rejects.toThrow('exceeds 5 bytes')
+    await expect(
+      materializeRemoteImage(
+        {
+          sha256: '0'.repeat(64),
+          type: 'image/png',
+          url: 'https://images.example/card.png'
+        },
+        root,
+        { maxBytes: 5 }
+      )
+    ).rejects.toThrow('exceeds 5 bytes')
 
     expect(canceled).toBe(true)
 
@@ -96,7 +124,8 @@ describe('bounded remote preset downloads', () => {
     const type = `image/${format}` as const
 
     const bytes = await sharp({ create: { background: '#000', channels: 3, height: 2, width: 2 } })
-      .toFormat(format).toBuffer()
+      .toFormat(format)
+      .toBuffer()
 
     const sha256 = createHash('sha256').update(bytes).digest('hex')
 
@@ -131,17 +160,28 @@ describe('bounded remote preset downloads', () => {
     const root = await createRoot()
 
     const bytes = await sharp({ create: { background: '#000', channels: 3, height: 2, width: 2 } })
-      .png().toBuffer()
+      .png()
+      .toBuffer()
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Uint8Array(bytes), {
-      headers: { 'content-type': 'image/avif' }
-    })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(new Uint8Array(bytes), {
+          headers: { 'content-type': 'image/avif' }
+        })
+      )
+    )
 
-    await expect(materializeRemoteImage({
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-      type: 'image/avif',
-      url: 'https://images.example/card.avif'
-    }, root)).rejects.toThrow('does not match png bytes')
+    await expect(
+      materializeRemoteImage(
+        {
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          type: 'image/avif',
+          url: 'https://images.example/card.avif'
+        },
+        root
+      )
+    ).rejects.toThrow('does not match png bytes')
 
     expect(await readdir(root)).toEqual([])
   })
@@ -149,19 +189,30 @@ describe('bounded remote preset downloads', () => {
   test('preserves stream errors and releases the reader without writing cache files', async () => {
     const root = await createRoot()
 
-    const body = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        controller.error(new Error('Response stream failed'))
-      }
-    }, { highWaterMark: 0 })
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          controller.error(new Error('Response stream failed'))
+        }
+      },
+      { highWaterMark: 0 }
+    )
 
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(body, { headers: { 'content-type': 'image/png' } }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(body, { headers: { 'content-type': 'image/png' } })))
+    )
 
-    await expect(materializeRemoteImage({
-      sha256: '0'.repeat(64),
-      type: 'image/png',
-      url: 'https://images.example/card.png'
-    }, root)).rejects.toThrow('Response stream failed')
+    await expect(
+      materializeRemoteImage(
+        {
+          sha256: '0'.repeat(64),
+          type: 'image/png',
+          url: 'https://images.example/card.png'
+        },
+        root
+      )
+    ).rejects.toThrow('Response stream failed')
 
     expect(body.locked).toBe(false)
 
@@ -192,9 +243,13 @@ test('downloads an image once when cards request it together, and retries after 
 
   expect(request).toHaveBeenCalledTimes(1)
 
-  request.mockImplementation(() => Promise.resolve(new Response(new Uint8Array(bytes), {
-    headers: { 'content-type': 'image/png' }
-  })))
+  request.mockImplementation(() =>
+    Promise.resolve(
+      new Response(new Uint8Array(bytes), {
+        headers: { 'content-type': 'image/png' }
+      })
+    )
+  )
 
   expect((await load()).map(result => result.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled'])
 

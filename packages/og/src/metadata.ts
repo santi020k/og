@@ -131,7 +131,7 @@ export interface ResolvedPageImageMetadata {
 }
 
 export interface ResolvedPageMetadata {
-  alternates: readonly Readonly<{ href: string, language: string }>[]
+  alternates: readonly Readonly<{ href: string; language: string }>[]
   alternateLocales: readonly string[]
   article?: PageArticleMetadata
   authors: readonly string[]
@@ -276,10 +276,7 @@ export const definePageMetadata = <T extends PageMetadata>(page: T): T => {
 }
 
 /** Resolve URLs, defaults, image details, and title composition for a page. */
-export const resolvePageMetadata = (
-  page: PageMetadata,
-  options: SiteMetadataOptions
-): ResolvedPageMetadata => {
+export const resolvePageMetadata = (page: PageMetadata, options: SiteMetadataOptions): ResolvedPageMetadata => {
   definePageMetadata(page)
 
   const siteUrl = httpUrl(options.siteUrl, undefined, 'siteUrl')
@@ -345,13 +342,14 @@ export const resolvePageMetadata = (
   }
 }
 
-const robotsContent = (robots: Required<PageRobotsMetadata>): string => [
-  robots.index ? 'index' : 'noindex',
-  robots.follow ? 'follow' : 'nofollow',
-  `max-image-preview:${robots.maxImagePreview}`,
-  `max-snippet:${robots.maxSnippet}`,
-  `max-video-preview:${robots.maxVideoPreview}`
-].join(', ')
+const robotsContent = (robots: Required<PageRobotsMetadata>): string =>
+  [
+    robots.index ? 'index' : 'noindex',
+    robots.follow ? 'follow' : 'nofollow',
+    `max-image-preview:${robots.maxImagePreview}`,
+    `max-snippet:${robots.maxSnippet}`,
+    `max-video-preview:${robots.maxVideoPreview}`
+  ].join(', ')
 
 const metaName = (name: string, content: string): MetadataMetaTag => ({ content, name, tag: 'meta' })
 const metaProperty = (property: string, content: string): MetadataMetaTag => ({ content, property, tag: 'meta' })
@@ -369,10 +367,7 @@ const browserTags = (options: SiteBrowserOptions): MetadataTag[] => {
 }
 
 /** Create stable, renderer-neutral descriptors for HTML metadata. */
-export const createMetaTags = (
-  page: PageMetadata,
-  options: SiteMetadataOptions
-): MetadataTag[] => {
+export const createMetaTags = (page: PageMetadata, options: SiteMetadataOptions): MetadataTag[] => {
   const metadata = resolvePageMetadata(page, options)
   const socialTitle = metadata.socialTitle ?? metadata.title
   const socialDescription = metadata.socialDescription ?? metadata.description
@@ -421,17 +416,15 @@ export const createMetaTags = (
 
   if (metadata.article) {
     if (metadata.article.publishedTime) {
-      tags.push(metaProperty(
-        'article:published_time',
-        isoDateString(metadata.article.publishedTime, 'article.publishedTime')
-      ))
+      tags.push(
+        metaProperty('article:published_time', isoDateString(metadata.article.publishedTime, 'article.publishedTime'))
+      )
     }
 
     if (metadata.article.modifiedTime) {
-      tags.push(metaProperty(
-        'article:modified_time',
-        isoDateString(metadata.article.modifiedTime, 'article.modifiedTime')
-      ))
+      tags.push(
+        metaProperty('article:modified_time', isoDateString(metadata.article.modifiedTime, 'article.modifiedTime'))
+      )
     }
 
     if (metadata.article.section) tags.push(metaProperty('article:section', metadata.article.section))
@@ -453,10 +446,7 @@ export const createMetaTags = (
   if (metadata.twitter.creator) tags.push(metaName('twitter:creator', metadata.twitter.creator))
 
   if (metadata.image) {
-    tags.push(
-      metaName('twitter:image', metadata.image.url),
-      metaName('twitter:image:alt', metadata.image.alt)
-    )
+    tags.push(metaName('twitter:image', metadata.image.url), metaName('twitter:image:alt', metadata.image.alt))
   }
 
   tags.push(...browserTags(options))
@@ -475,9 +465,9 @@ export function createPageCard<T>(
 ): OgCard<T | PageCardData> {
   definePageMetadata(page)
 
-  const data = options.data ?
-    options.data(page) :
-    { description: page.socialDescription ?? page.description, title: page.socialTitle ?? page.title }
+  const data = options.data
+    ? options.data(page)
+    : { description: page.socialDescription ?? page.description, title: page.socialTitle ?? page.title }
 
   const height = options.height ?? page.image?.height
   const width = options.width ?? page.image?.width

@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest'
 
-import { assertPublicInspectionUrl, inspectHtml, inspectSite, inspectUrl, scoreInspectionChecks } from '../src/inspect.js'
+import {
+  assertPublicInspectionUrl,
+  inspectHtml,
+  inspectSite,
+  inspectUrl,
+  scoreInspectionChecks
+} from '../src/inspect.js'
 
 const completeHtml = `<!doctype html><html lang="en"><head>
 <meta charset="utf-8">
@@ -59,11 +65,13 @@ const webpLosslessHeader = (): Uint8Array => {
 
 describe('metadata inspector', () => {
   test('scores passes fully, warnings partially, and errors without credit', () => {
-    expect(scoreInspectionChecks([
-      { code: 'pass', label: 'Pass', message: 'Passed.', status: 'pass' },
-      { code: 'warning', label: 'Warning', message: 'Warning.', status: 'warning' },
-      { code: 'error', label: 'Error', message: 'Failed.', status: 'error' }
-    ])).toBe(50)
+    expect(
+      scoreInspectionChecks([
+        { code: 'pass', label: 'Pass', message: 'Passed.', status: 'pass' },
+        { code: 'warning', label: 'Warning', message: 'Warning.', status: 'warning' },
+        { code: 'error', label: 'Error', message: 'Failed.', status: 'error' }
+      ])
+    ).toBe(50)
 
     expect(scoreInspectionChecks([])).toBe(0)
   })
@@ -80,8 +88,11 @@ describe('metadata inspector', () => {
 
   test('reads the actual head once and prefers the first image over fallback metadata', () => {
     const source = completeHtml
-      .replace('<head>', `<head><!-- <meta name="robots" content="noindex"> -->
-        <script>const example = '<meta property="og:url" content="bad"><h1>Fake</h1>'</script>`)
+      .replace(
+        '<head>',
+        `<head><!-- <meta name="robots" content="noindex"> -->
+        <script>const example = '<meta property="og:url" content="bad"><h1>Fake</h1>'</script>`
+      )
       .replace('<title>Portable metadata inspector</title>', '<title>Books &amp; tools &amp;lt;</title>')
       .replace('</head>', '<meta property="og:image" content="https://cdn.example/fallback.jpg"></head>')
       .replace('</body>', '<template><h1>Template</h1></template><svg><title>Icon</title></svg></body>')
@@ -110,15 +121,19 @@ describe('metadata inspector', () => {
 
     expect(checks.filter(item => codes.includes(item.code) && item.status === 'pass')).toHaveLength(codes.length)
 
-    expect(bare.checks.filter(item => item.status === 'warning').map(item => item.code)).toEqual(expect.arrayContaining(codes))
+    expect(bare.checks.filter(item => item.status === 'warning').map(item => item.code)).toEqual(
+      expect.arrayContaining(codes)
+    )
   })
 
   test('accepts the encoding from the response header', async () => {
     const inspect = async (contentType: string) => {
-      const fetcher: typeof fetch = () => Promise.resolve(new Response(
-        '<html lang="en"><head><title>Header</title></head></html>',
-        { headers: { 'content-type': contentType } }
-      ))
+      const fetcher: typeof fetch = () =>
+        Promise.resolve(
+          new Response('<html lang="en"><head><title>Header</title></head></html>', {
+            headers: { 'content-type': contentType }
+          })
+        )
 
       const { checks } = await inspectUrl('https://example.com/', { fetcher })
 
@@ -133,23 +148,38 @@ describe('metadata inspector', () => {
   test('flags indexing blocks, conflicting SEO tags and broken social values', () => {
     const source = completeHtml
       .replace('content="1200"', 'content="0"')
-      .replace('name="twitter:url" content="https://example.com/final"', 'name="twitter:url" content="https://example.com/"')
-      .replace('</head>', `<meta name="robots" content="noindex, follow">
+      .replace(
+        'name="twitter:url" content="https://example.com/final"',
+        'name="twitter:url" content="https://example.com/"'
+      )
+      .replace(
+        '</head>',
+        `<meta name="robots" content="noindex, follow">
         <meta name="description" content="duplicate">
-        <script type="application/ld+json">not valid</script></head>`)
+        <script type="application/ld+json">not valid</script></head>`
+      )
 
     const { checks } = inspectHtml(source, 'https://example.com/final')
 
-    expect(checks.filter(item => item.status === 'error').map(item => item.code)).toEqual(expect.arrayContaining([
-      'twitter-url-mismatch', 'noindex', 'multiple-description', 'invalid-json-ld', 'invalid-og-image-width'
-    ]))
+    expect(checks.filter(item => item.status === 'error').map(item => item.code)).toEqual(
+      expect.arrayContaining([
+        'twitter-url-mismatch',
+        'noindex',
+        'multiple-description',
+        'invalid-json-ld',
+        'invalid-og-image-width'
+      ])
+    )
   })
 
   test('resolves a relative canonical against the page and recommends an absolute URL', () => {
-    const inspect = (canonical: string) => inspectHtml(
-      completeHtml.replace('rel="canonical" href="https://example.com/final"', `rel="canonical" href="${canonical}"`),
-      'https://example.com/final'
-    ).checks.filter(item => item.status !== 'pass').map(item => [item.code, item.status])
+    const inspect = (canonical: string) =>
+      inspectHtml(
+        completeHtml.replace('rel="canonical" href="https://example.com/final"', `rel="canonical" href="${canonical}"`),
+        'https://example.com/final'
+      )
+        .checks.filter(item => item.status !== 'pass')
+        .map(item => [item.code, item.status])
 
     expect(inspect('/final')).toEqual([['relative-canonical', 'warning']])
 
@@ -198,9 +228,12 @@ describe('metadata inspector', () => {
     ['other: nofollow, googlebot: nofollow, noindex', true],
     ['max-snippet: 20, noindex', true]
   ] as const)('checks indexing in the final X-Robots-Tag header %s', async (value, blocked) => {
-    const fetcher: typeof fetch = () => Promise.resolve(new Response('<title>Example</title>', {
-      headers: { 'content-type': 'text/html', 'x-robots-tag': value }
-    }))
+    const fetcher: typeof fetch = () =>
+      Promise.resolve(
+        new Response('<title>Example</title>', {
+          headers: { 'content-type': 'text/html', 'x-robots-tag': value }
+        })
+      )
 
     const result = await inspectUrl('https://example.com/', { fetcher })
 
@@ -236,13 +269,16 @@ describe('metadata inspector', () => {
     }
 
     test('loads icons from the page, its base URL and the manifest', async () => {
-      const { requested, statuses } = await inspect(`<base href="/assets/">
+      const { requested, statuses } = await inspect(
+        `<base href="/assets/">
         <link rel="icon" href="icon.png" sizes="1200x630"><link rel="icon" href="data:,">
-        <link rel="manifest" href="/app/site.webmanifest">`, {
-        'https://example.com/app/icon.png': image,
-        'https://example.com/app/site.webmanifest': () => new Response('{"icons":[{"src":"icon.png"}]}'),
-        'https://example.com/assets/icon.png': image
-      })
+        <link rel="manifest" href="/app/site.webmanifest">`,
+        {
+          'https://example.com/app/icon.png': image,
+          'https://example.com/app/site.webmanifest': () => new Response('{"icons":[{"src":"icon.png"}]}'),
+          'https://example.com/assets/icon.png': image
+        }
+      )
 
       expect(statuses('icon-file')).toEqual(['pass'])
 
@@ -272,13 +308,16 @@ describe('metadata inspector', () => {
     })
 
     test('reports missing icons, HTML fallback pages, wrong sizes and invalid manifests', async () => {
-      const { statuses } = await inspect(`<link rel="icon" href="/missing.png"><link rel="icon" href="/fallback.ico">
+      const { statuses } = await inspect(
+        `<link rel="icon" href="/missing.png"><link rel="icon" href="/fallback.ico">
         <link rel="icon" href="/large.png" sizes="32x32"><link rel="icon" href="http://[">
-        <link rel="manifest" href="/site.webmanifest">`, {
-        'https://example.com/fallback.ico': () => new Response('<html></html>', type('text/html')),
-        'https://example.com/large.png': image,
-        'https://example.com/site.webmanifest': () => new Response('<html></html>', type('text/html'))
-      })
+        <link rel="manifest" href="/site.webmanifest">`,
+        {
+          'https://example.com/fallback.ico': () => new Response('<html></html>', type('text/html')),
+          'https://example.com/large.png': image,
+          'https://example.com/site.webmanifest': () => new Response('<html></html>', type('text/html'))
+        }
+      )
 
       expect(statuses('icon-file')).toEqual(['error', 'error', 'warning', 'error'])
 
@@ -290,8 +329,9 @@ describe('metadata inspector', () => {
 
       expect((await inspect('', { [icon]: image })).statuses('favicon')).toEqual(['pass'])
 
-      expect((await inspect('', { [icon]: () => new Response('<html></html>', type('text/html')) })).statuses('favicon'))
-        .toEqual(['warning'])
+      expect(
+        (await inspect('', { [icon]: () => new Response('<html></html>', type('text/html')) })).statuses('favicon')
+      ).toEqual(['warning'])
 
       expect((await inspect('', {})).statuses('favicon')).toEqual(['warning'])
     })
@@ -320,11 +360,15 @@ describe('metadata inspector', () => {
   })
 
   describe('recommended metadata', () => {
-    const problems = (head: string, from = completeHtml) => inspectHtml(from.replace('</head>', `${head}</head>`), 'https://example.com/final')
-      .checks.filter(item => item.status !== 'pass').map(item => item.code)
+    const problems = (head: string, from = completeHtml) =>
+      inspectHtml(from.replace('</head>', `${head}</head>`), 'https://example.com/final')
+        .checks.filter(item => item.status !== 'pass')
+        .map(item => item.code)
 
-    const replaced = (search: string, value: string) => inspectHtml(completeHtml.replace(search, value), 'https://example.com/final')
-      .checks.filter(item => item.status !== 'pass').map(item => item.code)
+    const replaced = (search: string, value: string) =>
+      inspectHtml(completeHtml.replace(search, value), 'https://example.com/final')
+        .checks.filter(item => item.status !== 'pass')
+        .map(item => item.code)
 
     test('passes a complete page', () => {
       expect(problems('')).toEqual([])
@@ -347,23 +391,39 @@ describe('metadata inspector', () => {
 
       expect(problems('', article)).toEqual(['missing-article-published-time'])
 
-      expect(problems('<meta property="article:published_time" content="31/01/2026">', article))
-        .toEqual(['invalid-article-published-time'])
+      expect(problems('<meta property="article:published_time" content="31/01/2026">', article)).toEqual([
+        'invalid-article-published-time'
+      ])
 
-      expect(problems(`<meta property="article:published_time" content="2026-02-01T09:00:00+01:00">
-        <meta property="article:modified_time" content="2026-01-31">`, article)).toEqual(['article-modified-before-published'])
+      expect(
+        problems(
+          `<meta property="article:published_time" content="2026-02-01T09:00:00+01:00">
+        <meta property="article:modified_time" content="2026-01-31">`,
+          article
+        )
+      ).toEqual(['article-modified-before-published'])
 
       expect(problems('<meta property="article:published_time" content="2026-01-31T09:00:00Z">', article)).toEqual([])
 
-      expect(problems('<meta property="article:published_time" content="2026-02-30">', article))
-        .toEqual(['invalid-article-published-time'])
+      expect(problems('<meta property="article:published_time" content="2026-02-30">', article)).toEqual([
+        'invalid-article-published-time'
+      ])
 
       // New in 2.0, so a page that passed before only scores lower.
-      expect(inspectHtml(article.replace('</head>', '<meta property="article:published_time" content="soon"></head>'), 'https://example.com/final')
-        .checks.find(item => item.code === 'invalid-article-published-time')?.status).toBe('warning')
+      expect(
+        inspectHtml(
+          article.replace('</head>', '<meta property="article:published_time" content="soon"></head>'),
+          'https://example.com/final'
+        ).checks.find(item => item.code === 'invalid-article-published-time')?.status
+      ).toBe('warning')
 
-      expect(problems(`<meta property="article:published_time" content="2026-01-31T10:00:00.5+01:00">
-        <meta property="article:modified_time" content="2026-01-31T09:00:00.4Z">`, article)).toEqual(['article-modified-before-published'])
+      expect(
+        problems(
+          `<meta property="article:published_time" content="2026-01-31T10:00:00.5+01:00">
+        <meta property="article:modified_time" content="2026-01-31T09:00:00.4Z">`,
+          article
+        )
+      ).toEqual(['article-modified-before-published'])
     })
 
     test('reads article dates without an offset the same way in every timezone', () => {
@@ -374,8 +434,13 @@ describe('metadata inspector', () => {
         for (const zone of ['UTC', 'Europe/Berlin', 'America/New_York', 'Asia/Tokyo']) {
           process.env.TZ = zone
 
-          expect(problems(`<meta property="article:published_time" content="2026-01-31">
-            <meta property="article:modified_time" content="2026-01-31T00:30">`, article)).toEqual([])
+          expect(
+            problems(
+              `<meta property="article:published_time" content="2026-01-31">
+            <meta property="article:modified_time" content="2026-01-31T00:30">`,
+              article
+            )
+          ).toEqual([])
         }
       } finally {
         if (timezone === undefined) delete process.env.TZ
@@ -384,43 +449,76 @@ describe('metadata inspector', () => {
     })
 
     test('checks copy, image security and image proportions', () => {
-      expect(replaced('<title>Portable metadata inspector</title>', '<title>Inspect Open Graph and page metadata before sharing a website with the rest of the world.</title>'))
-        .toEqual(expect.arrayContaining(['description-repeats-title']))
+      expect(
+        replaced(
+          '<title>Portable metadata inspector</title>',
+          '<title>Inspect Open Graph and page metadata before sharing a website with the rest of the world.</title>'
+        )
+      ).toEqual(expect.arrayContaining(['description-repeats-title']))
 
-      expect(replaced('content="/social.png"', 'content="http://example.com/social.png"')).toContain('insecure-og-image')
+      expect(replaced('content="/social.png"', 'content="http://example.com/social.png"')).toContain(
+        'insecure-og-image'
+      )
 
-      expect(replaced('og:image:height" content="630"', 'og:image:height" content="1200"')).toEqual(['og-image-aspect-ratio'])
+      expect(replaced('og:image:height" content="630"', 'og:image:height" content="1200"')).toEqual([
+        'og-image-aspect-ratio'
+      ])
 
-      expect(inspectHtml(completeHtml.replace('og:image:width" content="1200"', 'og:image:width" content="1000"')
-        .replace('og:image:height" content="630"', 'og:image:height" content="525"'), 'https://example.com/final')
-        .checks.filter(item => item.status !== 'pass').map(item => item.code)).toEqual(['small-og-image'])
+      expect(
+        inspectHtml(
+          completeHtml
+            .replace('og:image:width" content="1200"', 'og:image:width" content="1000"')
+            .replace('og:image:height" content="630"', 'og:image:height" content="525"'),
+          'https://example.com/final'
+        )
+          .checks.filter(item => item.status !== 'pass')
+          .map(item => item.code)
+      ).toEqual(['small-og-image'])
 
-      expect(inspectHtml(completeHtml.replace('og:image:width" content="1200"', 'og:image:width" content="200"')
-        .replace('og:image:height" content="630"', 'og:image:height" content="100"'), 'https://example.com/final')
-        .checks.filter(item => item.status !== 'pass').map(item => item.code)).toEqual(['small-og-image'])
+      expect(
+        inspectHtml(
+          completeHtml
+            .replace('og:image:width" content="1200"', 'og:image:width" content="200"')
+            .replace('og:image:height" content="630"', 'og:image:height" content="100"'),
+          'https://example.com/final'
+        )
+          .checks.filter(item => item.status !== 'pass')
+          .map(item => item.code)
+      ).toEqual(['small-og-image'])
 
       expect(replaced('content="summary_large_image"', 'content="summary"')).toEqual([])
     })
 
     test('asks for a Schema.org context and a type in JSON-LD', () => {
-      expect(replaced('{"@context":"https://schema.org","@type":"WebSite"}', '{"@type":"WebSite"}')).toEqual(['incomplete-json-ld'])
+      expect(replaced('{"@context":"https://schema.org","@type":"WebSite"}', '{"@type":"WebSite"}')).toEqual([
+        'incomplete-json-ld'
+      ])
 
-      expect(replaced('{"@context":"https://schema.org","@type":"WebSite"}', '{"@context":"https://schema.org","name":"Example"}'))
-        .toEqual(['json-ld', 'incomplete-json-ld'])
+      expect(
+        replaced(
+          '{"@context":"https://schema.org","@type":"WebSite"}',
+          '{"@context":"https://schema.org","name":"Example"}'
+        )
+      ).toEqual(['json-ld', 'incomplete-json-ld'])
 
-      expect(replaced('{"@context":"https://schema.org","@type":"WebSite"}', '{"@context":"http://schema.org/","@graph":[{"@type":"WebSite"}]}'))
-        .toEqual([])
+      expect(
+        replaced(
+          '{"@context":"https://schema.org","@type":"WebSite"}',
+          '{"@context":"http://schema.org/","@graph":[{"@type":"WebSite"}]}'
+        )
+      ).toEqual([])
     })
   })
 
   describe('whole sites', () => {
     const origin = 'https://example.com'
 
-    const page = (path: string, title = `Page ${path}`) => completeHtml
-      .replaceAll('https://example.com/final', `${origin}${path}`)
-      .replace('<title>Portable metadata inspector</title>', `<title>${title}</title>`)
-      .replace('name="description" content="Inspect', `name="description" content="${path} inspects`)
-      .replaceAll('/social.png', `/social${path.replaceAll('/', '-')}.png`)
+    const page = (path: string, title = `Page ${path}`) =>
+      completeHtml
+        .replaceAll('https://example.com/final', `${origin}${path}`)
+        .replace('<title>Portable metadata inspector</title>', `<title>${title}</title>`)
+        .replace('name="description" content="Inspect', `name="description" content="${path} inspects`)
+        .replaceAll('/social.png', `/social${path.replaceAll('/', '-')}.png`)
 
     const site = (files: Readonly<Record<string, string>>) => {
       const requested: string[] = []
@@ -430,9 +528,11 @@ describe('metadata inspector', () => {
 
         requested.push(url.href)
 
-        if (url.pathname === '/favicon.svg') return Promise.resolve(new Response('<svg/>', { headers: { 'content-type': 'image/svg+xml' } }))
+        if (url.pathname === '/favicon.svg')
+          return Promise.resolve(new Response('<svg/>', { headers: { 'content-type': 'image/svg+xml' } }))
 
-        if (url.pathname.endsWith('.png')) return Promise.resolve(new Response(pngHeader(), { headers: { 'content-type': 'image/png' } }))
+        if (url.pathname.endsWith('.png'))
+          return Promise.resolve(new Response(pngHeader(), { headers: { 'content-type': 'image/png' } }))
 
         const body = files[url.pathname]
 
@@ -486,10 +586,16 @@ describe('metadata inspector', () => {
         '/second.xml': `<urlset><url><loc>${origin}/b/</loc></url></urlset>`
       })
 
-      expect((await inspectSite(origin, { fetcher, limit: 1 })).sitemaps).toEqual([`${origin}/index.xml`, `${origin}/first.xml`])
+      expect((await inspectSite(origin, { fetcher, limit: 1 })).sitemaps).toEqual([
+        `${origin}/index.xml`,
+        `${origin}/first.xml`
+      ])
 
-      expect((await inspectSite(origin, { fetcher })).sitemaps)
-        .toEqual([`${origin}/index.xml`, `${origin}/first.xml`, `${origin}/second.xml`])
+      expect((await inspectSite(origin, { fetcher })).sitemaps).toEqual([
+        `${origin}/index.xml`,
+        `${origin}/first.xml`,
+        `${origin}/second.xml`
+      ])
     })
 
     test('reads the pages of a site that redirects to another host', async () => {
@@ -560,19 +666,24 @@ describe('metadata inspector', () => {
 
       expect(authorized.sort()).toEqual(requested.sort())
 
-      await expect(inspectSite(origin, {
-        authorizeUrl: url => {
-          if (url.pathname !== '/') throw new Error('blocked')
-        },
-        fetcher: site({ '/': page('/'), '/robots.txt': `Sitemap: ${origin}/sitemap.xml` }).fetcher
-      })).resolves.toMatchObject({ failures: [], sitemaps: [] })
+      await expect(
+        inspectSite(origin, {
+          authorizeUrl: url => {
+            if (url.pathname !== '/') throw new Error('blocked')
+          },
+          fetcher: site({ '/': page('/'), '/robots.txt': `Sitemap: ${origin}/sitemap.xml` }).fetcher
+        })
+      ).resolves.toMatchObject({ failures: [], sitemaps: [] })
     })
   })
 
   test('accepts localhost for local CLI use and rejects it for hosted inspection', async () => {
-    const fetcher: typeof fetch = () => Promise.resolve(new Response('<title>Local</title>', {
-      headers: { 'content-type': 'text/html' }
-    }))
+    const fetcher: typeof fetch = () =>
+      Promise.resolve(
+        new Response('<title>Local</title>', {
+          headers: { 'content-type': 'text/html' }
+        })
+      )
 
     await expect(inspectUrl('localhost:4321', { fetcher })).resolves.toMatchObject({
       finalUrl: 'http://localhost:4321/'
@@ -601,16 +712,20 @@ describe('metadata inspector', () => {
     const fetcher: typeof fetch = () => {
       requests += 1
 
-      return Promise.resolve(new Response(null, {
-        headers: { location: 'http://169.254.169.254/latest' },
-        status: 302
-      }))
+      return Promise.resolve(
+        new Response(null, {
+          headers: { location: 'http://169.254.169.254/latest' },
+          status: 302
+        })
+      )
     }
 
-    await expect(inspectUrl('https://example.com', {
-      authorizeUrl: assertPublicInspectionUrl,
-      fetcher
-    })).rejects.toThrow('CLI')
+    await expect(
+      inspectUrl('https://example.com', {
+        authorizeUrl: assertPublicInspectionUrl,
+        fetcher
+      })
+    ).rejects.toThrow('CLI')
 
     expect(requests).toBe(1)
   })
@@ -621,9 +736,11 @@ describe('metadata inspector', () => {
     const fetcher: typeof fetch = input => {
       const url = new URL(input instanceof Request ? input.url : input)
 
-      return Promise.resolve(url.pathname === '/social.webp' ?
-        new Response(webpLosslessHeader(), { headers: { 'content-type': 'image/webp' } }) :
-        new Response(html, { headers: { 'content-type': 'text/html' } }))
+      return Promise.resolve(
+        url.pathname === '/social.webp'
+          ? new Response(webpLosslessHeader(), { headers: { 'content-type': 'image/webp' } })
+          : new Response(html, { headers: { 'content-type': 'text/html' } })
+      )
     }
 
     await expect(inspectUrl('https://example.com/final', { fetcher })).resolves.toMatchObject({
@@ -634,17 +751,22 @@ describe('metadata inspector', () => {
   test('enforces HTML response limits and authorizes every redirect', async () => {
     const authorized: string[] = []
 
-    const fetcher: typeof fetch = () => Promise.resolve(new Response('x'.repeat(50), {
-      headers: { 'content-type': 'text/html' }
-    }))
+    const fetcher: typeof fetch = () =>
+      Promise.resolve(
+        new Response('x'.repeat(50), {
+          headers: { 'content-type': 'text/html' }
+        })
+      )
 
-    await expect(inspectUrl('https://example.com', {
-      authorizeUrl: url => {
-        authorized.push(url.href)
-      },
-      fetcher,
-      maxHtmlBytes: 10
-    })).rejects.toThrow('byte limit')
+    await expect(
+      inspectUrl('https://example.com', {
+        authorizeUrl: url => {
+          authorized.push(url.href)
+        },
+        fetcher,
+        maxHtmlBytes: 10
+      })
+    ).rejects.toThrow('byte limit')
 
     expect(authorized).toEqual(['https://example.com/'])
   })

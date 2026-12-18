@@ -20,11 +20,7 @@ export const CONFIG_NAMES = [
   'scripts/generate-og-images.mjs'
 ] as const
 
-const AUDIT_CONFIG_NAMES = [
-  'og.audit.config.mjs',
-  'og.audit.config.js',
-  'scripts/og.audit.config.mjs'
-] as const
+const AUDIT_CONFIG_NAMES = ['og.audit.config.mjs', 'og.audit.config.js', 'scripts/og.audit.config.mjs'] as const
 
 const toUnknown = (value: unknown): unknown => value
 
@@ -97,14 +93,17 @@ const importConfigModule = async (configPath: string): Promise<unknown> => {
   // A missing file fails as an import, with Node's own message.
   if (!source) return import(pathToFileURL(entry).href)
 
-  const dependencies = (await collectTransitiveImports(entry))
-    .filter(file => file !== entry && MODULE_EXTENSIONS.has(path.extname(file)))
+  const dependencies = (await collectTransitiveImports(entry)).filter(
+    file => file !== entry && MODULE_EXTENSIONS.has(path.extname(file))
+  )
 
   const digests = await Promise.all(dependencies.map(async file => [file, hashBuffer(await readFile(file))] as const))
   const changed = digests.find(([file, digest]) => (evaluatedModules.get(file) ?? digest) !== digest)
 
   if (changed) {
-    throw new Error(`${changed[0]} changed after ${entry} first loaded it. Restart the process to load the new version.`)
+    throw new Error(
+      `${changed[0]} changed after ${entry} first loaded it. Restart the process to load the new version.`
+    )
   }
 
   const imported = toUnknown(await import(`${pathToFileURL(entry).href}?version=${hashBuffer(source).slice(0, 16)}`))
@@ -225,9 +224,8 @@ export const auditProject = async (options: ProjectAuditOptions): Promise<SiteAu
     throw new Error(`maxImageBytes must be a positive integer: ${maxImageBytes}`)
   }
 
-  const launch = typeof configured?.launch === 'object' ?
-    configured.launch :
-    options.launch === true || configured?.launch === true
+  const launch =
+    typeof configured?.launch === 'object' ? configured.launch : options.launch === true || configured?.launch === true
 
   const configuredRules = configured?.siteRules ?? []
 
@@ -255,7 +253,7 @@ export const auditProject = async (options: ProjectAuditOptions): Promise<SiteAu
 
 /** Load a generation config file and generate it, tracking the file and its imports. */
 export const generateProject = async (
-  options: Omit<GenerateOptions, 'configFile' | 'configFingerprint'> & { config?: string, cwd?: string } = {}
+  options: Omit<GenerateOptions, 'configFile' | 'configFingerprint'> & { config?: string; cwd?: string } = {}
 ): Promise<GenerateResult & { config: string }> => {
   const { config: requested, cwd, ...generateOptions } = options
   const configPath = await findConfig(requested, cwd)
@@ -263,6 +261,6 @@ export const generateProject = async (
 
   return {
     config: configPath,
-    ...await generate(await loadConfig(configPath), { ...generateOptions, configFile: configPath, configFingerprint })
+    ...(await generate(await loadConfig(configPath), { ...generateOptions, configFile: configPath, configFingerprint }))
   }
 }

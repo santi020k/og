@@ -38,9 +38,8 @@ const sections = [
   ['config-reference', 'Config reference']
 ] as const
 
-const sectionNumber = (id: (typeof sections)[number][0]): string => (
+const sectionNumber = (id: (typeof sections)[number][0]): string =>
   String(sections.findIndex(([section]) => section === id) + 1).padStart(2, '0')
-)
 
 const installItems = [
   { code: 'pnpm add -D @santi020k/og', label: 'pnpm', language: 'bash', value: 'pnpm' },

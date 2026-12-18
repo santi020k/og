@@ -18,24 +18,18 @@ import {
 import { characterCount, metadataProblems } from './metadata-checks.js'
 import { parseWebManifest, webManifestIcons, webManifestProblems } from './web-manifest.js'
 
-const requiredCheck = (
-  value: string | undefined,
-  code: string,
-  label: string
-): InspectionCheck => value ?
-  check('pass', code, label, `${label} is present.`) :
-  check('error', code, label, `${label} is missing.`)
+const requiredCheck = (value: string | undefined, code: string, label: string): InspectionCheck =>
+  value ? check('pass', code, label, `${label} is present.`) : check('error', code, label, `${label} is missing.`)
 
-const recommendedCheck = (present: boolean, code: string, label: string): InspectionCheck => present ?
-  check('pass', code, label, `${label} is present.`) :
-  check('warning', code, label, `${label} is missing.`)
+const recommendedCheck = (present: boolean, code: string, label: string): InspectionCheck =>
+  present ? check('pass', code, label, `${label} is present.`) : check('warning', code, label, `${label} is missing.`)
 
 const themeColorCheck = (colors: readonly string[]): InspectionCheck => {
   const invalid = colors.find(color => !isCssColor(color))
 
-  return invalid === undefined ?
-    recommendedCheck(colors.length > 0, 'theme-color', 'Theme color') :
-    check('warning', 'theme-color', 'Theme color', `"${invalid}" is not a CSS color.`)
+  return invalid === undefined
+    ? recommendedCheck(colors.length > 0, 'theme-color', 'Theme color')
+    : check('warning', 'theme-color', 'Theme color', `"${invalid}" is not a CSS color.`)
 }
 
 const browserChecks = ({ appleIcons, charset, icons, themeColors, viewport }: BrowserMetadata): InspectionCheck[] => [
@@ -69,45 +63,64 @@ const metadataChecks = (metadata: InspectedMetadata, finalUrl: string): Inspecti
     requiredCheck(metadata.twitter['twitter:image:alt'], 'twitter-image-alt', 'twitter:image:alt')
   ]
 
-  checks.push(metadata.h1Count === 1 ?
-    check('pass', 'h1-count', 'Primary heading', 'The page has exactly one h1.') :
-    check('error', 'h1-count', 'Primary heading', `Expected one h1; found ${metadata.h1Count}.`))
+  checks.push(
+    metadata.h1Count === 1
+      ? check('pass', 'h1-count', 'Primary heading', 'The page has exactly one h1.')
+      : check('error', 'h1-count', 'Primary heading', `Expected one h1; found ${metadata.h1Count}.`)
+  )
 
-  checks.push(metadata.schemaTypes.length > 0 ?
-    check('pass', 'json-ld', 'Structured data', `Found ${metadata.schemaTypes.join(', ')}.`) :
-    check('warning', 'json-ld', 'Structured data', 'No valid JSON-LD schema was found.'))
+  checks.push(
+    metadata.schemaTypes.length > 0
+      ? check('pass', 'json-ld', 'Structured data', `Found ${metadata.schemaTypes.join(', ')}.`)
+      : check('warning', 'json-ld', 'Structured data', 'No valid JSON-LD schema was found.')
+  )
 
   if (metadata.title) {
     const length = characterCount(metadata.title)
 
-    checks.push(length <= 60 ?
-      check('pass', 'title-length', 'Title length', `${length} characters.`) :
-      check('warning', 'title-length', 'Title length', `${length} characters; aim for 60 or fewer.`))
+    checks.push(
+      length <= 60
+        ? check('pass', 'title-length', 'Title length', `${length} characters.`)
+        : check('warning', 'title-length', 'Title length', `${length} characters; aim for 60 or fewer.`)
+    )
   }
 
   if (metadata.description) {
     const length = characterCount(metadata.description)
 
-    checks.push(length >= 50 && length <= 160 ?
-      check('pass', 'description-length', 'Description length', `${length} characters.`) :
-      check('warning', 'description-length', 'Description length', `${length} characters; aim for 50–160.`))
+    checks.push(
+      length >= 50 && length <= 160
+        ? check('pass', 'description-length', 'Description length', `${length} characters.`)
+        : check('warning', 'description-length', 'Description length', `${length} characters; aim for 50–160.`)
+    )
   }
 
   if (metadata.canonical) {
     const canonical = resolveUrl(metadata.canonical, finalUrl)
 
-    checks.push(canonical ?
-      check(canonical === finalUrl ? 'pass' : 'warning', 'canonical-match', 'Canonical target', canonical === finalUrl ?
-        'The canonical matches the final URL.' :
-        `The canonical resolves to ${canonical}.`) :
-      check('error', 'canonical-match', 'Canonical target', 'The canonical URL is invalid.'))
+    checks.push(
+      canonical
+        ? check(
+            canonical === finalUrl ? 'pass' : 'warning',
+            'canonical-match',
+            'Canonical target',
+            canonical === finalUrl ? 'The canonical matches the final URL.' : `The canonical resolves to ${canonical}.`
+          )
+        : check('error', 'canonical-match', 'Canonical target', 'The canonical URL is invalid.')
+    )
   }
 
   return checks
 }
 
 /** Parse one HTML document into portable metadata suitable for audits and interactive tools. */
-export const inspectHtml = (html: string, finalUrl: string): Omit<UrlInspection, 'elapsedMilliseconds' | 'image' | 'redirects' | 'requestedUrl' | 'responseStatus' | 'score' | 'summary'> => {
+export const inspectHtml = (
+  html: string,
+  finalUrl: string
+): Omit<
+  UrlInspection,
+  'elapsedMilliseconds' | 'image' | 'redirects' | 'requestedUrl' | 'responseStatus' | 'score' | 'summary'
+> => {
   const parsed = parseHtml(html)
   const canonical = canonicals(parsed)[0]?.href
   const title = parsed.titles[0]
@@ -165,9 +178,10 @@ const headerBlocksIndexing = (header: string): boolean => {
 const inspectImage = async (
   imageUrl: string,
   baseUrl: string,
-  options: Required<Pick<InspectUrlOptions, 'fetcher' | 'maxImageBytes' | 'maxRedirects'>> & Pick<InspectUrlOptions, 'authorizeUrl'>,
+  options: Required<Pick<InspectUrlOptions, 'fetcher' | 'maxImageBytes' | 'maxRedirects'>> &
+    Pick<InspectUrlOptions, 'authorizeUrl'>,
   signal: AbortSignal
-): Promise<{ checks: InspectionCheck[], image: InspectedImage }> => {
+): Promise<{ checks: InspectionCheck[]; image: InspectedImage }> => {
   const resolved = new URL(imageUrl, baseUrl)
 
   const { response, url } = await fetchWithRedirects(
@@ -196,9 +210,14 @@ const inspectImage = async (
   checks.push(check('pass', 'image-response', 'Social image response', `Image returned HTTP ${response.status}.`))
 
   if (!contentType?.startsWith('image/')) {
-    checks.push(check('error', 'image-content-type', 'Image content type', contentType ?
-      `Expected an image; received ${contentType}.` :
-      'The response has no image content type.'))
+    checks.push(
+      check(
+        'error',
+        'image-content-type',
+        'Image content type',
+        contentType ? `Expected an image; received ${contentType}.` : 'The response has no image content type.'
+      )
+    )
 
     return { checks, image }
   }
@@ -209,15 +228,29 @@ const inspectImage = async (
   const dimensions = imageDimensions(bytes, contentType)
   const complete = { ...image, bytes: bytes.byteLength, ...dimensions }
 
-  checks.push(dimensions?.width === 1200 && dimensions.height === 630 ?
-    check('pass', 'image-dimensions', 'Image dimensions', 'The social image is 1200 × 630.') :
-    check('warning', 'image-dimensions', 'Image dimensions', dimensions ?
-      `The image is ${dimensions.width} × ${dimensions.height}; 1200 × 630 is recommended.` :
-      'The image dimensions could not be determined.'))
+  checks.push(
+    dimensions?.width === 1200 && dimensions.height === 630
+      ? check('pass', 'image-dimensions', 'Image dimensions', 'The social image is 1200 × 630.')
+      : check(
+          'warning',
+          'image-dimensions',
+          'Image dimensions',
+          dimensions
+            ? `The image is ${dimensions.width} × ${dimensions.height}; 1200 × 630 is recommended.`
+            : 'The image dimensions could not be determined.'
+        )
+  )
 
-  checks.push(bytes.byteLength <= 1_000_000 ?
-    check('pass', 'image-size', 'Image file size', `${bytes.byteLength.toLocaleString('en-US')} bytes.`) :
-    check('warning', 'image-size', 'Image file size', `${bytes.byteLength.toLocaleString('en-US')} bytes; aim for 1 MB or less.`))
+  checks.push(
+    bytes.byteLength <= 1_000_000
+      ? check('pass', 'image-size', 'Image file size', `${bytes.byteLength.toLocaleString('en-US')} bytes.`)
+      : check(
+          'warning',
+          'image-size',
+          'Image file size',
+          `${bytes.byteLength.toLocaleString('en-US')} bytes; aim for 1 MB or less.`
+        )
+  )
 
   return { checks, image: complete }
 }
@@ -234,9 +267,8 @@ const iconProblem = async (
   options: BrowserFetchOptions,
   signal: AbortSignal
 ): Promise<InspectionCheck | undefined> => {
-  const report = (message: string, status: InspectionStatus = 'error'): InspectionCheck => (
+  const report = (message: string, status: InspectionStatus = 'error'): InspectionCheck =>
     check(status, 'icon-file', 'Icon file', `${icon.href} ${message}`)
-  )
 
   try {
     const { response } = await fetchWithRedirects(new URL(icon.href), options, signal, 'image/*,*/*;q=0.1')
@@ -267,17 +299,18 @@ const iconProblem = async (
 }
 
 /** Keep icons that need a request. Data URLs already contain their image. */
-const resolveIcons = (icons: readonly SiteIcon[], base: string): SiteIcon[] => icons.flatMap(icon => {
-  const href = resolveUrl(icon.href, base)
+const resolveIcons = (icons: readonly SiteIcon[], base: string): SiteIcon[] =>
+  icons.flatMap(icon => {
+    const href = resolveUrl(icon.href, base)
 
-  return href?.startsWith('data:') ? [] : [{ ...icon, href: href ?? icon.href }]
-})
+    return href?.startsWith('data:') ? [] : [{ ...icon, href: href ?? icon.href }]
+  })
 
 const inspectManifest = async (
   url: string,
   options: BrowserFetchOptions,
   signal: AbortSignal
-): Promise<{ check: InspectionCheck, icons: SiteIcon[] }> => {
+): Promise<{ check: InspectionCheck; icons: SiteIcon[] }> => {
   const report = (status: InspectionStatus, message: string, icons: SiteIcon[] = []) => ({
     check: check(status, 'web-manifest', 'Web app manifest', message),
     icons
@@ -292,12 +325,19 @@ const inspectManifest = async (
 
     if (!manifest) return report('error', 'The manifest is not a JSON object.')
 
-    const icons = resolveIcons(webManifestIcons(manifest).flatMap(icon => icon ?? []), result.url.href)
+    const icons = resolveIcons(
+      webManifestIcons(manifest).flatMap(icon => icon ?? []),
+      result.url.href
+    )
     const problems = webManifestProblems(manifest)
 
     if (problems.length === 0) return report('pass', 'The manifest is readable.', icons)
 
-    return report(problems.some(problem => problem.error) ? 'error' : 'warning', problems.map(({ message }) => message).join(' '), icons)
+    return report(
+      problems.some(problem => problem.error) ? 'error' : 'warning',
+      problems.map(({ message }) => message).join(' '),
+      icons
+    )
   } catch (error) {
     if (signal.aborted) return report('warning', 'The manifest could not be checked before the time limit.')
 
@@ -311,17 +351,18 @@ const inspectBrowserFiles = async (
   pageUrl: string,
   options: BrowserFetchOptions,
   signal: AbortSignal
-): Promise<{ checks: InspectionCheck[], usesDefaultIcon: boolean }> => {
+): Promise<{ checks: InspectionCheck[]; usesDefaultIcon: boolean }> => {
   const base = resolveUrl(browser.base, pageUrl) ?? pageUrl
   const manifestUrl = resolveUrl(browser.manifest, base)
 
-  const manifest = manifestUrl && !manifestUrl.startsWith('data:') ?
-    await inspectManifest(manifestUrl, options, signal) :
-    undefined
+  const manifest =
+    manifestUrl && !manifestUrl.startsWith('data:') ? await inspectManifest(manifestUrl, options, signal) : undefined
 
   const linked = new Map(
-    [...resolveIcons([...browser.icons, ...browser.appleIcons], base), ...(manifest?.icons ?? [])]
-      .map(icon => [`${icon.href} ${icon.sizes ?? ''}`, icon])
+    [...resolveIcons([...browser.icons, ...browser.appleIcons], base), ...(manifest?.icons ?? [])].map(icon => [
+      `${icon.href} ${icon.sizes ?? ''}`,
+      icon
+    ])
   )
 
   const icons = [...linked.values()].slice(0, maxInspectedIcons)
@@ -329,8 +370,8 @@ const inspectBrowserFiles = async (
   const problems = results.flatMap(item => item ?? [])
 
   // Browsers request /favicon.ico when a page has no icon link.
-  const usesDefaultIcon = browser.icons.length === 0 &&
-    !await iconProblem({ href: new URL('/favicon.ico', pageUrl).href }, options, signal)
+  const usesDefaultIcon =
+    browser.icons.length === 0 && !(await iconProblem({ href: new URL('/favicon.ico', pageUrl).href }, options, signal))
 
   const checks = manifest ? [manifest.check] : []
 
@@ -375,9 +416,11 @@ export const inspectUrl = async (input: string | URL, options: InspectUrlOptions
     let image: InspectedImage | undefined
 
     // Browsers also accept the encoding from the response header.
-    const checks = inspected.checks.map(item => item.code === 'charset' && /;\s*charset=/u.test(contentType) ?
-      recommendedCheck(true, item.code, item.label) :
-      item)
+    const checks = inspected.checks.map(item =>
+      item.code === 'charset' && /;\s*charset=/u.test(contentType)
+        ? recommendedCheck(true, item.code, item.label)
+        : item
+    )
 
     const robotsHeader = response.headers.get('x-robots-tag') ?? ''
 
@@ -398,18 +441,39 @@ export const inspectUrl = async (input: string | URL, options: InspectUrlOptions
         const declaredType = inspected.metadata.openGraph['og:image:type']
 
         if (image.width && image.height && Number.isFinite(declaredWidth) && Number.isFinite(declaredHeight)) {
-          checks.push(image.width === declaredWidth && image.height === declaredHeight ?
-            check('pass', 'image-declared-dimensions', 'Declared image dimensions', 'Declared and actual dimensions match.') :
-            check('error', 'image-declared-dimensions', 'Declared image dimensions', `Metadata declares ${declaredWidth} × ${declaredHeight}, but the image is ${image.width} × ${image.height}.`))
+          checks.push(
+            image.width === declaredWidth && image.height === declaredHeight
+              ? check(
+                  'pass',
+                  'image-declared-dimensions',
+                  'Declared image dimensions',
+                  'Declared and actual dimensions match.'
+                )
+              : check(
+                  'error',
+                  'image-declared-dimensions',
+                  'Declared image dimensions',
+                  `Metadata declares ${declaredWidth} × ${declaredHeight}, but the image is ${image.width} × ${image.height}.`
+                )
+          )
         }
 
         if (declaredType && image.contentType) {
-          checks.push(declaredType === image.contentType ?
-            check('pass', 'image-declared-type', 'Declared image type', 'Declared and actual content types match.') :
-            check('error', 'image-declared-type', 'Declared image type', `Metadata declares ${declaredType}, but the image returned ${image.contentType}.`))
+          checks.push(
+            declaredType === image.contentType
+              ? check('pass', 'image-declared-type', 'Declared image type', 'Declared and actual content types match.')
+              : check(
+                  'error',
+                  'image-declared-type',
+                  'Declared image type',
+                  `Metadata declares ${declaredType}, but the image returned ${image.contentType}.`
+                )
+          )
         }
       } catch (error) {
-        checks.push(check('error', 'image-fetch', 'Social image fetch', error instanceof Error ? error.message : String(error)))
+        checks.push(
+          check('error', 'image-fetch', 'Social image fetch', error instanceof Error ? error.message : String(error))
+        )
       }
     }
 

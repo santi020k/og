@@ -18,7 +18,14 @@ test('Quality v2 plans transitive consumers and conservative fallbacks', () => {
     writeFileSync(join(cwd, path), 'fixture\n')
   }
 
-  const plan = base => JSON.parse(execFileSync(process.env.QUALITY_BINARY || 'quality', ['impact', 'plan', '--base', base, '--head', 'HEAD', '--format', 'json'], { cwd, env, encoding: 'utf8' }))
+  const plan = base =>
+    JSON.parse(
+      execFileSync(
+        process.env.QUALITY_BINARY || 'quality',
+        ['impact', 'plan', '--base', base, '--head', 'HEAD', '--format', 'json'],
+        { cwd, env, encoding: 'utf8' }
+      )
+    )
 
   try {
     git('init', '-q')
@@ -49,7 +56,13 @@ test('Quality v2 plans transitive consumers and conservative fallbacks', () => {
 
       git('commit', '-qm', 'change fixture')
 
-      assert.deepEqual(plan(base).selected.map(node => node.id).sort(), expected, path)
+      assert.deepEqual(
+        plan(base)
+          .selected.map(node => node.id)
+          .sort(),
+        expected,
+        path
+      )
     }
 
     assert.equal(plan('missing-ref').selected.length, 4)
@@ -75,9 +88,11 @@ test('required gate rejects skipped, cancelled and failed validation jobs', () =
   const names = ['impact', 'validate', 'validate-node-24', 'consumer-smoke']
   const results = Object.fromEntries(names.map(name => [name, { result: 'success' }]))
 
-  const run = value => spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-    env: { ...process.env, RESULTS: JSON.stringify(value) }, stdio: 'pipe'
-  }).status
+  const run = value =>
+    spawnSync(process.execPath, ['--input-type=module', '-e', source], {
+      env: { ...process.env, RESULTS: JSON.stringify(value) },
+      stdio: 'pipe'
+    }).status
 
   assert.equal(run(results), 0)
 

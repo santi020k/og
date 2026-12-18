@@ -37,9 +37,13 @@ test('keeps published filenames by default and offers unambiguous escaped segmen
 
   expect(escaped('/100%')).toBe('100~25.webp')
 
-  expect(createPathCards([{ data: {}, pathname: '/a--b' }], {
-    ...options, directory: 'docs', extension: 'png'
-  })[0]?.output).toBe('docs/a~2D~2Db.png')
+  expect(
+    createPathCards([{ data: {}, pathname: '/a--b' }], {
+      ...options,
+      directory: 'docs',
+      extension: 'png'
+    })[0]?.output
+  ).toBe('docs/a~2D~2Db.png')
 })
 
 test('lets aggregates use the same selected content as archives without changing the default', async () => {
@@ -55,9 +59,9 @@ test('lets aggregates use the same selected content as archives without changing
     for (const aggregateScope of ['all', 'selected'] as const) {
       const cards = await collectContentCards({
         aggregate: (entries, previous) => {
-          expect(entries.map(entry => entry.slug)).toEqual(aggregateScope === 'all' ?
-            ['draft', 'filtered', 'public-page', 'skipped'] :
-            ['public-page'])
+          expect(entries.map(entry => entry.slug)).toEqual(
+            aggregateScope === 'all' ? ['draft', 'filtered', 'public-page', 'skipped'] : ['public-page']
+          )
 
           expect(previous.map(card => card.output)).toEqual([
             pathnameOutput('public-page', { encoding: 'escaped' }),
@@ -75,7 +79,7 @@ test('lets aggregates use the same selected content as archives without changing
         directory,
         encoding: 'escaped',
         filter: entry => entry.slug !== 'filtered',
-        map: entry => entry.slug === 'skipped' ? null : { title: entry.slug }
+        map: entry => (entry.slug === 'skipped' ? null : { title: entry.slug })
       })
 
       expect(cards.map(card => card.data.title)).toEqual(['public-page', 'All', 'C#'])

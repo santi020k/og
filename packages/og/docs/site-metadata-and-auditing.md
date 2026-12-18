@@ -19,19 +19,19 @@ export const site = defineSite({
   twitter: { site: '@example' },
   defaults: {
     image: { width: 1200, height: 630 },
-    robots: { index: true, follow: true },
-  },
+    robots: { index: true, follow: true }
+  }
 })
 
 export const docs = site.page({
   pathname: '/docs',
   title: 'Documentation',
   description: 'Learn how the product works.',
-  image: { output: 'docs.webp', alt: 'Example documentation card' },
+  image: { output: 'docs.webp', alt: 'Example documentation card' }
 })
 
 export const card = site.card(docs, {
-  data: page => ({ title: page.title, description: page.description, variant: 'docs' }),
+  data: page => ({ title: page.title, description: page.description, variant: 'docs' })
 })
 
 export const tags = site.tags(docs)
@@ -55,18 +55,18 @@ export const site = defineSite({
   icons: true,
   manifest: true,
   themeColor: { light: '#ffffff', dark: '#0b1220' },
-  colorScheme: 'light dark',
+  colorScheme: 'light dark'
 })
 ```
 
 `icons: true` and `manifest: true` link the files written by the [`icons` config](../README.md#favicons-and-app-icons).
 `themeColor` also accepts one color for both themes. Nothing is added for options you leave out.
 
-| Option | Other values |
-| --- | --- |
-| `icons` | `{ publicPath: '/docs/' }` when the files are in a subfolder or on a CDN |
-| `icons` | `{ icon: [{ href, sizes, type }], apple: [{ href }] }` to link your own files instead |
-| `manifest` | A URL, such as `'/app.webmanifest'` |
+| Option     | Other values                                                                          |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `icons`    | `{ publicPath: '/docs/' }` when the files are in a subfolder or on a CDN              |
+| `icons`    | `{ icon: [{ href, sizes, type }], apple: [{ href }] }` to link your own files instead |
+| `manifest` | A URL, such as `'/app.webmanifest'`                                                   |
 
 HTML and `MetadataHead` render these tags on every page, including noindex pages. Next.js reads icons
 and the manifest from `metadata`, but reads colors from a separate export in the root layout:
@@ -91,21 +91,21 @@ const localeOptions = {
   defaultLanguage: 'es',
   locales: [
     { language: 'es', prefix: '' },
-    { language: 'en', prefix: 'en' },
+    { language: 'en', prefix: 'en' }
   ],
-  siteUrl: 'https://example.com',
+  siteUrl: 'https://example.com'
 }
 
 const page = site.page({
   alternates: createLocaleAlternates('/en/docs/', localeOptions),
   description: 'Localized documentation.',
   pathname: '/en/docs/',
-  title: 'Documentation',
+  title: 'Documentation'
 })
 
 const rule = createAlternateLinksAuditRule({
   expectedAlternates: page => createLocaleAlternates(page.route, localeOptions),
-  severity: 'error',
+  severity: 'error'
 })
 ```
 
@@ -118,7 +118,7 @@ is case-insensitive. For URL-only checks, use `expectedHrefs` instead:
 import { createLocaleAuditHrefs } from '@santi020k/og/locales'
 
 const urlRule = createAlternateLinksAuditRule({
-  expectedHrefs: createLocaleAuditHrefs(localeOptions),
+  expectedHrefs: createLocaleAuditHrefs(localeOptions)
 })
 ```
 
@@ -176,9 +176,9 @@ export default definePresetConfig({
     cacheBust: true,
     file: 'public/og/manifest.json',
     publicPath: '/og',
-    publicPaths: { admin: '/admin/og' },
+    publicPaths: { admin: '/admin/og' }
   },
-  cards: createPathCards(pages),
+  cards: createPathCards(pages)
   // renderer or preset...
 })
 ```
@@ -224,7 +224,7 @@ import { faqSchema } from '@santi020k/og/schema'
 export const site = defineSite({
   jsonLd: { publisher: { logo: '/icon-512.png', name: 'Example', sameAs: ['https://github.com/example'] } },
   siteName: 'Example',
-  siteUrl: 'https://example.com',
+  siteUrl: 'https://example.com'
 })
 
 export const guide = site.page({
@@ -233,21 +233,21 @@ export const guide = site.page({
   jsonLd: {
     articleType: 'TechArticle',
     breadcrumbs: [{ href: '/', name: 'Home' }, { href: '/guides/', name: 'Guides' }, { name: 'Structured data' }],
-    nodes: [faqSchema([{ answer: 'Yes.', question: 'Is it generated?' }])],
+    nodes: [faqSchema([{ answer: 'Yes.', question: 'Is it generated?' }])]
   },
   pathname: '/guides/structured-data/',
-  title: 'Structured data',
+  title: 'Structured data'
 })
 ```
 
-| Node | When |
-| --- | --- |
-| `WebSite` | Every page. Named after `siteName`. |
-| `Organization` or `Person` | When `jsonLd.publisher` is set. |
-| `WebPage`, or `ProfilePage` for `type: 'profile'` | Every page, with its image and article dates. |
-| `Article`, or the page's `jsonLd.articleType` | Article pages, with authors, dates, section and tags. |
-| `BreadcrumbList` | When the page lists `jsonLd.breadcrumbs`. The last item defaults to the page. |
-| Anything else | `jsonLd.nodes`, such as the recipes below. |
+| Node                                              | When                                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `WebSite`                                         | Every page. Named after `siteName`.                                           |
+| `Organization` or `Person`                        | When `jsonLd.publisher` is set.                                               |
+| `WebPage`, or `ProfilePage` for `type: 'profile'` | Every page, with its image and article dates.                                 |
+| `Article`, or the page's `jsonLd.articleType`     | Article pages, with authors, dates, section and tags.                         |
+| `BreadcrumbList`                                  | When the page lists `jsonLd.breadcrumbs`. The last item defaults to the page. |
+| Anything else                                     | `jsonLd.nodes`, such as the recipes below.                                    |
 
 Nodes link to each other with stable `@id` values based on the canonical URL. A page can enable JSON-LD
 with its own `jsonLd` options even when the site doesn't, and `jsonLd: false` leaves it out of that page.
@@ -269,15 +269,18 @@ import { articleSchema, composeJsonLd, organizationSchema, serializeJsonLd } fro
 const publisher = organizationSchema({
   id: 'https://example.com/#organization',
   name: 'Example',
-  url: 'https://example.com',
+  url: 'https://example.com'
 })
 
-const jsonLd = composeJsonLd(publisher, articleSchema({
-  name: 'A useful guide',
-  datePublished: '2026-08-24',
+const jsonLd = composeJsonLd(
   publisher,
-  url: 'https://example.com/guides/useful',
-}))
+  articleSchema({
+    name: 'A useful guide',
+    datePublished: '2026-08-24',
+    publisher,
+    url: 'https://example.com/guides/useful'
+  })
+)
 
 const safeScriptContents = serializeJsonLd(jsonLd)
 ```
@@ -286,27 +289,24 @@ Recipes are deliberately open. Extend a known recipe with additional Schema.org 
 an arbitrary node, or create a reusable domain recipe:
 
 ```ts
-import {
-  defineSchema,
-  defineSchemaRecipe,
-  extendSchema,
-  softwareApplicationSchema,
-} from '@santi020k/og/schema'
+import { defineSchema, defineSchemaRecipe, extendSchema, softwareApplicationSchema } from '@santi020k/og/schema'
 
-const app = extendSchema(
-  softwareApplicationSchema({ name: 'Example', url: 'https://example.com' }),
-  { featureList: ['Fast', 'Accessible'], screenshot: 'https://example.com/app.png' },
-)
+const app = extendSchema(softwareApplicationSchema({ name: 'Example', url: 'https://example.com' }), {
+  featureList: ['Fast', 'Accessible'],
+  screenshot: 'https://example.com/app.png'
+})
 
 const faqSchema = defineSchemaRecipe((questions: readonly { answer: string; question: string }[]) =>
   defineSchema({
     '@type': 'FAQPage',
-    mainEntity: questions.map(item => defineSchema({
-      '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: defineSchema({ '@type': 'Answer', text: item.answer }),
-    })),
-  }),
+    mainEntity: questions.map(item =>
+      defineSchema({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: defineSchema({ '@type': 'Answer', text: item.answer })
+      })
+    )
+  })
 )
 ```
 
@@ -320,24 +320,25 @@ Content collections can generate detail cards plus pagination and grouped archiv
 ```ts
 import { collectContentCards, groupArchive, paginateArchive } from '@santi020k/og/content'
 
-cards: () => collectContentCards({
-  directory: 'src/content/blog',
-  coverFields: ['coverImage.ogImage', 'cover'],
-  resolveCover: true,
-  route: entry => `/blog/${entry.slug.split('/').at(-1)}/`,
-  archives: [
-    paginateArchive({
-      pageSize: 10,
-      basePath: '/blog/',
-      data: page => ({ title: `Blog · Page ${page.pageNumber}` }),
-    }),
-    groupArchive({
-      field: 'tags',
-      basePath: '/blog/tags/',
-      data: group => ({ title: `${group.group} posts` }),
-    }),
-  ],
-})
+cards: () =>
+  collectContentCards({
+    directory: 'src/content/blog',
+    coverFields: ['coverImage.ogImage', 'cover'],
+    resolveCover: true,
+    route: entry => `/blog/${entry.slug.split('/').at(-1)}/`,
+    archives: [
+      paginateArchive({
+        pageSize: 10,
+        basePath: '/blog/',
+        data: page => ({ title: `Blog · Page ${page.pageNumber}` })
+      }),
+      groupArchive({
+        field: 'tags',
+        basePath: '/blog/tags/',
+        data: group => ({ title: `${group.group} posts` })
+      })
+    ]
+  })
 ```
 
 Nested cover fields use dot notation. Covers that start with `./` or `../` resolve beside the content
@@ -373,8 +374,8 @@ export default defineAuditConfig({
   siteUrl: 'https://example.com',
   ...standardAuditRules({
     sitemap: { reportOrphans: true },
-    alternates: { requireXDefault: true },
-  }),
+    alternates: { requireXDefault: true }
+  })
 })
 ```
 
@@ -427,9 +428,9 @@ export default defineAuditConfig({
     maxTitleLength: 65,
     maxDescriptionLength: 160,
     requireUniqueDescriptions: true,
-    matchManifestMetadata: true,
+    matchManifestMetadata: true
   },
-  failOnWarnings: true,
+  failOnWarnings: true
 })
 ```
 
@@ -466,17 +467,17 @@ export default defineAuditConfig({
 
 Launch audits and `santi-og inspect` also warn about tags that are present but could be better:
 
-| Code | Problem |
-| --- | --- |
-| `missing-og-site-name` | No `og:site_name`, so shares don't show the site name |
-| `invalid-og-type` | `og:type` is not an Open Graph type, such as `website`, `article` or `profile` |
-| `invalid-og-locale`, `og-locale-mismatch` | `og:locale` is not written like `en_US`, or its language differs from `<html lang>` |
-| `invalid-article-published-time`, `invalid-article-modified-time` | An article date is not an ISO 8601 date that exists. Dates without an offset count as UTC |
-| `missing-article-published-time`, `article-modified-before-published` | An article has no publication date, or was modified before it was published |
-| `description-repeats-title` | The description is the same as the title |
-| `insecure-og-image` | An HTTPS page uses an HTTP `og:image` |
-| `small-og-image`, `og-image-aspect-ratio` | A large card image is smaller than 1200×630 or far from 1.91:1, or a summary image is smaller than 144×144 |
-| `incomplete-json-ld` | JSON-LD has no `https://schema.org` context, or an item has no `@type` |
+| Code                                                                  | Problem                                                                                                    |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `missing-og-site-name`                                                | No `og:site_name`, so shares don't show the site name                                                      |
+| `invalid-og-type`                                                     | `og:type` is not an Open Graph type, such as `website`, `article` or `profile`                             |
+| `invalid-og-locale`, `og-locale-mismatch`                             | `og:locale` is not written like `en_US`, or its language differs from `<html lang>`                        |
+| `invalid-article-published-time`, `invalid-article-modified-time`     | An article date is not an ISO 8601 date that exists. Dates without an offset count as UTC                  |
+| `missing-article-published-time`, `article-modified-before-published` | An article has no publication date, or was modified before it was published                                |
+| `description-repeats-title`                                           | The description is the same as the title                                                                   |
+| `insecure-og-image`                                                   | An HTTPS page uses an HTTP `og:image`                                                                      |
+| `small-og-image`, `og-image-aspect-ratio`                             | A large card image is smaller than 1200×630 or far from 1.91:1, or a summary image is smaller than 144×144 |
+| `incomplete-json-ld`                                                  | JSON-LD has no `https://schema.org` context, or an item has no `@type`                                     |
 
 Pages made with `defineSite` and a `siteName` pass all of these. Without `failOnWarnings`, they do not fail
 the audit.
@@ -486,16 +487,16 @@ the audit.
 `--launch`, `--standards` and `standardAuditRules()` check the tags that browsers use outside the
 page content on every indexable page:
 
-| Check | Result |
-| --- | --- |
-| Icon, Apple touch icon or manifest link has no built file | Error |
-| Icon is unreadable, or the manifest is not a JSON object | Error |
-| Manifest icon has no `src` or no built file | Error |
-| Declared `sizes` differ from the PNG, ICO or other raster file | Warning |
-| Missing `charset`, `viewport`, `theme-color`, favicon or `apple-touch-icon` | Warning |
-| `theme-color` or a manifest color is not a CSS color | Warning |
-| Missing manifest link | Off by default |
-| Manifest lacks something needed to install the site | Off by default |
+| Check                                                                       | Result         |
+| --------------------------------------------------------------------------- | -------------- |
+| Icon, Apple touch icon or manifest link has no built file                   | Error          |
+| Icon is unreadable, or the manifest is not a JSON object                    | Error          |
+| Manifest icon has no `src` or no built file                                 | Error          |
+| Declared `sizes` differ from the PNG, ICO or other raster file              | Warning        |
+| Missing `charset`, `viewport`, `theme-color`, favicon or `apple-touch-icon` | Warning        |
+| `theme-color` or a manifest color is not a CSS color                        | Warning        |
+| Missing manifest link                                                       | Off by default |
+| Manifest lacks something needed to install the site                         | Off by default |
 
 A `favicon.ico` at the root of the build counts as a favicon without a link. Data URLs and icons on
 another origin are not checked. Set `siteUrl` so the audit recognizes the site's own absolute URLs.
@@ -506,8 +507,8 @@ standardAuditRules({
     requireThemeColor: false, // also requireFavicon and requireAppleIcon
     requireManifest: true,
     requireInstallable: true, // name, start URL, display mode, 192px and 512px icons
-    severity: 'error', // for missing tags, invalid colors and wrong sizes
-  },
+    severity: 'error' // for missing tags, invalid colors and wrong sizes
+  }
 })
 ```
 
@@ -525,11 +526,11 @@ site serves `/favicon.ico`. Programmatic results expose the tags as `metadata.br
 An audit catches a broken page, not a change nobody meant to make. `santi-og diff <base> <head>` compares
 two builds route by route and reports what changed:
 
-| Severity | Changes |
-| --- | --- |
-| Error | An indexable page removed or made noindex; a title, description, canonical URL, `og:title`, `og:description` or `og:image` removed; a social image file missing for the same URL. |
-| Warning | A changed canonical URL; a removed `og:image:alt`, `twitter:image`, `twitter:card`, `og:type`, JSON-LD type or hreflang alternate; a page that starts redirecting or becomes indexable. |
-| Other | Everything else: edited copy, new pages, new types, and social images whose pixels changed. |
+| Severity | Changes                                                                                                                                                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Error    | An indexable page removed or made noindex; a title, description, canonical URL, `og:title`, `og:description` or `og:image` removed; a social image file missing for the same URL.       |
+| Warning  | A changed canonical URL; a removed `og:image:alt`, `twitter:image`, `twitter:card`, `og:type`, JSON-LD type or hreflang alternate; a page that starts redirecting or becomes indexable. |
+| Other    | Everything else: edited copy, new pages, new types, and social images whose pixels changed.                                                                                             |
 
 Problems on pages that stay noindex are reported as other changes. The command exits with an error when
 it finds errors, or warnings with `--fail-on-warnings`. `--markdown` prints a comment for the pull request
@@ -595,7 +596,7 @@ import {
   createAlternateLinksAuditRule,
   createLlmsAuditRule,
   createRobotsAuditRule,
-  createSitemapAuditRule,
+  createSitemapAuditRule
 } from '@santi020k/og/audit/rules'
 
 const result = await auditSite({
@@ -605,10 +606,10 @@ const result = await auditSite({
     createSitemapAuditRule({ reportOrphans: true }),
     createRobotsAuditRule({
       requiredDirectives: [{ name: 'Allow', value: '/' }],
-      expectedSitemaps: ['https://example.com/sitemap.xml'],
+      expectedSitemaps: ['https://example.com/sitemap.xml']
     }),
     createAlternateLinksAuditRule({ requireXDefault: true }),
-    createLlmsAuditRule({ compatibilityFiles: ['llm.txt'] }),
-  ],
+    createLlmsAuditRule({ compatibilityFiles: ['llm.txt'] })
+  ]
 })
 ```

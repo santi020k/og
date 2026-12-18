@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it as test, vi } from 'vitest'
 
 import packageManifest from '../package.json' with { type: 'json' }
 import { compare } from '../src/compare.js'
@@ -36,39 +36,44 @@ afterEach(async () => {
 })
 
 describe('generate', () => {
-  it('adapts legacy specs, encoded renderers, and absolute outputs', async () => {
+  test('adapts legacy specs, encoded renderers, and absolute outputs', async () => {
     const outputDirectory = '/project/public/og'
     const cards = fromLegacyCards([{ outFile: 'index.svg', props: { title: 'Legacy' } }])
     const renderer = createEncodedRenderer<CardData>(data => `<svg>${data.title}</svg>`)
 
     expect(cards).toEqual([{ data: { title: 'Legacy' }, output: 'index.svg' }])
 
-    expect(relativeOutput(outputDirectory, '/project/public/og/pages/index.svg'))
-      .toBe('pages/index.svg')
+    expect(relativeOutput(outputDirectory, '/project/public/og/pages/index.svg')).toBe('pages/index.svg')
 
-    expect(await renderer(cards[0]?.data ?? { title: '' }, {
-      format: 'svg',
-      height: 630,
-      outputPath: '/tmp/index.svg',
-      root: '/tmp',
-      width: 1200
-    })).toBe('<svg>Legacy</svg>')
+    expect(
+      await renderer(cards[0]?.data ?? { title: '' }, {
+        format: 'svg',
+        height: 630,
+        outputPath: '/tmp/index.svg',
+        root: '/tmp',
+        width: 1200
+      })
+    ).toBe('<svg>Legacy</svg>')
   })
 
-  it('maps URL pathnames to portable card outputs', () => {
-    expect(pathnameOutput('/docs/getting started/', { extension: '.png' }))
-      .toBe('docs--getting~20started.png')
+  test('maps URL pathnames to portable card outputs', () => {
+    expect(pathnameOutput('/docs/getting started/', { extension: '.png' })).toBe('docs--getting~20started.png')
 
-    expect(createPathCards([
-      { data: { title: 'Home' }, pathname: '/' },
-      { data: { title: 'API' }, pathname: '/docs/api' }
-    ], { directory: 'pages' })).toEqual([
+    expect(
+      createPathCards(
+        [
+          { data: { title: 'Home' }, pathname: '/' },
+          { data: { title: 'API' }, pathname: '/docs/api' }
+        ],
+        { directory: 'pages' }
+      )
+    ).toEqual([
       { data: { title: 'Home' }, output: 'pages/index.webp', route: { pathname: '/' } },
       { data: { title: 'API' }, output: 'pages/docs--api.webp', route: { pathname: '/docs/api' } }
     ])
   })
 
-  it('writes and checks a deterministic route manifest', async () => {
+  test('writes and checks a deterministic route manifest', async () => {
     const root = await createRoot()
 
     const config: OgConfig<CardData> = {
@@ -100,7 +105,7 @@ describe('generate', () => {
     expect((await generate(config, { check: true })).stale).toContain('public/og/manifest.json')
   })
 
-  it('versions public route images from the complete generation fingerprint', async () => {
+  test('versions public route images from the complete generation fingerprint', async () => {
     const root = await createRoot()
     const source = path.join(root, 'brand.txt')
 
@@ -119,7 +124,7 @@ describe('generate', () => {
     const manifestPath = path.join(root, 'public/og/manifest.json')
 
     const first = JSON.parse(await readFile(manifestPath, 'utf8')) as {
-      routes: Record<string, { images: { url?: string, version?: string }[] }>
+      routes: Record<string, { images: { url?: string; version?: string }[] }>
     }
 
     const firstImage = first.routes['/']?.images[0]
@@ -146,48 +151,38 @@ describe('generate', () => {
     expect((await generate(config, { check: true })).stale).toEqual([])
   })
 
-  it('maps typed catalogs and renders multiple formats with format-aware aliases', async () => {
+  test('maps typed catalogs and renders multiple formats with format-aware aliases', async () => {
     const root = await createRoot()
 
-    const cards = createCards(
-      [{ slug: 'hello', title: 'Hello' }],
-      item => ({ title: item.title }),
-      {
-        formatAliases: () => ({ png: ['social/hello.png'] }),
-        formats: ['png', 'svg'],
-        output: item => `${item.slug}.webp`,
-        sources: item => [`content/${item.slug}.md`]
-      }
-    )
+    const cards = createCards([{ slug: 'hello', title: 'Hello' }], item => ({ title: item.title }), {
+      formatAliases: () => ({ png: ['social/hello.png'] }),
+      formats: ['png', 'svg'],
+      output: item => `${item.slug}.webp`,
+      sources: item => [`content/${item.slug}.md`]
+    })
 
     await mkdir(path.join(root, 'content'))
 
     await writeFile(path.join(root, 'content/hello.md'), 'Hello')
 
-    const renderer = vi.fn<OgRenderer<CardData>>((data, context) => (
+    const renderer = vi.fn<OgRenderer<CardData>>((data, context) =>
       context.format === 'svg' ? `<svg>${data.title}</svg>` : Buffer.from(`${context.format}:${data.title}`)
-    ))
+    )
 
     const result = await generate({ cards, renderer, root })
 
-    expect(result.generated).toEqual([
-      'hello.webp',
-      'hello.png',
-      'social/hello.png',
-      'hello.svg'
-    ])
+    expect(result.generated).toEqual(['hello.webp', 'hello.png', 'social/hello.png', 'hello.svg'])
 
     expect(renderer).toHaveBeenCalledTimes(3)
 
-    await expect(readFile(path.join(root, 'public/og/social/hello.png'), 'utf8'))
-      .resolves.toBe('png:Hello')
+    await expect(readFile(path.join(root, 'public/og/social/hello.png'), 'utf8')).resolves.toBe('png:Hello')
 
     const cache: unknown = JSON.parse(await readFile(path.join(root, '.og-cache.json'), 'utf8'))
 
     expect(cache).toMatchObject({ generatorVersion: packageManifest.version })
   })
 
-  it('writes cards and skips unchanged outputs using content fingerprints', async () => {
+  test('writes cards and skips unchanged outputs using content fingerprints', async () => {
     const root = await createRoot()
     const renderer = vi.fn<OgRenderer<CardData>>(data => `<svg>${data.title}</svg>`)
 
@@ -206,19 +201,20 @@ describe('generate', () => {
 
     expect(renderer).toHaveBeenCalledTimes(1)
 
-    await expect(readFile(path.join(root, 'public/og/pages/index.svg'), 'utf8'))
-      .resolves.toBe('<svg>Hello</svg>')
+    await expect(readFile(path.join(root, 'public/og/pages/index.svg'), 'utf8')).resolves.toBe('<svg>Hello</svg>')
   })
 
-  it('invalidates a card when its data or declared source changes', async () => {
+  test('invalidates a card when its data or declared source changes', async () => {
     const root = await createRoot()
     const source = path.join(root, 'template.svg')
 
-    const cards: OgCard<CardData>[] = [{
-      data: { title: 'First' },
-      output: 'index.svg',
-      sources: ['template.svg']
-    }]
+    const cards: OgCard<CardData>[] = [
+      {
+        data: { title: 'First' },
+        output: 'index.svg',
+        sources: ['template.svg']
+      }
+    ]
 
     const renderer = vi.fn<OgRenderer<CardData>>(data => `<svg>${data.title}</svg>`)
     const config: OgConfig<CardData> = { cards, renderer, root }
@@ -242,7 +238,7 @@ describe('generate', () => {
     expect(renderer).toHaveBeenCalledTimes(3)
   })
 
-  it('invalidates every card when the semantic cache key changes', async () => {
+  test('invalidates every card when the semantic cache key changes', async () => {
     const root = await createRoot()
     const renderer = vi.fn<OgRenderer<CardData>>(data => `<svg>${data.title}</svg>`)
 
@@ -268,7 +264,7 @@ describe('generate', () => {
     expect(renderer).toHaveBeenCalledTimes(2)
   })
 
-  it('detects corrupted output bytes in generate and check modes', async () => {
+  test('detects corrupted output bytes in generate and check modes', async () => {
     const root = await createRoot()
     const output = path.join(root, 'public/og/index.svg')
 
@@ -289,7 +285,7 @@ describe('generate', () => {
     await expect(readFile(output, 'utf8')).resolves.toBe('<svg>Original</svg>')
   })
 
-  it('expands source callbacks and glob patterns', async () => {
+  test('expands source callbacks and glob patterns', async () => {
     const root = await createRoot()
     const sourceDirectory = path.join(root, 'covers')
 
@@ -311,16 +307,18 @@ describe('generate', () => {
     expect((await generate(config)).generated).toEqual(['index.svg'])
   })
 
-  it('writes aliases and named output directories with one render', async () => {
+  test('writes aliases and named output directories with one render', async () => {
     const root = await createRoot()
     const renderer = vi.fn<OgRenderer<CardData>>(data => `<svg>${data.title}</svg>`)
 
     const config: OgConfig<CardData> = {
-      cards: [{
-        aliases: ['og-image.svg', { directory: 'app', output: 'route.svg' }],
-        data: { title: 'Shared' },
-        output: 'og.svg'
-      }],
+      cards: [
+        {
+          aliases: ['og-image.svg', { directory: 'app', output: 'route.svg' }],
+          data: { title: 'Shared' },
+          output: 'og.svg'
+        }
+      ],
       outputDirectories: { app: 'apps/site/public' },
       renderer,
       root
@@ -332,18 +330,16 @@ describe('generate', () => {
 
     expect(renderer).toHaveBeenCalledOnce()
 
-    await expect(readFile(path.join(root, 'apps/site/public/route.svg'), 'utf8'))
-      .resolves.toBe('<svg>Shared</svg>')
+    await expect(readFile(path.join(root, 'apps/site/public/route.svg'), 'utf8')).resolves.toBe('<svg>Shared</svg>')
 
     const cleaned = await generate({ cards: [], clean: true, renderer, root })
 
     expect(cleaned.cleaned).toEqual(['app:route.svg', 'og-image.svg', 'og.svg'])
 
-    await expect(readFile(path.join(root, 'apps/site/public/route.svg')))
-      .rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(path.join(root, 'apps/site/public/route.svg'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('copies pass-through assets and tracks them for cleanup', async () => {
+  test('copies pass-through assets and tracks them for cleanup', async () => {
     const root = await createRoot()
 
     await writeFile(path.join(root, 'icon.svg'), '<svg>icon</svg>')
@@ -365,12 +361,13 @@ describe('generate', () => {
     expect((await generate(config)).cleaned).toEqual(['icon-copy.svg', 'icon.svg'])
   })
 
-  it('compares generated pixels without replacing the existing output', async () => {
+  test('compares generated pixels without replacing the existing output', async () => {
     const root = await createRoot()
 
     const config: OgConfig<CardData> = {
       cards: [{ data: { title: 'Current' }, output: 'index.svg' }],
-      renderer: () => '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>',
+      renderer: () =>
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>',
       root
     }
 
@@ -378,7 +375,10 @@ describe('generate', () => {
 
     const output = path.join(root, 'public/og/index.svg')
 
-    await writeFile(output, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="blue"/></svg>')
+    await writeFile(
+      output,
+      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="blue"/></svg>'
+    )
 
     const comparisons = await compare(config)
 
@@ -391,7 +391,7 @@ describe('generate', () => {
     await expect(readFile(output, 'utf8')).resolves.toContain('fill="blue"')
   })
 
-  it('cleans only obsolete outputs tracked by the manifest', async () => {
+  test('cleans only obsolete outputs tracked by the manifest', async () => {
     const root = await createRoot()
     const cards: OgCard<CardData>[] = [{ data: { title: 'Tracked' }, output: 'tracked.svg' }]
 
@@ -415,15 +415,17 @@ describe('generate', () => {
     await expect(readFile(path.join(root, 'public/og/untracked.txt'), 'utf8')).resolves.toBe('keep')
   })
 
-  it('cleans removed cards at their recorded default and named bases after remapping', async () => {
+  test('cleans removed cards at their recorded default and named bases after remapping', async () => {
     const root = await createRoot()
 
     const config: OgConfig<CardData> = {
-      cards: [{
-        aliases: [{ directory: 'docs', output: 'alias.svg' }],
-        data: { title: 'Old' },
-        output: 'card.svg'
-      }],
+      cards: [
+        {
+          aliases: [{ directory: 'docs', output: 'alias.svg' }],
+          data: { title: 'Old' },
+          output: 'card.svg'
+        }
+      ],
       clean: true,
       outputDirectories: { docs: 'old/docs' },
       outputDirectory: 'old',
@@ -455,7 +457,7 @@ describe('generate', () => {
     }
   })
 
-  it.each([true, false])('records a moved destination on a cache hit or render (cached: %s)', async cached => {
+  test.each([true, false])('records a moved destination on a cache hit or render (cached: %s)', async cached => {
     const root = await createRoot()
 
     const config: OgConfig<CardData> = {
@@ -497,7 +499,7 @@ describe('generate', () => {
     await expect(readFile(secondFile)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('protects active paths when a former named output takes over the default key', async () => {
+  test('protects active paths when a former named output takes over the default key', async () => {
     const root = await createRoot()
 
     const config: OgConfig<CardData> = {
@@ -528,7 +530,7 @@ describe('generate', () => {
     await expect(readFile(path.join(root, 'public/og/card.svg'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('keeps staged cleanup inside the staging root, even when a named directory disappears', async () => {
+  test('keeps staged cleanup inside the staging root, even when a named directory disappears', async () => {
     const root = await createRoot()
     const stagingDirectory = await createRoot()
 
@@ -552,14 +554,19 @@ describe('generate', () => {
 
     expect(await readFile(path.join(root, 'public/docs/card.svg'), 'utf8')).toBe('Stage')
 
-    await expect(generate({
-      ...config,
-      cards: [],
-      outputDirectories: { '../../escape': 'public/docs' }
-    }, { stagingDirectory })).rejects.toThrow('must stay inside')
+    await expect(
+      generate(
+        {
+          ...config,
+          cards: [],
+          outputDirectories: { '../../escape': 'public/docs' }
+        },
+        { stagingDirectory }
+      )
+    ).rejects.toThrow('must stay inside')
   })
 
-  it('does not guess a legacy cleanup path or trust a cache path outside its root', async () => {
+  test('does not guess a legacy cleanup path or trust a cache path outside its root', async () => {
     const parent = await createRoot()
     const root = path.join(parent, 'site')
     const manifest = path.join(root, '.og-cache.json')
@@ -575,16 +582,19 @@ describe('generate', () => {
 
     expect(await readFile(path.join(root, 'card.svg'), 'utf8')).toBe('untracked')
 
-    await writeFile(manifest, JSON.stringify({
-      entries: { 'card.svg': { baseDirectory: '..', fingerprint: 'invalid' } },
-      generatorVersion: packageManifest.version,
-      version: 3
-    }))
+    await writeFile(
+      manifest,
+      JSON.stringify({
+        entries: { 'card.svg': { baseDirectory: '..', fingerprint: 'invalid' } },
+        generatorVersion: packageManifest.version,
+        version: 3
+      })
+    )
 
     await expect(generate(config)).rejects.toThrow('must stay inside')
   })
 
-  it('refuses to follow a retired output directory replaced by a symlink', async () => {
+  test('refuses to follow a retired output directory replaced by a symlink', async () => {
     const root = await createRoot()
     const external = await createRoot()
     const config = { clean: true, outputDirectory: 'old', renderer: () => 'tracked', root }
@@ -602,7 +612,7 @@ describe('generate', () => {
     expect(await readFile(path.join(external, 'card.svg'), 'utf8')).toBe('untracked')
   })
 
-  it('keeps a former output that is now an asset source', async () => {
+  test('keeps a former output that is now an asset source', async () => {
     const root = await createRoot()
     const config = { clean: true, outputDirectory: 'old', renderer: () => 'card', root }
 
@@ -626,7 +636,7 @@ describe('generate', () => {
     expect((await generate(moved, { check: true })).stale).toEqual([])
   })
 
-  it('leaves a former output alone once another tool has replaced it', async () => {
+  test('leaves a former output alone once another tool has replaced it', async () => {
     const root = await createRoot()
     const file = path.join(root, 'old/card.svg')
     const config = { clean: true, renderer: () => 'card', root }
@@ -640,29 +650,33 @@ describe('generate', () => {
     expect(await readFile(file, 'utf8')).toBe('replacement')
   })
 
-  it('keeps the previous card until its replacement is written', async () => {
+  test('keeps the previous card until its replacement is written', async () => {
     const root = await createRoot()
     const file = path.join(root, 'old/card.svg')
     const config = { cards: [{ data: {}, output: 'card.svg' }], clean: true, root }
 
     await generate({ ...config, outputDirectory: 'old', renderer: () => 'card' })
 
-    await expect(generate({
-      ...config,
-      outputDirectory: 'new',
-      renderer: () => {
-        throw new Error('render failed')
-      }
-    })).rejects.toThrow('render failed')
+    await expect(
+      generate({
+        ...config,
+        outputDirectory: 'new',
+        renderer: () => {
+          throw new Error('render failed')
+        }
+      })
+    ).rejects.toThrow('render failed')
 
     expect(await readFile(file, 'utf8')).toBe('card')
 
-    expect((await generate({ ...config, outputDirectory: 'new', renderer: () => 'card' })).cleaned).toEqual(['card.svg'])
+    expect((await generate({ ...config, outputDirectory: 'new', renderer: () => 'card' })).cleaned).toEqual([
+      'card.svg'
+    ])
 
     await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('survives renaming an output by case only', async () => {
+  test('survives renaming an output by case only', async () => {
     const root = await createRoot()
     const config = { clean: true, renderer: () => 'card', root }
 
@@ -673,7 +687,7 @@ describe('generate', () => {
     expect(await readFile(path.join(root, 'public/og/card.svg'), 'utf8')).toBe('card')
   })
 
-  it('keeps a former output that an asset source links to', async () => {
+  test('keeps a former output that an asset source links to', async () => {
     const root = await createRoot()
     const config = { clean: true, renderer: () => 'card', root }
 
@@ -693,10 +707,13 @@ describe('generate', () => {
     expect((await generate(moved, { force: true })).generated).toEqual(['card.svg'])
   })
 
-  it('releases former outputs whose path or parent folder changed type', async () => {
+  test('releases former outputs whose path or parent folder changed type', async () => {
     const root = await createRoot()
     const config = { clean: true, renderer: () => 'card', root }
-    const cards = [{ data: {}, output: 'card.svg' }, { data: {}, output: 'nested/card.svg' }]
+    const cards = [
+      { data: {}, output: 'card.svg' },
+      { data: {}, output: 'nested/card.svg' }
+    ]
 
     await generate({ ...config, cards, outputDirectory: 'old' })
 
@@ -717,21 +734,26 @@ describe('generate', () => {
     expect((await generate(moved)).skipped).toEqual(['card.svg', 'nested/card.svg'])
   })
 
-  it('replaces a card with a folder of the same name only after rendering', async () => {
+  test('replaces a card with a folder of the same name only after rendering', async () => {
     const root = await createRoot()
     const file = path.join(root, 'public/og/card.svg')
     const config = { clean: true, renderer: () => 'card', root }
-    const cards = [{ data: {}, output: 'card.svg/nested.svg' }, { data: {}, output: 'other.svg' }]
+    const cards = [
+      { data: {}, output: 'card.svg/nested.svg' },
+      { data: {}, output: 'other.svg' }
+    ]
 
     await generate({ ...config, cards: [{ data: {}, output: 'card.svg' }] })
 
-    await expect(generate({
-      ...config,
-      cards,
-      renderer: () => {
-        throw new Error('render failed')
-      }
-    })).rejects.toThrow('render failed')
+    await expect(
+      generate({
+        ...config,
+        cards,
+        renderer: () => {
+          throw new Error('render failed')
+        }
+      })
+    ).rejects.toThrow('render failed')
 
     expect(await readFile(file, 'utf8')).toBe('card')
 
@@ -749,7 +771,7 @@ describe('generate', () => {
     expect((await generate({ ...config, cards }, { check: true })).stale).toEqual([])
   })
 
-  it('keeps staged cards apart when a renderer reuses its buffer', async () => {
+  test('keeps staged cards apart when a renderer reuses its buffer', async () => {
     const root = await createRoot()
     const shared = Buffer.alloc(1)
     const config = { clean: true, concurrency: 1, root }
@@ -771,22 +793,25 @@ describe('generate', () => {
     }
   })
 
-  it('reports stale outputs in check mode without writing', async () => {
+  test('reports stale outputs in check mode without writing', async () => {
     const root = await createRoot()
     const output = path.join(root, 'public/og/index.svg')
 
-    const result = await generate({
-      cards: [{ data: { title: 'Missing' }, output: 'index.svg' }],
-      renderer: data => `<svg>${data.title}</svg>`,
-      root
-    }, { check: true })
+    const result = await generate(
+      {
+        cards: [{ data: { title: 'Missing' }, output: 'index.svg' }],
+        renderer: data => `<svg>${data.title}</svg>`,
+        root
+      },
+      { check: true }
+    )
 
     expect(result.stale).toEqual(['index.svg'])
 
     await expect(readFile(output)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('reserves both manifest paths before writing any outputs', async () => {
+  test('reserves both manifest paths before writing any outputs', async () => {
     const root = await createRoot()
     const renderer = vi.fn(() => '<svg/>')
 
@@ -799,10 +824,12 @@ describe('generate', () => {
 
     await writeFile(path.join(root, 'input.json'), '{}')
 
-    await expect(generate({
-      ...config,
-      assets: [{ output: 'manifest.json', source: 'input.json' }]
-    })).rejects.toThrow('Duplicate OG output')
+    await expect(
+      generate({
+        ...config,
+        assets: [{ output: 'manifest.json', source: 'input.json' }]
+      })
+    ).rejects.toThrow('Duplicate OG output')
 
     for (const manifest of ['public/og/card.svg', 'public/og/manifest.json']) {
       await expect(generate({ ...config, cache: { manifest } })).rejects.toThrow('Duplicate OG output')
@@ -813,7 +840,7 @@ describe('generate', () => {
     await expect(readFile(path.join(root, 'public/og/manifest.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('preserves renderer file selection even when a shared source glob includes every choice', async () => {
+  test('preserves renderer file selection even when a shared source glob includes every choice', async () => {
     const root = await createRoot()
     const renderer: OgRenderer<CardData> = data => `<svg>${data.title}</svg>`
     let selected = 'example[1].txt'
@@ -840,23 +867,27 @@ describe('generate', () => {
     expect((await generate(config, { check: true })).stale).toEqual(['card.svg'])
   })
 
-  it('rejects traversal and duplicate output paths', async () => {
+  test('rejects traversal and duplicate output paths', async () => {
     const root = await createRoot()
     const renderer: OgRenderer<CardData> = data => `<svg>${data.title}</svg>`
 
-    await expect(generate({
-      cards: [{ data: { title: 'Escape' }, output: '../escape.svg' }],
-      renderer,
-      root
-    })).rejects.toThrow('must stay inside')
+    await expect(
+      generate({
+        cards: [{ data: { title: 'Escape' }, output: '../escape.svg' }],
+        renderer,
+        root
+      })
+    ).rejects.toThrow('must stay inside')
 
-    await expect(generate({
-      cards: [
-        { data: { title: 'One' }, output: 'same.svg' },
-        { data: { title: 'Two' }, output: 'same.svg' }
-      ],
-      renderer,
-      root
-    })).rejects.toThrow('Duplicate OG output')
+    await expect(
+      generate({
+        cards: [
+          { data: { title: 'One' }, output: 'same.svg' },
+          { data: { title: 'Two' }, output: 'same.svg' }
+        ],
+        renderer,
+        root
+      })
+    ).rejects.toThrow('Duplicate OG output')
   })
 })

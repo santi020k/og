@@ -1,8 +1,8 @@
 ---
 import MetadataHead from '@santi020k/og/astro/head'
 import { composeJsonLd, defineSchema, serializeJsonLd } from '@santi020k/og/schema'
-import { socialImage } from '../og-manifest'
 import { pages, site } from '../../site.mjs'
+import { socialImage } from '../og-manifest'
 
 interface Props {
   description: string
@@ -17,17 +17,64 @@ const image = socialImage(pathname)
 if (!image?.url) throw new Error(`Missing generated social card for ${pathname}`)
 const page = site.page({ ...definition, description, title, image: { ...definition.image, url: image.url } })
 const canonical = new URL(page.pathname, site.options.siteUrl)
-const author = defineSchema({ '@type': 'Person', '@id': 'https://santi020k.com/#person', name: 'Santiago Molina', url: 'https://santi020k.com' })
-const website = defineSchema({ '@type': 'WebSite', '@id': new URL('/#website', site.options.siteUrl).href, name: '@santi020k/og', url: site.options.siteUrl.toString(), inLanguage: 'en', author })
-const webPage = defineSchema({ '@type': 'WebPage', '@id': `${canonical.href}#page`, name: title, description, url: canonical.href, isPartOf: { '@type': 'WebSite', '@id': website['@id'] }, author })
-const context = pathname === '/checker/'
-  ? defineSchema({ '@type': 'WebApplication', name: title, description, url: canonical.href, applicationCategory: 'DeveloperApplication', operatingSystem: 'Any', author })
-  : pathname === '/docs/'
-    ? defineSchema({ '@type': 'BreadcrumbList', itemListElement: [
-        defineSchema({ '@type': 'ListItem', position: 1, name: 'Home', item: new URL('/', site.options.siteUrl).href }),
-        defineSchema({ '@type': 'ListItem', position: 2, name: 'Documentation', item: canonical.href })
-      ] })
-    : defineSchema({ '@type': 'SoftwareSourceCode', name: '@santi020k/og', description, url: canonical.href, codeRepository: 'https://github.com/santi020k/og', license: 'https://opensource.org/license/mit', programmingLanguage: 'TypeScript', runtimePlatform: 'Node.js', author })
+const author = defineSchema({
+  '@type': 'Person',
+  '@id': 'https://santi020k.com/#person',
+  name: 'Santiago Molina',
+  url: 'https://santi020k.com'
+})
+const website = defineSchema({
+  '@type': 'WebSite',
+  '@id': new URL('/#website', site.options.siteUrl).href,
+  name: '@santi020k/og',
+  url: site.options.siteUrl.toString(),
+  inLanguage: 'en',
+  author
+})
+const webPage = defineSchema({
+  '@type': 'WebPage',
+  '@id': `${canonical.href}#page`,
+  name: title,
+  description,
+  url: canonical.href,
+  isPartOf: { '@type': 'WebSite', '@id': website['@id'] },
+  author
+})
+const context =
+  pathname === '/checker/'
+    ? defineSchema({
+        '@type': 'WebApplication',
+        name: title,
+        description,
+        url: canonical.href,
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'Any',
+        author
+      })
+    : pathname === '/docs/'
+      ? defineSchema({
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            defineSchema({
+              '@type': 'ListItem',
+              position: 1,
+              name: 'Home',
+              item: new URL('/', site.options.siteUrl).href
+            }),
+            defineSchema({ '@type': 'ListItem', position: 2, name: 'Documentation', item: canonical.href })
+          ]
+        })
+      : defineSchema({
+          '@type': 'SoftwareSourceCode',
+          name: '@santi020k/og',
+          description,
+          url: canonical.href,
+          codeRepository: 'https://github.com/santi020k/og',
+          license: 'https://opensource.org/license/mit',
+          programmingLanguage: 'TypeScript',
+          runtimePlatform: 'Node.js',
+          author
+        })
 const structuredData = composeJsonLd(website, webPage, context)
 ---
 

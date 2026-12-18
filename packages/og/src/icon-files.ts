@@ -49,7 +49,8 @@ export const readIcoSizes = (bytes: Uint8Array): string[] | undefined => {
 
   const count = view.getUint16(4, true)
 
-  if (count === 0 || bytes.length < headerBytes + count * entryBytes) throw new Error('The ICO directory is incomplete.')
+  if (count === 0 || bytes.length < headerBytes + count * entryBytes)
+    throw new Error('The ICO directory is incomplete.')
 
   return Array.from({ length: count }, (_, index) => {
     const entry = headerBytes + index * entryBytes
@@ -64,9 +65,13 @@ export const readIcoSizes = (bytes: Uint8Array): string[] | undefined => {
 
 /** Describe declared pixel sizes that an icon file does not contain. */
 export const iconSizeProblem = (declared: string | undefined, actual: readonly string[]): string | undefined => {
-  const sizes = declared?.toLowerCase().split(/\s+/u).filter(size => /^\d+x\d+$/u.test(size)) ?? []
+  const sizes =
+    declared
+      ?.toLowerCase()
+      .split(/\s+/u)
+      .filter(size => /^\d+x\d+$/u.test(size)) ?? []
 
-  return sizes.some(size => !actual.includes(size)) ?
-    `declares ${sizes.join(', ')}, but the file contains ${actual.join(', ')}` :
-    undefined
+  return sizes.some(size => !actual.includes(size))
+    ? `declares ${sizes.join(', ')}, but the file contains ${actual.join(', ')}`
+    : undefined
 }

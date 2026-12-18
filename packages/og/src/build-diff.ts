@@ -29,8 +29,18 @@ export interface BuildPageSnapshot {
   twitterImage?: string
 }
 
-type TextField = 'canonical' | 'description' | 'image' | 'imageAlt' | 'ogDescription' | 'ogTitle' | 'ogType' |
-  'redirect' | 'title' | 'twitterCard' | 'twitterImage'
+type TextField =
+  | 'canonical'
+  | 'description'
+  | 'image'
+  | 'imageAlt'
+  | 'ogDescription'
+  | 'ogTitle'
+  | 'ogType'
+  | 'redirect'
+  | 'title'
+  | 'twitterCard'
+  | 'twitterImage'
 
 export type BuildDiffField = TextField | 'alternates' | 'imageContent' | 'indexable' | 'route' | 'schemaTypes'
 
@@ -60,7 +70,7 @@ export interface BuildDiff {
   base: string
   changes: readonly BuildDiffChange[]
   head: string
-  pages: { base: number, changed: number, head: number }
+  pages: { base: number; changed: number; head: number }
   removed: readonly string[]
   summary: Record<BuildDiffSeverity, number>
 }
@@ -88,10 +98,7 @@ const fieldRules: readonly FieldRule[] = [
   { added: 'warning', field: 'redirect', label: 'Redirect', removed: 'info' }
 ]
 
-const readBuild = async (
-  directory: string,
-  exclude: readonly string[]
-): Promise<Map<string, BuildPageSnapshot>> => {
+const readBuild = async (directory: string, exclude: readonly string[]): Promise<Map<string, BuildPageSnapshot>> => {
   const pages = new Map<string, BuildPageSnapshot>()
   const files: string[] = []
 
@@ -119,10 +126,13 @@ const readBuild = async (
     }
 
     const snapshot: BuildPageSnapshot = {
-      alternates: parsed.links.flatMap(link => link.rel?.toLowerCase().split(/\s+/u).includes('alternate') &&
-        link.hreflang && link.href ?
-        [`${link.hreflang.toLowerCase()} ${link.href}`] :
-        []).sort(),
+      alternates: parsed.links
+        .flatMap(link =>
+          link.rel?.toLowerCase().split(/\s+/u).includes('alternate') && link.hreflang && link.href
+            ? [`${link.hreflang.toLowerCase()} ${link.href}`]
+            : []
+        )
+        .sort(),
       file,
       indexable: !redirect && !blocksIndexing(robotsContent(parsed)),
       route,
@@ -167,9 +177,9 @@ const imageChange = async (before: Buffer, after: Buffer): Promise<string> => {
 
   const pixels = await comparePixels(before, after, beforeDetails, afterDetails)
 
-  return pixels?.different ?
-    `Social image changed: ${percent(pixels.ratio)} of pixels differ.` :
-    'Social image file changed, but its pixels are identical.'
+  return pixels?.different
+    ? `Social image changed: ${percent(pixels.ratio)} of pixels differ.`
+    : 'Social image file changed, but its pixels are identical.'
 }
 
 interface ImageComparison {
@@ -212,10 +222,10 @@ const createImageCache = () => {
   }
 
   return {
-    compare: (key: string, previous: Buffer, next: Buffer) => (
-      once(comparisons, key, () => compareImages(previous, next))
-    ),
-    read: (directory: string, image: string) => once(files, `${directory}\n${image}`, () => localImage(directory, image))
+    compare: (key: string, previous: Buffer, next: Buffer) =>
+      once(comparisons, key, () => compareImages(previous, next)),
+    read: (directory: string, image: string) =>
+      once(files, `${directory}\n${image}`, () => localImage(directory, image))
   }
 }
 
@@ -234,25 +244,33 @@ const listChanges = (
 
   return [
     ...removed.map(value => ({ before: value, field, message: `${label} removed: ${value}`, route, severity })),
-    ...added.map(value => ({ after: value, field, message: `${label} added: ${value}`, route, severity: 'info' as const }))
+    ...added.map(value => ({
+      after: value,
+      field,
+      message: `${label} added: ${value}`,
+      route,
+      severity: 'info' as const
+    }))
   ]
 }
 
 const comparePages = async (
   before: BuildPageSnapshot,
   after: BuildPageSnapshot,
-  directories: { base: string, head: string },
+  directories: { base: string; head: string },
   images: ImageCache | undefined
 ): Promise<BuildDiffChange[]> => {
   const { route } = after
   const changes: BuildDiffChange[] = []
   // Problems on a page that search engines and share previews ignore are only worth noting.
-  const severity = (value: BuildDiffSeverity): BuildDiffSeverity => after.indexable ? value : 'info'
+  const severity = (value: BuildDiffSeverity): BuildDiffSeverity => (after.indexable ? value : 'info')
 
   if (before.indexable !== after.indexable) {
-    changes.push(after.indexable ?
-      { field: 'indexable', message: 'Page is now indexable.', route, severity: 'warning' } :
-      { field: 'indexable', message: 'Page is no longer indexable.', route, severity: 'error' })
+    changes.push(
+      after.indexable
+        ? { field: 'indexable', message: 'Page is now indexable.', route, severity: 'warning' }
+        : { field: 'indexable', message: 'Page is no longer indexable.', route, severity: 'error' }
+    )
   }
 
   for (const rule of fieldRules) {
@@ -269,7 +287,8 @@ const comparePages = async (
     }
 
     if (!next) changes.push({ ...change, message: `${rule.label} removed.`, severity: severity(rule.removed) })
-    else if (previous) changes.push({ ...change, message: `${rule.label} changed.`, severity: severity(rule.changed ?? 'info') })
+    else if (previous)
+      changes.push({ ...change, message: `${rule.label} changed.`, severity: severity(rule.changed ?? 'info') })
     else changes.push({ ...change, message: `${rule.label} added.`, severity: severity(rule.added ?? 'info') })
   }
 
@@ -296,9 +315,11 @@ const comparePages = async (
     } else if (previous && next && !previous.equals(next)) {
       const { broken, message } = await images.compare(`${before.image}\n${after.image}`, previous, next)
 
-      changes.push(broken ?
-        { after: after.image, field: 'imageContent', message, route, severity: severity('error') } :
-        { field: 'imageContent', message, route, severity: 'info' })
+      changes.push(
+        broken
+          ? { after: after.image, field: 'imageContent', message, route, severity: severity('error') }
+          : { field: 'imageContent', message, route, severity: 'info' }
+      )
     }
   }
 
@@ -336,13 +357,14 @@ export const diffBuilds = async (options: BuildDiffOptions): Promise<BuildDiff> 
   for (const [route, after] of head) {
     const before = base.get(route)
 
-    if (before) changes.push(...await comparePages(before, after, directories, images))
+    if (before) changes.push(...(await comparePages(before, after, directories, images)))
   }
 
   const order = { error: 0, info: 2, warning: 1 }
 
-  changes.sort((first, second) => order[first.severity] - order[second.severity] ||
-    first.route.localeCompare(second.route))
+  changes.sort(
+    (first, second) => order[first.severity] - order[second.severity] || first.route.localeCompare(second.route)
+  )
 
   const summary = { error: 0, info: 0, warning: 0 }
 
@@ -366,7 +388,7 @@ export const diffBuilds = async (options: BuildDiffOptions): Promise<BuildDiff> 
 const cell = (value: string, limit = 120): string => {
   const short = value.length > limit ? `${value.slice(0, limit - 1)}…` : value
 
-  return short.replaceAll('\\', '\\\\').replaceAll('|', String.raw`\|`).replaceAll('`', '\'').replaceAll(/\s+/gu, ' ')
+  return short.replaceAll('\\', '\\\\').replaceAll('|', String.raw`\|`).replaceAll('`', "'").replaceAll(/\s+/gu, ' ')
 }
 
 const describe = (change: BuildDiffChange): string => {
@@ -378,9 +400,9 @@ const describe = (change: BuildDiffChange): string => {
   const sentence = values.join('; ')
 
   // List changes already name their value in the message.
-  return values.length && !['alternates', 'schemaTypes'].includes(change.field) ?
-    `${cell(change.message)} ${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.` :
-    cell(change.message)
+  return values.length && !['alternates', 'schemaTypes'].includes(change.field)
+    ? `${cell(change.message)} ${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`
+    : cell(change.message)
 }
 
 const plural = (count: number, word: string): string => `${String(count)} ${word}${count === 1 ? '' : 's'}`
@@ -407,18 +429,24 @@ export const buildDiffToMarkdown = (diff: BuildDiff, options: BuildDiffMarkdownO
 
   lines.push(
     `${plural(error, 'error')}, ${plural(warning, 'warning')} and ${plural(info, 'other change')} ` +
-    `across ${String(diff.pages.changed)} of ${plural(diff.pages.head, 'page')}. ` +
-    `${plural(diff.added.length, 'page')} added, ${String(diff.removed.length)} removed.`,
+      `across ${String(diff.pages.changed)} of ${plural(diff.pages.head, 'page')}. ` +
+      `${plural(diff.added.length, 'page')} added, ${String(diff.removed.length)} removed.`,
     ''
   )
 
   const table = (changes: readonly BuildDiffChange[], withSeverity: boolean): string[] => [
     withSeverity ? '| Severity | Route | Change |' : '| Route | Change |',
     withSeverity ? '| --- | --- | --- |' : '| --- | --- |',
-    ...changes.slice(0, limit).map(change => withSeverity ?
-      `| ${change.severity === 'error' ? 'Error' : 'Warning'} | \`${cell(change.route)}\` | ${describe(change)} |` :
-      `| \`${cell(change.route)}\` | ${describe(change)} |`),
-    ...(changes.length > limit ? ['', `${plural(changes.length - limit, 'more change')} not shown. Run santi-og diff --json for all of them.`] : [])
+    ...changes
+      .slice(0, limit)
+      .map(change =>
+        withSeverity
+          ? `| ${change.severity === 'error' ? 'Error' : 'Warning'} | \`${cell(change.route)}\` | ${describe(change)} |`
+          : `| \`${cell(change.route)}\` | ${describe(change)} |`
+      ),
+    ...(changes.length > limit
+      ? ['', `${plural(changes.length - limit, 'more change')} not shown. Run santi-og diff --json for all of them.`]
+      : [])
   ]
 
   const problems = diff.changes.filter(change => change.severity !== 'info')

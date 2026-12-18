@@ -9,9 +9,9 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   # First-party developer tools, released together with this repository's tooling updates.
-  - '@santi020k/commitprompt'
-  - '@santi020k/tilde'
-  - '@santi020k/tilde-*'
+  - "@santi020k/commitprompt"
+  - "@santi020k/tilde"
+  - "@santi020k/tilde-*"
 
 overrides:
   # SVGO and css-select still request the affected 7.x parser.

@@ -11,14 +11,11 @@ export interface WorkerRendererOptions {
   module: string | URL
 }
 
-export const defineWorkerRenderer = <T = unknown>(
-  options: WorkerRendererOptions
-): OgWorkerRenderer<T> => ({
+export const defineWorkerRenderer = <T = unknown>(options: WorkerRendererOptions): OgWorkerRenderer<T> => ({
   exportName: options.exportName ?? 'default',
   kind: 'worker',
   module: options.module instanceof URL ? fileURLToPath(options.module) : options.module
 })
 
-export const isWorkerRenderer = <T>(
-  renderer: OgConfig<T>['renderer']
-): renderer is OgWorkerRenderer<T> => typeof renderer !== 'function'
+export const isWorkerRenderer = <T>(renderer: OgConfig<T>['renderer']): renderer is OgWorkerRenderer<T> =>
+  typeof renderer !== 'function'

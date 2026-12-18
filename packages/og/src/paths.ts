@@ -21,9 +21,7 @@ export const getFormat = (output: string): OgFormat => {
   const extension = path.extname(output).slice(1).toLowerCase()
 
   if (!formats.has(extension as OgFormat)) {
-    throw new Error(
-      `Unsupported output extension for ${output}. Use .svg, .png, .webp, .jpg, .jpeg, or .avif.`
-    )
+    throw new Error(`Unsupported output extension for ${output}. Use .svg, .png, .webp, .jpg, .jpeg, or .avif.`)
   }
 
   return extension as OgFormat

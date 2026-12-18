@@ -35,9 +35,9 @@ export const compare = async <T>(
     const comparisons: OgComparison[] = []
 
     for (const [output, entry] of Object.entries(manifest.entries)) {
-      const actualPath = entry.directory ?
-        path.join(stagingDirectory, 'named', entry.directory, entry.output ?? output) :
-        path.join(stagingDirectory, 'default', entry.output ?? output)
+      const actualPath = entry.directory
+        ? path.join(stagingDirectory, 'named', entry.directory, entry.output ?? output)
+        : path.join(stagingDirectory, 'default', entry.output ?? output)
 
       const outputDirectory = entry.directory ? config.outputDirectories?.[entry.directory] : config.outputDirectory
 

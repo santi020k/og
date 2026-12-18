@@ -1,5 +1,5 @@
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it as test } from 'vitest'
 
 import { createSatoriRenderer, html } from '../src/renderers/satori.js'
 import { createSharpRenderer } from '../src/renderers/sharp.js'
@@ -13,13 +13,14 @@ const context = (format: OgRenderContext['format']): OgRenderContext => ({
   width: 600
 })
 
-const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 315"><rect width="600" height="315" fill="#6d28d9"/></svg>'
+const svg =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 315"><rect width="600" height="315" fill="#6d28d9"/></svg>'
 
 // Big-endian 16-bit words. Negative values become their two's complement.
 const words = (...values: number[]): Buffer => {
   const data = Buffer.alloc(values.length * 2)
 
-  values.forEach((value, index) => data.writeUInt16BE(value & 0xFFFF, index * 2))
+  values.forEach((value, index) => data.writeUInt16BE(value & 0xffff, index * 2))
 
   return data
 }
@@ -35,7 +36,7 @@ const boxFont = (): Buffer => {
     // One on-curve contour: (100, 0), (900, 0), (900, 800), (100, 800).
     glyf: words(1, 100, 0, 900, 800, 3, 0, 0x0101, 0x0101, 100, 800, 0, -800, 0, 0, 800, 0),
     // Version, revision, checksum, magic number, flags, units per em, dates, bounds, style and short offsets.
-    head: words(1, 0, 1, 0, 0, 0, 0x5F0F, 0x3CF5, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 900, 800, 0, 0, 2, 0, 0),
+    head: words(1, 0, 1, 0, 0, 0, 0x5f0f, 0x3cf5, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 900, 800, 0, 0, 2, 0, 0),
     hhea: words(1, 0, 800, -200, 0, 1000, 0, 0, 900, 1, 0, 0, 0, 0, 0, 0, 0, 2),
     hmtx: words(1000, 0, 1000, 100),
     // Glyph 0 is empty. Short offsets count 16-bit words.
@@ -69,21 +70,22 @@ const boxFont = (): Buffer => {
 }
 
 describe('createSharpRenderer', () => {
-  it('preserves SVG output', async () => {
+  test('preserves SVG output', async () => {
     const renderer = createSharpRenderer({ renderSvg: () => svg })
 
     await expect(renderer({}, context('svg'))).resolves.toBe(svg)
   })
 
-  it.each(['png', 'webp', 'jpg', 'avif'] as const)('encodes %s at the requested dimensions', async format => {
+  test.each(['png', 'webp', 'jpg', 'avif'] as const)('encodes %s at the requested dimensions', async format => {
     const renderer = createSharpRenderer({ renderSvg: () => svg })
     const output = await renderer({}, context(format))
     const metadata = await sharp(output).metadata()
 
-    const expectedFormat = new Map([
-      ['avif', 'heif'],
-      ['jpg', 'jpeg']
-    ]).get(format) ?? format
+    const expectedFormat =
+      new Map([
+        ['avif', 'heif'],
+        ['jpg', 'jpeg']
+      ]).get(format) ?? format
 
     expect(metadata.width).toBe(600)
 
@@ -101,7 +103,7 @@ describe('html', () => {
     </div>
   `
 
-  it('parses a string like the same tagged template', () => {
+  test('parses a string like the same tagged template', () => {
     const fromString = html(markup('cover.png'))
 
     const fromTemplate = html`
@@ -114,7 +116,7 @@ describe('html', () => {
     expect(fromString).toEqual(fromTemplate)
   })
 
-  it('parses a string with a large embedded image without copying it per character', () => {
+  test('parses a string with a large embedded image without copying it per character', () => {
     const source = `data:image/png;base64,${'iVBORw0KGgo/+'.repeat(80_000)}`
     // Copying this string per character takes minutes.
     const node = html(markup(source))
@@ -131,13 +133,13 @@ describe('createSatoriRenderer', () => {
     `
   })
 
-  it('preserves generated SVG', async () => {
+  test('preserves generated SVG', async () => {
     const output = await renderer({}, context('svg'))
 
     expect(output.toString()).toContain('<svg')
   })
 
-  it('preserves the exact pixels of a font-independent template', async () => {
+  test('preserves the exact pixels of a font-independent template', async () => {
     const output = await renderer({}, context('png'))
     const center = { height: 1, left: 300, top: 150, width: 1 }
     const pixel = await sharp(output).extract(center).ensureAlpha().raw().toBuffer()
@@ -145,7 +147,7 @@ describe('createSatoriRenderer', () => {
     expect([...pixel]).toEqual([17, 24, 39, 255])
   })
 
-  it.each(['png', 'webp', 'jpeg', 'avif'] as const)('rasterizes and encodes %s output', async format => {
+  test.each(['png', 'webp', 'jpeg', 'avif'] as const)('rasterizes and encodes %s output', async format => {
     const output = await renderer({}, context(format))
     const metadata = await sharp(output).metadata()
 
@@ -156,7 +158,7 @@ describe('createSatoriRenderer', () => {
     expect(metadata.height).toBe(315)
   })
 
-  it('applies Sharp PNG options', async () => {
+  test('applies Sharp PNG options', async () => {
     const encoded = createSatoriRenderer({
       satori: { fonts: [] },
       sharp: { png: { palette: true } },
@@ -169,21 +171,25 @@ describe('createSatoriRenderer', () => {
   })
 
   describe('with embedFont: false', () => {
-    const text = (embedFont: boolean) => createSatoriRenderer({
-      satori: { embedFont, fonts: [{ data: boxFont(), name: 'Box', weight: 400 }] },
-      template: () => html`
+    const text = (embedFont: boolean) =>
+      createSatoriRenderer({
+        satori: { embedFont, fonts: [{ data: boxFont(), name: 'Box', weight: 400 }] },
+        template: () => html`
         <div style="display:flex;width:100%;height:100%;background:#fff;color:#000;font-family:Box;font-size:100px">
           IIII
         </div>
       `
-    })
+      })
 
-    it('keeps live text in SVG output', async () => {
+    test('keeps live text in SVG output', async () => {
       expect(String(await text(false)({}, context('svg')))).toMatch(/<text[^>]+font-family="box"/u)
     })
 
-    it.each(['png', 'webp', 'jpeg', 'avif'] as const)('draws %s text with the configured fonts', async format => {
-      const pixels = async (embedFont: boolean) => sharp(await text(embedFont)({}, context(format))).raw().toBuffer()
+    test.each(['png', 'webp', 'jpeg', 'avif'] as const)('draws %s text with the configured fonts', async format => {
+      const pixels = async (embedFont: boolean) =>
+        sharp(await text(embedFont)({}, context(format)))
+          .raw()
+          .toBuffer()
       const outlined = await pixels(true)
 
       expect(outlined.some(value => value < 64)).toBe(true)

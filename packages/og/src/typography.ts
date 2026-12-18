@@ -34,10 +34,7 @@ const shapeText = (font: Font, text: string): GlyphRun => {
   return run
 }
 
-const graphemes = (value: string): string[] => Array.from(
-  graphemeSegmenter.segment(value),
-  segment => segment.segment
-)
+const graphemes = (value: string): string[] => Array.from(graphemeSegmenter.segment(value), segment => segment.segment)
 
 export interface PresetFallbackFont {
   /** Font file, absolute or relative to the project root. Collections such as .ttc files are not supported. */
@@ -84,7 +81,7 @@ interface FontMetrics {
 
 export interface PresetTextStyle extends FontMetrics {
   letterSpacing: number
-  outline: (value: string, fontSize: number) => { paths: string, width: number }
+  outline: (value: string, fontSize: number) => { paths: string; width: number }
   weight: number
 }
 
@@ -181,7 +178,7 @@ const textStyle = (
   letterSpacing: number
 ): PresetTextStyle => {
   const layout = (value: string, size: number, draw: boolean) => {
-    const runs: { file: FontFile, text: string }[] = []
+    const runs: { file: FontFile; text: string }[] = []
     const normalized = value.normalize('NFC')
 
     if (!fallback.size) runs.push({ file: primary, text: normalized })
@@ -240,12 +237,11 @@ const resolveFont = async (
 ) => {
   const escapedFamily = family.replaceAll(/[\\"&<>\r\n]/gu, char => `\\${char.charCodeAt(0).toString(16)} `)
 
-  const face = (file: FontFile, range = '') => (
+  const face = (file: FontFile, range = '') =>
     `@font-face{font-family:"${escapedFamily}";src:url(${file.dataUrl()});font-style:normal;font-weight:100 900${range}}`
-  )
 
   const fallback = new Map<string, FontFile>()
-  const faces: { file: FontFile, points: Set<number> }[] = []
+  const faces: { file: FontFile; points: Set<number> }[] = []
   const missing = new Set(graphemes(`${copy}…`.normalize('NFC')).filter(grapheme => !draws(primary, grapheme)))
 
   // Load and embed only the fonts this card needs, in order of preference.
@@ -270,20 +266,23 @@ const resolveFont = async (
 
   return {
     /** Faces for exported SVG text. Each fallback covers only the code points it draws for this card. */
-    css: () => face(primary) + faces.map(({ file, points }) => (
-      face(file, `;unicode-range:${Array.from(points, point => `U+${point.toString(16)}`).join(',')}`)
-    )).join(''),
+    css: () =>
+      face(primary) +
+      faces
+        .map(({ file, points }) =>
+          face(file, `;unicode-range:${Array.from(points, point => `U+${point.toString(16)}`).join(',')}`)
+        )
+        .join(''),
     family,
     /** Graphemes of a string that no configured font can draw, in order. */
-    missingIn: (value: string): string[] => (
-      missing.size ? graphemes(value.normalize('NFC')).filter(grapheme => missing.has(grapheme)) : []
-    ),
+    missingIn: (value: string): string[] =>
+      missing.size ? graphemes(value.normalize('NFC')).filter(grapheme => missing.has(grapheme)) : [],
     style: (weight: number, letterSpacing = 0) => textStyle(primary, fallback, weight, letterSpacing)
   }
 }
 
 /** Parsed font files by path. Loaders of one renderer share it, so a large fallback is parsed once. */
-export type FontFileCache = Map<string, { bytes: Buffer, parsed: FontFile }>
+export type FontFileCache = Map<string, { bytes: Buffer; parsed: FontFile }>
 
 export const createFontLoader = (
   options?: PresetFontOptions,
@@ -315,19 +314,18 @@ export const createFontLoader = (
     // Bundled subsets complete the bundled typeface first, so adding a fallback never changes covered text.
     return resolveFont(primary, options?.family ?? bundled.family, copy, [
       ...bundled.subsets.map(subset => () => bundledFont(bundled, subset)),
-      ...fallbacks.map(({ file }) => () => load(path.resolve(root, file)))
+      ...fallbacks.map(
+        ({ file }) =>
+          () =>
+            load(path.resolve(root, file))
+      )
     ])
   }
 }
 
 export type LoadedFont = Awaited<ReturnType<ReturnType<typeof createFontLoader>>>
 
-const truncateToWidth = (
-  value: string,
-  maximumWidth: number,
-  fontSize: number,
-  font: FontMetrics
-): string => {
+const truncateToWidth = (value: string, maximumWidth: number, fontSize: number, font: FontMetrics): string => {
   const ellipsis = '…'
   // The ellipsis belongs against the last kept word, never after a space or a comma.
   const settle = (text: string) => text.replace(/[\s,.!?;:]+$/u, '')
@@ -340,12 +338,7 @@ const truncateToWidth = (
   return `${output}${ellipsis}`
 }
 
-const splitToken = (
-  token: string,
-  maximumWidth: number,
-  fontSize: number,
-  font: FontMetrics
-): string[] => {
+const splitToken = (token: string, maximumWidth: number, fontSize: number, font: FontMetrics): string[] => {
   const pieces: string[] = []
   let current = ''
 
@@ -371,11 +364,14 @@ export const wrapMeasuredText = (parameters: {
   maximumWidth: number
   value: string
 }): string[] => {
-  const words = parameters.value.trim().split(/\s+/u).flatMap(word => (
-    parameters.font.measure(word, parameters.fontSize) > parameters.maximumWidth ?
-      splitToken(word, parameters.maximumWidth, parameters.fontSize, parameters.font) :
-      [word]
-  ))
+  const words = parameters.value
+    .trim()
+    .split(/\s+/u)
+    .flatMap(word =>
+      parameters.font.measure(word, parameters.fontSize) > parameters.maximumWidth
+        ? splitToken(word, parameters.maximumWidth, parameters.fontSize, parameters.font)
+        : [word]
+    )
 
   const lines: string[] = []
   let current = ''
@@ -402,12 +398,7 @@ export const wrapMeasuredText = (parameters: {
   if (truncated && lines.length > 0) {
     const last = lines.length - 1
 
-    lines[last] = truncateToWidth(
-      lines[last] ?? '',
-      parameters.maximumWidth,
-      parameters.fontSize,
-      parameters.font
-    )
+    lines[last] = truncateToWidth(lines[last] ?? '', parameters.maximumWidth, parameters.fontSize, parameters.font)
   }
 
   return lines

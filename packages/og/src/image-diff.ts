@@ -41,10 +41,7 @@ export const comparePixels = async (
   expectedDetails: OgImageDetails,
   actualDetails: OgImageDetails
 ): Promise<PixelDifference | undefined> => {
-  if (
-    expectedDetails.height !== actualDetails.height ||
-    expectedDetails.width !== actualDetails.width
-  ) return undefined
+  if (expectedDetails.height !== actualDetails.height || expectedDetails.width !== actualDetails.width) return undefined
 
   const [expectedPixels, actualPixels] = await Promise.all([
     sharp(expected).ensureAlpha().raw().toBuffer(),

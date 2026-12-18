@@ -88,9 +88,8 @@ const readWorkspace = async (root: string): Promise<Workspace | undefined> => {
 }
 
 // YAML reads an unquoted 2 or 2.0 as a number. The source text is the version that was written.
-const numberSource = ({ source, value }: Scalar): string | undefined => (
-  typeof value === 'number' ? source ?? String(value) : undefined
-)
+const numberSource = ({ source, value }: Scalar): string | undefined =>
+  typeof value === 'number' ? (source ?? String(value)) : undefined
 
 const exactVersion = (version: string): boolean => {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z0-9.-]+))?(?:\+([a-zA-Z0-9.-]+))?$/u.exec(version)
@@ -140,14 +139,13 @@ const catalogEdits = (workspace: Workspace, plan: UpgradePlan): Edit[] => {
   const edits: Edit[] = []
   const pairs: Pair[] = []
   const replaced = new Set<unknown>()
-  const resolve = (node: unknown): unknown => isAlias(node) ? node.resolve(document) : node
+  const resolve = (node: unknown): unknown => (isAlias(node) ? node.resolve(document) : node)
   const named = resolve(document.get('catalogs'))
 
   // Two catalogs can alias one mapping, which must be edited once.
-  const catalogs = new Set([
-    document.get('catalog'),
-    ...(isMap(named) ? named.items.map(pair => pair.value) : [])
-  ].map(resolve))
+  const catalogs = new Set(
+    [document.get('catalog'), ...(isMap(named) ? named.items.map(pair => pair.value) : [])].map(resolve)
+  )
 
   for (const catalog of catalogs) {
     if (!isMap(catalog)) continue
@@ -165,7 +163,7 @@ const catalogEdits = (workspace: Workspace, plan: UpgradePlan): Edit[] => {
     const [start, end] = node.range
     let text = JSON.stringify(plan.version)
 
-    if (version.type === 'QUOTE_SINGLE') text = `'${plan.version.replaceAll(/'/gu, '\'\'')}'`
+    if (version.type === 'QUOTE_SINGLE') text = `'${plan.version.replaceAll(/'/gu, "''")}'`
     else if (version.type === 'PLAIN' && exactVersion(plan.version)) text = plan.version
 
     // Block scalars end with the line break that separates them from the next entry.
@@ -260,8 +258,11 @@ const packageManager = async (
 
   if (configured.startsWith('yarn@')) return 'yarn'
 
-  if (await fileExists(path.join(root, 'pnpm-lock.yaml')) ||
-    await fileExists(path.join(root, 'pnpm-workspace.yaml'))) return 'pnpm'
+  if (
+    (await fileExists(path.join(root, 'pnpm-lock.yaml'))) ||
+    (await fileExists(path.join(root, 'pnpm-workspace.yaml')))
+  )
+    return 'pnpm'
 
   if (await fileExists(path.join(root, 'yarn.lock'))) return 'yarn'
 
@@ -286,15 +287,10 @@ const packagePattern = (pattern: string): string => {
   return normalized.endsWith('package.json') ? normalized : `${normalized}/package.json`
 }
 
-const discoverPackageManifests = async (
-  root: string,
-  patterns: readonly string[]
-): Promise<string[]> => {
+const discoverPackageManifests = async (root: string, patterns: readonly string[]): Promise<string[]> => {
   const files = new Set(['package.json'])
 
-  const excluded = patterns
-    .filter(pattern => pattern.startsWith('!'))
-    .map(pattern => packagePattern(pattern.slice(1)))
+  const excluded = patterns.filter(pattern => pattern.startsWith('!')).map(pattern => packagePattern(pattern.slice(1)))
 
   for (const pattern of patterns.filter(candidate => !candidate.startsWith('!'))) {
     for await (const file of glob(packagePattern(pattern), {

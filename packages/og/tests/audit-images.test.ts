@@ -34,20 +34,26 @@ const writePage = async (image: string, twitter?: string, pathname = '/'): Promi
     title: `Page ${pathname}`
   })
 
-  const tags = twitter ? head.replace(/name="twitter:image" content="[^"]*"/u, `name="twitter:image" content="${twitter}"`) : head
+  const tags = twitter
+    ? head.replace(/name="twitter:image" content="[^"]*"/u, `name="twitter:image" content="${twitter}"`)
+    : head
   const folder = path.join(directory, pathname)
 
   await mkdir(folder, { recursive: true })
 
-  await writeFile(path.join(folder, 'index.html'), `<html lang="en"><head>${tags}</head><body><h1>Page</h1></body></html>`)
+  await writeFile(
+    path.join(folder, 'index.html'),
+    `<html lang="en"><head>${tags}</head><body><h1>Page</h1></body></html>`
+  )
 }
 
 const card = (width = 1200, height = 630) => sharp({ create: { background: '#000', channels: 3, height, width } })
 
-const routeManifest = (...pathnames: string[]) => createRouteManifest(
-  pathnames.map(pathname => ({ data: {}, output: 'card.png', route: { pathname } })),
-  { routeManifest: { publicPath: '/' } }
-)
+const routeManifest = (...pathnames: string[]) =>
+  createRouteManifest(
+    pathnames.map(pathname => ({ data: {}, output: 'card.png', route: { pathname } })),
+    { routeManifest: { publicPath: '/' } }
+  )
 
 describe('built social images', () => {
   test('recognizes AVIF bytes and flags a mislabeled image', async () => {
@@ -111,9 +117,9 @@ describe('built social images', () => {
 
     const result = await auditSite({ directory, launch: true, requireUniqueImages: true, siteUrl })
 
-    expect(result.issues.map(item => item.code)).toEqual(expect.arrayContaining([
-      'invalid-image-path', 'invalid-twitter-image-path'
-    ]))
+    expect(result.issues.map(item => item.code)).toEqual(
+      expect.arrayContaining(['invalid-image-path', 'invalid-twitter-image-path'])
+    )
   })
 
   test('checks distinct local X images only on launch and permits independent dimensions', async () => {
@@ -196,10 +202,9 @@ describe('built social images', () => {
 
     await writeFile(path.join(directory, 'docs/card.png'), await card().png().toBuffer())
 
-    const manifest = createRouteManifest(
-      [{ data: {}, output: 'docs/card.png', route: { pathname: '/docs/' } }],
-      { routeManifest: { publicPath: '/' } }
-    )
+    const manifest = createRouteManifest([{ data: {}, output: 'docs/card.png', route: { pathname: '/docs/' } }], {
+      routeManifest: { publicPath: '/' }
+    })
 
     const codes = async (url: string) => {
       await writePage('/placeholder.png', undefined, '/docs/')
@@ -227,17 +232,23 @@ describe('built social images', () => {
 
     const file = path.join(directory, 'private/index.html')
 
-    const audit = async () => (await auditSite({
-      allowNoindexCards: true,
-      directory,
-      manifest: routeManifest('/', '/private/'),
-      requireUniqueImages: true,
-      siteUrl
-    })).issues.map(item => item.code)
+    const audit = async () =>
+      (
+        await auditSite({
+          allowNoindexCards: true,
+          directory,
+          manifest: routeManifest('/', '/private/'),
+          requireUniqueImages: true,
+          siteUrl
+        })
+      ).issues.map(item => item.code)
 
     expect(await audit()).toContain('duplicate-image')
 
-    await writeFile(file, (await readFile(file, 'utf8')).replace('<head>', '<head><meta name="robots" content="noindex">'))
+    await writeFile(
+      file,
+      (await readFile(file, 'utf8')).replace('<head>', '<head><meta name="robots" content="noindex">')
+    )
 
     expect(await audit()).not.toContain('duplicate-image')
   })
@@ -279,6 +290,8 @@ describe('built social images', () => {
 
     expect(await withoutCanonical('https://images.example/card.png')).not.toContain('missing-image-file')
 
-    expect(await withoutCanonical('missing.png')).toEqual(expect.arrayContaining(['missing-canonical', 'missing-image-file']))
+    expect(await withoutCanonical('missing.png')).toEqual(
+      expect.arrayContaining(['missing-canonical', 'missing-image-file'])
+    )
   })
 })

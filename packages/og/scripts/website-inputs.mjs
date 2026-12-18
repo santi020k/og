@@ -5,11 +5,23 @@ import { pathToFileURL } from 'node:url'
 import { gitEnvironment } from './ci-scope.mjs'
 
 /** Root files that only people read. The website build never consumes them. */
-export const rootProse = ['AGENTS.md', 'CONTRIBUTING.md', 'LICENSE', 'README.md', 'SECURITY.md', 'improvement.md', 'improvements.md']
+export const rootProse = [
+  'AGENTS.md',
+  'CONTRIBUTING.md',
+  'LICENSE',
+  'README.md',
+  'SECURITY.md',
+  'improvement.md',
+  'improvements.md'
+]
 
-const git = (args, { cwd, env }) => spawnSync('git', args, {
-  cwd, encoding: 'utf8', env: gitEnvironment(env), stdio: ['ignore', 'pipe', 'pipe']
-})
+const git = (args, { cwd, env }) =>
+  spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: gitEnvironment(env),
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
 
 /** The commit a revision names, or undefined when this checkout does not have it. */
 export const resolveCommit = (revision, options) => {

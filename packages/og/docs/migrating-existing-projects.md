@@ -205,9 +205,9 @@ const pages = [
       badge: 'Home',
       description: 'Consumer-owned copy.',
       title: 'A reusable product card',
-      variant: 'product',
-    },
-  },
+      variant: 'product'
+    }
+  }
 ]
 
 export default definePresetConfig({
@@ -215,8 +215,8 @@ export default definePresetConfig({
   outputDirectory: 'public/og/pages',
   preset: {
     brand: { name: 'Product', domain: 'example.com', logo: 'public/icon.png' },
-    theme: { accent: '#7c3aed', background: '#0f172a' },
-  },
+    theme: { accent: '#7c3aed', background: '#0f172a' }
+  }
 })
 ```
 
@@ -259,11 +259,11 @@ const page = definePageMetadata({
   pathname: '/docs',
   title: 'Documentation',
   description: 'Learn the product.',
-  image: { output: 'docs.webp', alt: 'Documentation social card' },
+  image: { output: 'docs.webp', alt: 'Documentation social card' }
 })
 
 const card = createPageCard(page, {
-  data: ({ description, title }) => ({ description, title, variant: 'docs' }),
+  data: ({ description, title }) => ({ description, title, variant: 'docs' })
 })
 
 const site = { siteUrl: 'https://example.com', siteName: 'Example' }
@@ -287,16 +287,17 @@ import { collectContentCards } from '@santi020k/og/content'
 import { definePresetConfig } from '@santi020k/og/presets'
 
 export default definePresetConfig({
-  cards: () => collectContentCards({
-    directory: 'src/content/docs',
-    map: entry => ({
-      title: String(entry.frontmatter.title),
-      description: String(entry.frontmatter.description ?? ''),
-      badge: 'Docs',
-      variant: 'docs',
+  cards: () =>
+    collectContentCards({
+      directory: 'src/content/docs',
+      map: entry => ({
+        title: String(entry.frontmatter.title),
+        description: String(entry.frontmatter.description ?? ''),
+        badge: 'Docs',
+        variant: 'docs'
+      })
     }),
-  }),
-  preset: { brand: { name: 'Documentation' }, variant: 'docs' },
+  preset: { brand: { name: 'Documentation' }, variant: 'docs' }
 })
 ```
 
@@ -314,14 +315,18 @@ Use `createCards` for typed arrays, JSON, CMS results, pagination, or derived ar
 catalog once and can apply shared destinations, aliases, dimensions, and formats:
 
 ```ts
-const cards = createCards(products, product => ({
-  title: product.name,
-  variant: 'product',
-}), {
-  output: product => `products/${product.slug}.webp`,
-  formats: ['png', 'svg'],
-  formatAliases: product => ({ png: [`share/${product.slug}.png`] }),
-})
+const cards = createCards(
+  products,
+  product => ({
+    title: product.name,
+    variant: 'product'
+  }),
+  {
+    output: product => `products/${product.slug}.webp`,
+    formats: ['png', 'svg'],
+    formatAliases: product => ({ png: [`share/${product.slug}.png`] })
+  }
+)
 ```
 
 For Markdown collections, prefer `paginateArchive` and `groupArchive` over consumer-owned loops.
@@ -357,7 +362,7 @@ import { createSharpRenderer } from '@santi020k/og/sharp'
 
 export default defineConfig({
   cards,
-  renderer: createSharpRenderer({ renderSvg: createCardSvg }),
+  renderer: createSharpRenderer({ renderSvg: createCardSvg })
 })
 ```
 

@@ -26,17 +26,20 @@ const charset = (parsed: ParsedHtml): string | undefined => {
 }
 
 export const browserMetadata = (parsed: ParsedHtml): BrowserMetadata => {
-  const linked = (names: readonly string[]): SiteIcon[] => parsed.links.flatMap(link => {
-    const relationships = link.rel?.toLowerCase().split(/\s+/u) ?? []
+  const linked = (names: readonly string[]): SiteIcon[] =>
+    parsed.links.flatMap(link => {
+      const relationships = link.rel?.toLowerCase().split(/\s+/u) ?? []
 
-    if (!link.href || !names.some(name => relationships.includes(name))) return []
+      if (!link.href || !names.some(name => relationships.includes(name))) return []
 
-    return [{
-      href: link.href,
-      ...(link.sizes ? { sizes: link.sizes } : {}),
-      ...(link.type ? { type: link.type } : {})
-    }]
-  })
+      return [
+        {
+          href: link.href,
+          ...(link.sizes ? { sizes: link.sizes } : {}),
+          ...(link.type ? { type: link.type } : {})
+        }
+      ]
+    })
 
   const declaredCharset = charset(parsed)
   const manifest = linked(['manifest'])[0]?.href

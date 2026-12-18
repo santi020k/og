@@ -29,6 +29,5 @@ export const htmlPathRoute = (relative: string): string => {
 }
 
 /** The route a built HTML file publishes: index.html is /, about/index.html is /about/. */
-export const htmlFileRoute = (file: string, directory: string): string => (
+export const htmlFileRoute = (file: string, directory: string): string =>
   htmlPathRoute(path.relative(directory, file).split(path.sep).join('/'))
-)

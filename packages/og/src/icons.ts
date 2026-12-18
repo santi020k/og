@@ -71,17 +71,18 @@ const markPng = (png: Buffer): Buffer => {
   return Buffer.concat([png.subarray(0, headerEnd), length, body, checksum, png.subarray(headerEnd)])
 }
 
-const renderArtwork = (svg: Buffer, size: number) => (
+const renderArtwork = (svg: Buffer, size: number) =>
   sharp(svg).resize(size, size, { background: transparent, fit: 'contain' })
-)
 
-const renderPng = async (file: string, size: number): Promise<Buffer> => (
-  markPng(await renderArtwork(await readFile(file), size).png().toBuffer())
-)
+const renderPng = async (file: string, size: number): Promise<Buffer> =>
+  markPng(
+    await renderArtwork(await readFile(file), size)
+      .png()
+      .toBuffer()
+  )
 
-const renderFavicon = async (file: string): Promise<Buffer> => Buffer.from(packIco(
-  await Promise.all(faviconSizes.map(async size => ({ png: await renderPng(file, size), size })))
-))
+const renderFavicon = async (file: string): Promise<Buffer> =>
+  Buffer.from(packIco(await Promise.all(faviconSizes.map(async size => ({ png: await renderPng(file, size), size })))))
 
 const backgroundPixel = (background: string) => sharp({ create: { background, channels: 4, height: 1, width: 1 } })
 
@@ -90,7 +91,9 @@ const opaque = async (background: string): Promise<string> => {
   const [, , , alpha] = await backgroundPixel(background).raw().toBuffer()
 
   if (alpha !== 255) {
-    throw new Error(`icons.background must be opaque, because Apple touch and maskable icons cannot be transparent: ${background}`)
+    throw new Error(
+      `icons.background must be opaque, because Apple touch and maskable icons cannot be transparent: ${background}`
+    )
   }
 
   return background
@@ -105,18 +108,21 @@ const renderAppleIcon = async (file: string, background: string): Promise<Buffer
 const renderMaskableIcon = async (file: string, background: string): Promise<Buffer> => {
   const size = 512
   // Launchers may crop everything outside a centered circle that is 80% of the icon's width.
-  const artwork = await renderArtwork(await readFile(file), Math.round(size * 0.8)).png().toBuffer()
+  const artwork = await renderArtwork(await readFile(file), Math.round(size * 0.8))
+    .png()
+    .toBuffer()
   const fill = await opaque(background)
 
-  return markPng(await sharp({ create: { background: fill, channels: 3, height: size, width: size } })
-    .composite([{ input: artwork }])
-    .png()
-    .toBuffer())
+  return markPng(
+    await sharp({ create: { background: fill, channels: 3, height: size, width: size } })
+      .composite([{ input: artwork }])
+      .png()
+      .toBuffer()
+  )
 }
 
-const renderSvg = async (file: string): Promise<string> => (
+const renderSvg = async (file: string): Promise<string> =>
   `${(await readFile(file, 'utf8')).trimEnd()}\n<!-- ${iconMarker} -->\n`
-)
 
 const manifestContents = (manifest: OgWebManifestConfig, background: string): string => {
   const icon = (src: string, size: number, purpose?: string) => ({
@@ -127,24 +133,24 @@ const manifestContents = (manifest: OgWebManifestConfig, background: string): st
     ...(purpose ? { purpose } : {})
   })
 
-  return `${JSON.stringify({
-    _comment: iconMarker,
-    ...(manifest.id ? { id: manifest.id } : {}),
-    name: manifest.name,
-    ...(manifest.shortName ? { short_name: manifest.shortName } : {}),
-    ...(manifest.description ? { description: manifest.description } : {}),
-    ...(manifest.lang ? { lang: manifest.lang } : {}),
-    start_url: manifest.startUrl ?? '.',
-    ...(manifest.scope ? { scope: manifest.scope } : {}),
-    display: manifest.display ?? 'standalone',
-    ...(manifest.themeColor ? { theme_color: manifest.themeColor } : {}),
-    background_color: manifest.backgroundColor ?? background,
-    icons: [
-      icon('icon-192.png', 192),
-      icon('icon-512.png', 512),
-      icon('icon-maskable-512.png', 512, 'maskable')
-    ]
-  }, null, 2)}\n`
+  return `${JSON.stringify(
+    {
+      _comment: iconMarker,
+      ...(manifest.id ? { id: manifest.id } : {}),
+      name: manifest.name,
+      ...(manifest.shortName ? { short_name: manifest.shortName } : {}),
+      ...(manifest.description ? { description: manifest.description } : {}),
+      ...(manifest.lang ? { lang: manifest.lang } : {}),
+      start_url: manifest.startUrl ?? '.',
+      ...(manifest.scope ? { scope: manifest.scope } : {}),
+      display: manifest.display ?? 'standalone',
+      ...(manifest.themeColor ? { theme_color: manifest.themeColor } : {}),
+      background_color: manifest.backgroundColor ?? background,
+      icons: [icon('icon-192.png', 192), icon('icon-512.png', 512), icon('icon-maskable-512.png', 512, 'maskable')]
+    },
+    null,
+    2
+  )}\n`
 }
 
 const assertColor = (value: string | undefined, field: string): void => {
@@ -157,7 +163,10 @@ export const iconOutputs = (config: OgIconsConfig, root: string, directory: stri
   const source = path.resolve(root, config.source)
   const favicon = path.resolve(root, config.favicon ?? config.source)
 
-  for (const [field, file] of [['icons.source', source], ['icons.favicon', favicon]] as const) {
+  for (const [field, file] of [
+    ['icons.source', source],
+    ['icons.favicon', favicon]
+  ] as const) {
     if (path.extname(file).toLowerCase() !== '.svg') throw new Error(`${field} must be an SVG file: ${file}`)
   }
 
@@ -167,7 +176,9 @@ export const iconOutputs = (config: OgIconsConfig, root: string, directory: stri
   try {
     backgroundPixel(background)
   } catch (error) {
-    throw new Error(`icons.background must be a hex, rgb(), hsl() or hwb() color, or a color name: ${background}`, { cause: error })
+    throw new Error(`icons.background must be a hex, rgb(), hsl() or hwb() color, or a color name: ${background}`, {
+      cause: error
+    })
   }
 
   if (manifest) {

@@ -1,24 +1,24 @@
 {
   "name": "santi020k-og-workspace",
   "private": true,
-  "type": "module",
   "description": "Renderer-agnostic Open Graph image generation with Sharp and Satori adapters.",
   "license": "MIT",
+  "type": "module",
   "scripts": {
     "build": "turbo run build",
+    "ci:check": "node packages/og/scripts/check-ci.mjs",
     "clean": "turbo run clean && rm -rf .turbo",
+    "commit": "commitprompt",
     "deploy:web": "pnpm run build && wrangler pages deploy dist --cwd apps/web --project-name=santi020k-og --branch=main",
     "dev": "turbo run dev",
+    "hooks:install": "quality hooks install",
     "lint": "pawl check",
     "lint:fix": "pawl fix",
     "lint:spell": "tilde check --cache",
     "test": "turbo run test",
     "test:consumers": "pnpm --filter @santi020k/og run test:consumers",
     "typecheck": "turbo run typecheck",
-    "validate": "pnpm run lint && pnpm run lint:spell && turbo run validate",
-    "commit": "commitprompt",
-    "hooks:install": "quality hooks install",
-    "ci:check": "node packages/og/scripts/check-ci.mjs"
+    "validate": "pnpm run lint && pnpm run lint:spell && turbo run validate"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
@@ -29,8 +29,8 @@
     "turbo": "^2.11.16",
     "wrangler": "^4.174.0"
   },
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=22.23.4"
-  },
-  "packageManager": "pnpm@12.29.0"
+  }
 }

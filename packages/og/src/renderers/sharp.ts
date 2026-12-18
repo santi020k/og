@@ -1,9 +1,4 @@
-import sharp, {
-  type AvifOptions,
-  type JpegOptions,
-  type PngOptions,
-  type WebpOptions
-} from 'sharp'
+import sharp, { type AvifOptions, type JpegOptions, type PngOptions, type WebpOptions } from 'sharp'
 
 import type { Awaitable, OgRenderContext, OgRenderer } from '../types.js'
 
@@ -47,9 +42,5 @@ export const encodeSvg = async (
 export const createSharpRenderer = <T>(options: SharpRendererOptions<T>): OgRenderer<T> => {
   const { renderSvg, ...encoderOptions } = options
 
-  return async (data, context) => encodeSvg(
-    await renderSvg(data, context),
-    context,
-    encoderOptions
-  )
+  return async (data, context) => encodeSvg(await renderSvg(data, context), context, encoderOptions)
 }

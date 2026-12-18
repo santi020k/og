@@ -3,14 +3,18 @@ import { selectJsonLd, serializeJsonLd } from './metadata-jsonld.js'
 import { type HeadTagOptions, selectHeadTags } from './metadata-select.js'
 
 /** Name and property tags are separate variants in Unhead's types. */
-export type UnheadMeta = { content: string, media?: string, name: string } | { content: string, property: string }
+export type UnheadMeta = { content: string; media?: string; name: string } | { content: string; property: string }
 
 // Unhead's link types accept extra data-* attributes, which only object type aliases satisfy.
 type IconLink<Rel extends 'apple-touch-icon' | 'icon'> = Pick<MetadataLinkTag, 'href' | 'sizes' | 'type'> & { rel: Rel }
 
 /** Links typed by relation, matching the variants Unhead's useHead() accepts. */
-export type UnheadLink = IconLink<'apple-touch-icon'> | IconLink<'icon'> |
-  { href: string, hreflang: string, rel: 'alternate' } | { href: string, rel: 'canonical' } | { href: string, rel: 'manifest' }
+export type UnheadLink =
+  | IconLink<'apple-touch-icon'>
+  | IconLink<'icon'>
+  | { href: string; hreflang: string; rel: 'alternate' }
+  | { href: string; rel: 'canonical' }
+  | { href: string; rel: 'manifest' }
 
 // The JSON is already escaped for a script element, so Unhead writes it as it is.
 export type UnheadJsonLdScript = Record<'innerHTML', string> & { type: 'application/ld+json' }
@@ -37,17 +41,13 @@ const toLink = (tag: MetadataLinkTag): UnheadLink[] => {
 }
 
 /** Convert a page definition into Unhead input for Vue, Nuxt, and other Unhead integrations. */
-export const toUnhead = (
-  page: PageMetadata,
-  site: SiteMetadataOptions,
-  options: HeadTagOptions = {}
-): UnheadInput => {
+export const toUnhead = (page: PageMetadata, site: SiteMetadataOptions, options: HeadTagOptions = {}): UnheadInput => {
   const tags = selectHeadTags(page, site, options)
   const title = tags.find(tag => tag.tag === 'title')?.content
   const jsonLd = selectJsonLd(page, site, options)
 
   return {
-    link: tags.flatMap(tag => tag.tag === 'link' ? toLink(tag) : []),
+    link: tags.flatMap(tag => (tag.tag === 'link' ? toLink(tag) : [])),
     meta: tags.flatMap((tag): UnheadMeta[] => {
       if (tag.tag !== 'meta') return []
 

@@ -1,6 +1,5 @@
-const uint24LittleEndian = (bytes: Uint8Array, offset: number): number => (
+const uint24LittleEndian = (bytes: Uint8Array, offset: number): number =>
   (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8) | ((bytes[offset + 2] ?? 0) << 16)
-)
 
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10] as const
 
@@ -19,7 +18,7 @@ const hasAscii = (bytes: Uint8Array, offset: number, text: string): boolean => {
 export const imageDimensions = (
   bytes: Uint8Array,
   contentType: string
-): { height: number, width: number } | undefined => {
+): { height: number; width: number } | undefined => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 
   if (bytes.length >= 24 && bytes.slice(0, 8).every((value, index) => value === pngSignature[index])) {
@@ -85,7 +84,10 @@ export const imageDimensions = (
 
     if (Number.isFinite(width) && Number.isFinite(height)) return { height, width }
 
-    const viewBox = values.viewbox?.trim().split(/[\s,]+/u).map(Number)
+    const viewBox = values.viewbox
+      ?.trim()
+      .split(/[\s,]+/u)
+      .map(Number)
 
     if (viewBox?.length === 4 && viewBox.every(Number.isFinite)) {
       return { height: viewBox[3] ?? 0, width: viewBox[2] ?? 0 }

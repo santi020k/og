@@ -84,12 +84,12 @@ pnpm exec santi-og inspect https://example.com --sitemap --fail-on-warnings
 
 ## Visual examples
 
-| Article | Code |
-| --- | --- |
-| ![Article preset](apps/web/public/og/presets/article.webp) | ![Code preset](apps/web/public/og/presets/code.webp) |
-| **Cover** | **Stats** |
-| ![Cover preset](apps/web/public/og/presets/cover.webp) | ![Stats preset](apps/web/public/og/presets/stats.webp) |
-| **Release** | **Poster** |
+| Article                                                    | Code                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------- |
+| ![Article preset](apps/web/public/og/presets/article.webp) | ![Code preset](apps/web/public/og/presets/code.webp)     |
+| **Cover**                                                  | **Stats**                                                |
+| ![Cover preset](apps/web/public/og/presets/cover.webp)     | ![Stats preset](apps/web/public/og/presets/stats.webp)   |
+| **Release**                                                | **Poster**                                               |
 | ![Release preset](apps/web/public/og/presets/release.webp) | ![Poster preset](apps/web/public/og/presets/poster.webp) |
 
 See every preset, theme, and size rendered with real package output in the
@@ -100,10 +100,10 @@ assets, worker threads, caching, cleanup, and migration guidance.
 
 ## Workspace
 
-| Workspace | Purpose | Destination |
-| --- | --- | --- |
+| Workspace                    | Purpose                                                     | Destination                                                                                 |
+| ---------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | [`packages/og`](packages/og) | Publishable generator, CLI, renderers, and programmatic API | [npm](https://www.npmjs.com/package/@santi020k/og) · [Package guide](packages/og/README.md) |
-| [`apps/web`](apps/web) | Astro website, branding, metadata, and social card | [Website](https://og.santi020k.com) |
+| [`apps/web`](apps/web)       | Astro website, branding, metadata, and social card          | [Website](https://og.santi020k.com)                                                         |
 
 ## Development
 
@@ -156,12 +156,12 @@ the [release acceptance checklist](packages/og/docs/release-acceptance.md) for t
 
 ## Find your next step
 
-| Resource | Use it for |
-| --- | --- |
-| [`@santi020k/og`](packages/og/README.md) | Focused installation and usage reference. |
-| [Stability contract](packages/og/STABILITY.md) | Compatibility and release expectations. |
-| [Contributing](CONTRIBUTING.md) | Contributor setup and validation workflow. |
-| [Security policy](SECURITY.md) | Private vulnerability reporting and support boundaries. |
+| Resource                                       | Use it for                                              |
+| ---------------------------------------------- | ------------------------------------------------------- |
+| [`@santi020k/og`](packages/og/README.md)       | Focused installation and usage reference.               |
+| [Stability contract](packages/og/STABILITY.md) | Compatibility and release expectations.                 |
+| [Contributing](CONTRIBUTING.md)                | Contributor setup and validation workflow.              |
+| [Security policy](SECURITY.md)                 | Private vulnerability reporting and support boundaries. |
 
 ## License
 

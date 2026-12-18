@@ -11,21 +11,22 @@ if (requestedVersionIndex >= 0 && !requestedVersion) {
   throw new Error('Pass a package version after --version.')
 }
 
-const run = (command, arguments_, directory, environment = {}) => new Promise((resolve, reject) => {
-  const child = spawn(command, arguments_, {
-    cwd: directory,
-    env: { ...process.env, ...environment },
-    stdio: 'inherit'
+const run = (command, arguments_, directory, environment = {}) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(command, arguments_, {
+      cwd: directory,
+      env: { ...process.env, ...environment },
+      stdio: 'inherit'
+    })
+
+    child.once('error', reject)
+
+    child.once('exit', code =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`${command} ${arguments_.join(' ')} exited with code ${code ?? 'unknown'}.`))
+    )
   })
-
-  child.once('error', reject)
-
-  child.once('exit', code => code === 0 ?
-    resolve() :
-    reject(new Error(
-      `${command} ${arguments_.join(' ')} exited with code ${code ?? 'unknown'}.`
-    )))
-})
 
 const writeJson = (file, value) => writeFile(file, `${JSON.stringify(value, null, 2)}\n`)
 
@@ -84,7 +85,8 @@ export default definePresetConfig({
 const frameworkFiles = title => ({
   'verify.mjs': verifyMetadata,
   'public/robots.txt': 'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n',
-  'public/sitemap.xml': '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>',
+  'public/sitemap.xml':
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>',
   'page.mjs': `import { definePageMetadata } from '@santi020k/og/metadata'
 
 export const site = {
@@ -124,13 +126,15 @@ const installAndBuild = async (directory, manifest, files, environment = {}) => 
 
   await writeJson(path.join(directory, 'package.json'), manifest)
 
-  await Promise.all(Object.entries(files).map(async ([relativePath, source]) => {
-    const destination = path.join(directory, relativePath)
+  await Promise.all(
+    Object.entries(files).map(async ([relativePath, source]) => {
+      const destination = path.join(directory, relativePath)
 
-    await mkdir(path.dirname(destination), { recursive: true })
+      await mkdir(path.dirname(destination), { recursive: true })
 
-    await writeFile(destination, source)
-  }))
+      await writeFile(destination, source)
+    })
+  )
 
   await run('npm', ['install', '--no-audit', '--no-fund', '--loglevel', 'error'], directory)
 
@@ -158,17 +162,20 @@ try {
 
   const plainDirectory = path.join(root, 'plain-node')
 
-  await installAndBuild(plainDirectory, {
-    dependencies: {
-      '@fontsource/inter': '5.3.2',
-      '@santi020k/og': packageSource,
-      sharp: '0.35.6'
+  await installAndBuild(
+    plainDirectory,
+    {
+      dependencies: {
+        '@fontsource/inter': '5.3.2',
+        '@santi020k/og': packageSource,
+        sharp: '0.35.6'
+      },
+      private: true,
+      scripts: { build: 'node index.mjs' },
+      type: 'module'
     },
-    private: true,
-    scripts: { build: 'node index.mjs' },
-    type: 'module'
-  }, {
-    'index.mjs': `import assert from 'node:assert/strict'
+    {
+      'index.mjs': `import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
 import { generate, getRouteManifestRoute, parseRouteManifest } from '@santi020k/og'
 import { createMetaTags, createPageCard, definePageMetadata } from '@santi020k/og/metadata'
@@ -222,22 +229,26 @@ const pixels = await raster.removeAlpha().greyscale().raw().toBuffer()
 assert.ok(pixels.some(value => value > 230), 'Expected visible white text')
 assert.ok(pixels.some(value => value < 40), 'Expected dark background')
 `
-  })
+    }
+  )
 
   const astroDirectory = path.join(root, 'astro')
 
-  await installAndBuild(astroDirectory, {
-    dependencies: {
-      '@santi020k/og': packageSource,
-      astro: '7.5.1'
+  await installAndBuild(
+    astroDirectory,
+    {
+      dependencies: {
+        '@santi020k/og': packageSource,
+        astro: '7.5.1'
+      },
+      private: true,
+      scripts: { build: 'astro build' },
+      type: 'module'
     },
-    private: true,
-    scripts: { build: 'astro build' },
-    type: 'module'
-  }, {
-    ...frameworkFiles('Astro consumer'),
-    // The integration generates the card before the build and fails the build when the audit finds errors.
-    'astro.config.mjs': `import og from '@santi020k/og/astro/integration'
+    {
+      ...frameworkFiles('Astro consumer'),
+      // The integration generates the card before the build and fails the build when the audit finds errors.
+      'astro.config.mjs': `import og from '@santi020k/og/astro/integration'
 import { defineConfig } from 'astro/config'
 
 export default defineConfig({
@@ -245,8 +256,8 @@ export default defineConfig({
   site: 'https://example.com'
 })
 `,
-    'og.config.mjs': ogConfig,
-    'src/pages/index.astro': `---
+      'og.config.mjs': ogConfig,
+      'src/pages/index.astro': `---
 import MetadataHead from '@santi020k/og/astro/head'
 import { page, site } from '../../page.mjs'
 ---
@@ -262,27 +273,31 @@ import { page, site } from '../../page.mjs'
   </body>
 </html>
 `
-  })
+    }
+  )
 
   await run('node', ['verify.mjs', 'dist', 'Astro consumer'], astroDirectory)
 
   const viteDirectory = path.join(root, 'vite-react')
 
   // A client-rendered app: the plugin writes metadata into index.html, where crawlers read it.
-  await installAndBuild(viteDirectory, {
-    dependencies: {
-      '@santi020k/og': packageSource,
-      react: '19.3.1',
-      'react-dom': '19.3.1',
-      vite: '8.4.3'
+  await installAndBuild(
+    viteDirectory,
+    {
+      dependencies: {
+        '@santi020k/og': packageSource,
+        react: '19.3.1',
+        'react-dom': '19.3.1',
+        vite: '8.4.3'
+      },
+      private: true,
+      scripts: { build: 'vite build && node render.mjs' },
+      type: 'module'
     },
-    private: true,
-    scripts: { build: 'vite build && node render.mjs' },
-    type: 'module'
-  }, {
-    ...frameworkFiles('Vite React consumer'),
-    'og.config.mjs': ogConfig,
-    'vite.config.mjs': `import og from '@santi020k/og/vite'
+    {
+      ...frameworkFiles('Vite React consumer'),
+      'og.config.mjs': ogConfig,
+      'vite.config.mjs': `import og from '@santi020k/og/vite'
 import { defineConfig } from 'vite'
 import { page, site } from './page.mjs'
 
@@ -293,7 +308,7 @@ export default defineConfig({
   })]
 })
 `,
-    'index.html': `<!doctype html>
+      'index.html': `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -306,7 +321,7 @@ export default defineConfig({
   </body>
 </html>
 `,
-    'main.js': `import { MetadataHead } from '@santi020k/og/react'
+      'main.js': `import { MetadataHead } from '@santi020k/og/react'
 import { createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
 import { page, site } from './page.mjs'
@@ -315,8 +330,8 @@ createRoot(document.getElementById('root')).render(
   createElement(Fragment, null, createElement('h1', null, page.title), createElement(MetadataHead, { page, site }))
 )
 `,
-    // Server rendering with the installed React moves the component's tags into the document head.
-    'render.mjs': `import assert from 'node:assert/strict'
+      // Server rendering with the installed React moves the component's tags into the document head.
+      'render.mjs': `import assert from 'node:assert/strict'
 import { MetadataHead } from '@santi020k/og/react'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -331,34 +346,39 @@ assert.ok(head.includes('<link href="/site.webmanifest" rel="manifest"/>'), head
 assert.doesNotMatch(body, /<meta|<link|<title/u)
 
 `
-  })
+    }
+  )
 
   await run('node', ['verify.mjs', 'dist', 'Vite React consumer'], viteDirectory)
 
   const vueDirectory = path.join(root, 'vue')
 
   // A prerendered Vue page: useHead() receives the adapter's output, and Unhead renders the head.
-  await installAndBuild(vueDirectory, {
-    dependencies: {
-      '@santi020k/og': packageSource,
-      '@unhead/vue': '3.5.5',
-      vite: '8.4.3',
-      vue: '3.5.47'
+  await installAndBuild(
+    vueDirectory,
+    {
+      dependencies: {
+        '@santi020k/og': packageSource,
+        '@unhead/vue': '3.5.5',
+        vite: '8.4.3',
+        vue: '3.5.47'
+      },
+      private: true,
+      scripts: { build: 'vite build && node prerender.mjs' },
+      type: 'module'
     },
-    private: true,
-    scripts: { build: 'vite build && node prerender.mjs' },
-    type: 'module'
-  }, {
-    ...frameworkFiles('Vue consumer'),
-    'og.config.mjs': ogConfig,
-    'vite.config.mjs': `import og from '@santi020k/og/vite'
+    {
+      ...frameworkFiles('Vue consumer'),
+      'og.config.mjs': ogConfig,
+      'vite.config.mjs': `import og from '@santi020k/og/vite'
 import { defineConfig } from 'vite'
 
 // The page is prerendered after the bundle, so verify.mjs audits it instead.
 export default defineConfig({ plugins: [og({ audit: false })] })
 `,
-    'index.html': '<!doctype html><html lang="en"><head></head><body><div id="app"></div><script type="module" src="/app.js"></script></body></html>\n',
-    'app.js': `import { useHead } from '@unhead/vue'
+      'index.html':
+        '<!doctype html><html lang="en"><head></head><body><div id="app"></div><script type="module" src="/app.js"></script></body></html>\n',
+      'app.js': `import { useHead } from '@unhead/vue'
 import { toUnhead } from '@santi020k/og/metadata/unhead'
 import { h } from 'vue'
 import { page, site } from './page.mjs'
@@ -371,7 +391,7 @@ export const App = {
   }
 }
 `,
-    'prerender.mjs': `import { writeFile } from 'node:fs/promises'
+      'prerender.mjs': `import { writeFile } from 'node:fs/promises'
 import { createHead } from '@unhead/vue/server'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -388,26 +408,30 @@ const { headTags } = await head.render()
 await writeFile('dist/index.html', \`<!doctype html><html lang="en"><head>\${headTags}</head><body>
 <div id="app">\${body}</div></body></html>\`)
 `
-  })
+    }
+  )
 
   await run('node', ['verify.mjs', 'dist', 'Vue consumer'], vueDirectory)
 
   const nextDirectory = path.join(root, 'next')
 
-  await installAndBuild(nextDirectory, {
-    dependencies: {
-      '@santi020k/og': packageSource,
-      next: '16.5.1',
-      react: '19.3.1',
-      'react-dom': '19.3.1'
+  await installAndBuild(
+    nextDirectory,
+    {
+      dependencies: {
+        '@santi020k/og': packageSource,
+        next: '16.5.1',
+        react: '19.3.1',
+        'react-dom': '19.3.1'
+      },
+      private: true,
+      scripts: { build: 'node generate.mjs && next build' },
+      type: 'module'
     },
-    private: true,
-    scripts: { build: 'node generate.mjs && next build' },
-    type: 'module'
-  }, {
-    ...frameworkFiles('Next.js consumer'),
-    'next.config.mjs': 'export default { output: "export" }\n',
-    'app/layout.js': `import { toNextViewport } from '@santi020k/og/metadata/next'
+    {
+      ...frameworkFiles('Next.js consumer'),
+      'next.config.mjs': 'export default { output: "export" }\n',
+      'app/layout.js': `import { toNextViewport } from '@santi020k/og/metadata/next'
 import React from 'react'
 import { site } from '../page.mjs'
 
@@ -417,7 +441,7 @@ export default function RootLayout({ children }) {
   return React.createElement('html', { lang: 'en' }, React.createElement('body', null, children))
 }
 `,
-    'app/page.js': `import { toNextMetadata } from '@santi020k/og/metadata/next'
+      'app/page.js': `import { toNextMetadata } from '@santi020k/og/metadata/next'
 import { JsonLd } from '@santi020k/og/react'
 import React from 'react'
 import { page, site } from '../page.mjs'
@@ -433,7 +457,9 @@ export default function Page() {
   )
 }
 `
-  }, { NEXT_TELEMETRY_DISABLED: '1' })
+    },
+    { NEXT_TELEMETRY_DISABLED: '1' }
+  )
 
   await run('node', ['verify.mjs', 'out', 'Next.js consumer'], nextDirectory)
 

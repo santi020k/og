@@ -11,7 +11,9 @@ const tabStyle = `
     }
   </style>`
 
-const icon = ({ favicon = false } = {}) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" role="img" aria-label="@santi020k/og">${favicon ? tabStyle : ''}
+const icon = ({
+  favicon = false
+} = {}) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" role="img" aria-label="@santi020k/og">${favicon ? tabStyle : ''}
   ${landscape}
 </svg>
 `
@@ -22,7 +24,8 @@ const contours = Array.from({ length: 10 }, (_, index) => {
   return `<rect x="-${inset}" y="-${inset}" width="${2 * inset}" height="${2 * inset}" rx="${inset - 62}" opacity="${opacity}"/>`
 }).join('\n      ')
 
-const banner = palette => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="@santi020k/og — Open Graph images from your content">
+const banner =
+  palette => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="@santi020k/og — Open Graph images from your content">
   <defs><clipPath id="edges"><rect width="1200" height="360" rx="24"/></clipPath></defs>
   <g clip-path="url(#edges)">
     <rect width="1200" height="360" fill="${palette.background}"/>

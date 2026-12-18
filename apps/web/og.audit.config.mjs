@@ -1,7 +1,7 @@
 import { defineAuditConfig } from '@santi020k/og/audit/config'
 import { standardAuditRules } from '@santi020k/og/audit/rules'
-import { siteUrl } from './site.mjs'
 import { hostedCanonicalRule } from './scripts/hosted-canonical.mjs'
+import { siteUrl } from './site.mjs'
 
 export default defineAuditConfig({
   directory: 'dist',

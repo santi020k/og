@@ -3,7 +3,12 @@ import path from 'node:path'
 import { type DefaultTreeAdapterTypes, parse } from 'parse5'
 
 import { htmlPathRoute } from './audit-routes.js'
-import { auditForIntegration, generateForIntegration, type IntegrationLogger, type OgIntegrationAuditOptions } from './integration.js'
+import {
+  auditForIntegration,
+  generateForIntegration,
+  type IntegrationLogger,
+  type OgIntegrationAuditOptions
+} from './integration.js'
 import type { MetadataTag, PageMetadata, SiteMetadataOptions } from './metadata.js'
 import { renderJsonLdScript, renderMetaTags } from './metadata-html.js'
 import { selectJsonLd } from './metadata-jsonld.js'
@@ -55,9 +60,8 @@ export const htmlRoute = (file: string): string => htmlPathRoute(file)
 
 type HeadChild = DefaultTreeAdapterTypes.ChildNode
 
-const attribute = (node: HeadChild, name: string): string | undefined => (
+const attribute = (node: HeadChild, name: string): string | undefined =>
   'attrs' in node ? node.attrs.find(item => item.name === name)?.value.trim() : undefined
-)
 
 /** Tags in the template that the generated metadata replaces, so a page never has two answers. */
 const isReplaced = (node: HeadChild, tags: readonly MetadataTag[], jsonLd: boolean): boolean => {
@@ -66,7 +70,7 @@ const isReplaced = (node: HeadChild, tags: readonly MetadataTag[], jsonLd: boole
   if (node.nodeName === 'script') return jsonLd && attribute(node, 'type')?.toLowerCase() === 'application/ld+json'
 
   if (node.nodeName === 'meta') {
-    const keys = [attribute(node, 'property'), attribute(node, 'name')].flatMap(key => key ? [key.toLowerCase()] : [])
+    const keys = [attribute(node, 'property'), attribute(node, 'name')].flatMap(key => (key ? [key.toLowerCase()] : []))
 
     return tags.some(tag => tag.tag === 'meta' && keys.includes((tag.property ?? tag.name ?? '').toLowerCase()))
   }
@@ -76,17 +80,20 @@ const isReplaced = (node: HeadChild, tags: readonly MetadataTag[], jsonLd: boole
   const relations = (attribute(node, 'rel') ?? '').toLowerCase().split(/\s+/u)
 
   // Feeds are alternates too. Only language alternates belong to the generated set.
-  return tags.some(tag => tag.tag === 'link' && relations.includes(tag.rel) &&
-    (tag.rel !== 'alternate' || attribute(node, 'hreflang') !== undefined))
+  return tags.some(
+    tag =>
+      tag.tag === 'link' &&
+      relations.includes(tag.rel) &&
+      (tag.rel !== 'alternate' || attribute(node, 'hreflang') !== undefined)
+  )
 }
 
-const isElement = (node: DefaultTreeAdapterTypes.Node | undefined): node is DefaultTreeAdapterTypes.Element => (
+const isElement = (node: DefaultTreeAdapterTypes.Node | undefined): node is DefaultTreeAdapterTypes.Element =>
   node !== undefined && 'tagName' in node
-)
 
 const injectHead = (
   html: string,
-  head: { jsonLd: boolean, markup: string, tags: readonly MetadataTag[] },
+  head: { jsonLd: boolean; markup: string; tags: readonly MetadataTag[] },
   file: string
 ): string => {
   const { jsonLd, markup, tags } = head
@@ -134,11 +141,16 @@ const og = (options: OgViteOptions = {}) => {
     const { directory, ...configured } = typeof options.audit === 'object' ? options.audit : {}
     const siteUrl = options.head?.site.siteUrl
 
-    await auditForIntegration(configured, {
-      cwd: resolved.root,
-      directory: path.resolve(resolved.root, directory ?? resolved.build.outDir),
-      siteUrl: siteUrl === undefined ? undefined : String(siteUrl)
-    }, resolved.logger, prefix)
+    await auditForIntegration(
+      configured,
+      {
+        cwd: resolved.root,
+        directory: path.resolve(resolved.root, directory ?? resolved.build.outDir),
+        siteUrl: siteUrl === undefined ? undefined : String(siteUrl)
+      },
+      resolved.logger,
+      prefix
+    )
   }
 
   return {
@@ -184,11 +196,15 @@ const og = (options: OgViteOptions = {}) => {
         const tags = selectHeadTags(page, site, tagOptions)
         const markup = renderMetaTags(tags)
 
-        return injectHead(html, {
-          jsonLd: jsonLd !== undefined,
-          markup: jsonLd ? `${markup}\n${renderJsonLdScript(jsonLd)}` : markup,
-          tags
-        }, context.path)
+        return injectHead(
+          html,
+          {
+            jsonLd: jsonLd !== undefined,
+            markup: jsonLd ? `${markup}\n${renderJsonLdScript(jsonLd)}` : markup,
+            tags
+          },
+          context.path
+        )
       },
       order: 'pre' as const
     }

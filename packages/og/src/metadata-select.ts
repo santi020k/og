@@ -20,11 +20,15 @@ export const selectHeadTags = (
 ): readonly MetadataTag[] => {
   const generated = createMetaTags(page, site)
 
-  const selected = noindexPolicy === 'minimal' && page.robots?.index === false ?
-    generated.filter(tag => tag.tag === 'title' ||
-      (tag.tag === 'meta' && minimalNames.has(tag.name ?? '')) ||
-      (tag.tag === 'link' && minimalLinks.has(tag.rel))) :
-    generated
+  const selected =
+    noindexPolicy === 'minimal' && page.robots?.index === false
+      ? generated.filter(
+          tag =>
+            tag.tag === 'title' ||
+            (tag.tag === 'meta' && minimalNames.has(tag.name ?? '')) ||
+            (tag.tag === 'link' && minimalLinks.has(tag.rel))
+        )
+      : generated
 
-  return [...transform?.(selected) ?? selected, ...extra]
+  return [...(transform?.(selected) ?? selected), ...extra]
 }

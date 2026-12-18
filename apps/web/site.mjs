@@ -23,8 +23,14 @@ export const pages = {
     pathname: '/',
     title: 'Open Graph image generation',
     cardDescription: 'Useful presets. Portable metadata. Deterministic output, ready for every framework.',
-    description: 'Generate polished, deterministic Open Graph images from reusable presets or your own renderer. Built for Astro, Next.js, and plain Node.js.',
-    image: { output: 'pages/home.webp', alt: 'Generate deterministic Open Graph images with @santi020k/og', width: 1200, height: 630 },
+    description:
+      'Generate polished, deterministic Open Graph images from reusable presets or your own renderer. Built for Astro, Next.js, and plain Node.js.',
+    image: {
+      output: 'pages/home.webp',
+      alt: 'Generate deterministic Open Graph images with @santi020k/og',
+      width: 1200,
+      height: 630
+    },
     schemaTypes: ['WebPage', 'SoftwareSourceCode'],
     variant: 'product'
   }),
@@ -32,8 +38,14 @@ export const pages = {
     pathname: '/docs/',
     title: 'Documentation',
     cardDescription: 'Create social cards, share metadata, and audit every route from one config.',
-    description: 'Learn visual presets, portable metadata, content discovery, runtime responses, JSON-LD, and built-site audits with @santi020k/og.',
-    image: { output: 'pages/docs.webp', alt: '@santi020k/og documentation: from content to social cards', width: 1200, height: 630 },
+    description:
+      'Learn visual presets, portable metadata, content discovery, runtime responses, JSON-LD, and built-site audits with @santi020k/og.',
+    image: {
+      output: 'pages/docs.webp',
+      alt: '@santi020k/og documentation: from content to social cards',
+      width: 1200,
+      height: 630
+    },
     schemaTypes: ['WebPage', 'BreadcrumbList'],
     variant: 'docs'
   }),
@@ -41,8 +53,14 @@ export const pages = {
     pathname: '/checker/',
     title: 'OG & metadata checker',
     cardDescription: 'Check social previews, canonical URLs, and structured data before you ship.',
-    description: 'Inspect Open Graph images, social metadata, canonical URLs, robots directives, and structured data for public or localhost websites.',
-    image: { output: 'pages/checker.webp', alt: 'Inspect social previews and website metadata with the OG checker', width: 1200, height: 630 },
+    description:
+      'Inspect Open Graph images, social metadata, canonical URLs, robots directives, and structured data for public or localhost websites.',
+    image: {
+      output: 'pages/checker.webp',
+      alt: 'Inspect social previews and website metadata with the OG checker',
+      width: 1200,
+      height: 630
+    },
     schemaTypes: ['WebPage', 'WebApplication'],
     variant: 'simple'
   })

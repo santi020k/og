@@ -40,7 +40,8 @@ describe('launch robots audit', () => {
   })
 
   test('merges wildcard groups and applies the longest rule, preferring Allow on ties', async () => {
-    const context = await site(`User-agent: *
+    const context = await site(
+      `User-agent: *
 User-Agent: specific
 Disallow: / # block by default
 Allow: /docs/
@@ -52,14 +53,16 @@ User-agent: *
 Disallow: /shared/
 Allow: /shared/
 Allow: /docs/private/public/
-`, [
-      page('/'),
-      page('/docs/'),
-      page('/docs/private/'),
-      page('/docs/private/public/'),
-      page('/shared/'),
-      page('/skip/', { indexable: false })
-    ])
+`,
+      [
+        page('/'),
+        page('/docs/'),
+        page('/docs/private/'),
+        page('/docs/private/public/'),
+        page('/shared/'),
+        page('/skip/', { indexable: false })
+      ]
+    )
 
     const issues = await createRobotsAuditRule({ requireSitemap: false })(context)
 
@@ -70,20 +73,23 @@ Allow: /docs/private/public/
   })
 
   test('checks each distinct local social image including queries and ignores agent-specific rules', async () => {
-    const context = await site(`User-agent: *
+    const context = await site(
+      `User-agent: *
 Disallow:
 Disallow: /og/*.webp$
 Disallow: /*/thumb*?v=*
 Allow: /og/public/
 User-agent: other
 Disallow: /
-`, [
-      page('/', { image: '/og/one.webp', twitterImage: 'https://example.com/og/one.webp' }),
-      page('/docs/', { image: '/og/two.webp?v=1', twitterImage: 'thumb.png?v=2' }),
-      page('/other/', { image: 'https://cdn.example.com/og/three.webp', twitterImage: '/og/public/card.webp' }),
-      page('/hidden/', { image: '/og/private.webp', indexable: false }),
-      page('/invalid/', { image: 'http://[' })
-    ])
+`,
+      [
+        page('/', { image: '/og/one.webp', twitterImage: 'https://example.com/og/one.webp' }),
+        page('/docs/', { image: '/og/two.webp?v=1', twitterImage: 'thumb.png?v=2' }),
+        page('/other/', { image: 'https://cdn.example.com/og/three.webp', twitterImage: '/og/public/card.webp' }),
+        page('/hidden/', { image: '/og/private.webp', indexable: false }),
+        page('/invalid/', { image: 'http://[' })
+      ]
+    )
 
     const issues = await createRobotsAuditRule({ requireSitemap: false })(context)
 
@@ -96,12 +102,15 @@ Disallow: /
   })
 
   test('accepts local and external sitemaps with inline comments', async () => {
-    const context = await site(`User-agent: * # public
+    const context = await site(
+      `User-agent: * # public
 Disallow: /$
 Allow: /$ # exact exception
 Sitemap: https://example.com/sitemap-index.xml # local
 Sitemap: https://cdn.example.com/sitemap.xml
-`, [page('/'), page('/docs/')])
+`,
+      [page('/'), page('/docs/')]
+    )
 
     await writeFile(path.join(context.directory, 'sitemap-index.xml'), '<urlset/>')
 
