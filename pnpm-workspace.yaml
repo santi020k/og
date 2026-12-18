@@ -9,6 +9,7 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   # First-party developer tools, released together with this repository's tooling updates.
+  - '@santi020k/commitprompt'
   - '@santi020k/tilde'
   - '@santi020k/tilde-*'
 
@@ -19,5 +20,3 @@ overrides:
   miniflare>sharp: 0.35.6
   miniflare>ws: 8.23.2
   miniflare>zod: 4.6.7
-  # Commitprompt 1.1 bundles the 21.2 rule engine.
-  '@santi020k/commitprompt@1.1.0>@commitlint/config-conventional': 21.2.4

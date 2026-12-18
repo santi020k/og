@@ -19,7 +19,7 @@
     "ci:check": "node packages/og/scripts/check-ci.mjs"
   },
   "devDependencies": {
-    "@santi020k/commitprompt": "1.1.0",
+    "@santi020k/commitprompt": "2.0.0",
     "@santi020k/tilde": "1.1.0",
     "turbo": "^2.11.16",
     "wrangler": "^4.174.0"
