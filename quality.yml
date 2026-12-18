@@ -78,3 +78,44 @@ hooks:
       - name: Run repository validation
         command: pnpm
         args: [run, validate]
+# .github/workflows/deploy-web.yml deploys the website after CI passes on main, when it changed since
+# its last recorded deployment. Quality builds it with Turbo, deploys it and checks the live site.
+deploy:
+  # The website build reads none of these. Turbo lists the workflows, the spelling policy and the
+  # impact policy so that CI task caches follow them.
+  ignore:
+    - .github/workflows/**
+    - tilde.toml
+    - quality-impact.json
+    - "**/*.test.ts"
+    - "**/*.test.mjs"
+    - "**/*.node-test.mjs"
+    - apps/web/doctor.config.jsonc
+    - packages/og/*.md
+    - packages/og/docs
+    - packages/og/examples
+    - packages/og/scripts
+    - packages/og/tests
+  targets:
+    web:
+      package: "@santi020k/og-web"
+      steps:
+        # Written at deploy time, so a build that Turbo restored cannot serve an older revision.
+        - name: Write the deployed revision
+          command: sh
+          args: [-c, 'printf ''{"revision":"%s"}\n'' "$QUALITY_DEPLOY_REVISION" > apps/web/dist/release.json']
+        - name: Deploy to Cloudflare Pages
+          command: sh
+          args:
+            - -c
+            - >-
+              pnpm exec wrangler pages deploy dist --cwd=apps/web
+              --project-name="${CLOUDFLARE_PAGES_PROJECT_NAME:-santi020k-og}"
+              --branch="${GITHUB_REF_NAME:-main}"
+              --commit-hash="$QUALITY_DEPLOY_REVISION" --commit-dirty=true
+      check:
+        urls:
+          - https://og.santi020k.com/
+          - https://og.santi020k.com/docs/
+          - https://og.santi020k.com/checker/
+        revision_url: https://og.santi020k.com/release.json
