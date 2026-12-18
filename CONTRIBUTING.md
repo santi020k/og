@@ -1,6 +1,6 @@
 # Contributing
 
-Use Node.js 22.23.4+ or a compatible Node.js 24 release. Local builds and CI use pnpm 12.29.0
+Use Node.js 22.23.4+ or a compatible Node.js 24 release. Local builds and CI use pnpm 12.30.1
 from the root `packageManager` field.
 
 ```bash
