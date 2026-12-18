@@ -8,9 +8,7 @@ output: pretty
 baseline: .quality-baseline.json
 tools:
   eslint:
-    enabled: true
-    check: false
-    required: true
+    enabled: false
 tasks:
   repository-check:
     name: Repository check (validate)

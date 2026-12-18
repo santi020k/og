@@ -3,9 +3,9 @@ dist/
 coverage/
 .astro/
 .turbo/
-.eslintcache
 .DS_Store
 *.tgz
 .og-cache.json
 .og-remote-cache/
 .wrangler/
+.pawl/backups/

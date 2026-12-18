@@ -8,10 +8,16 @@ pnpm install --frozen-lockfile
 pnpm run validate
 ```
 
+`pnpm run lint` checks every file with [Pawl](https://pawl.santi020k.com), which runs Biome with
+the shared `@santi020k/pawl-policy`, and `pnpm run lint:fix` applies its safe fixes and formats.
+Change rules only in `pawl.config.ts`, then run `pnpm exec pawl sync` and commit the generated
+`biome.json`. `pnpm run lint:spell` checks spelling with [Tilde](https://github.com/santi020k/tilde);
+accept a project word with `pnpm exec tilde ignore <word>`.
+
 Keep renderers project-neutral. New behavior should include tests and documentation.
 
 The package runtime remains Node.js 22.18+. Contributor tooling requires the newer patch release.
-TypeScript stays on 6.0 because the Astro checker and TypeScript lint tooling do not support 7.0.
+TypeScript stays on 6.0 because the Astro checker does not support 7.0.
 Keep Node types aligned with the oldest supported runtime. Satori 0.66 supports native ESM and
 ships the patched compression dependency. Recheck the scoped overrides in `pnpm-workspace.yaml`
 when updating tooling. Workspace overrides do not apply to npm consumers.

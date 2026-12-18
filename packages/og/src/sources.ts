@@ -5,7 +5,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { OgSourceCollection } from './types.js'
 
 const globPattern = /[*?[\]{}]/u
-// eslint-disable-next-line @stylistic/max-len
 const importPattern = /(?:\bimport\s*(?:[^'"()]*?\sfrom\s*)?\(?|\bexport\s+[^'"()]*?\sfrom\s*|\brequire\s*\()\s*['"]([^'"]+)['"]/gu
 const filePattern = /(?:\breadFile(?:Sync)?\s*\(|\bnew\s+URL\s*\()\s*['"]([^'"]+)['"]/gu
 

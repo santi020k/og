@@ -9,7 +9,6 @@
     "dev": "pnpm run generate:brand && pnpm run generate:og && astro dev",
     "generate:brand": "node scripts/generate-brand.mjs",
     "generate:og": "node ../../packages/og/dist/cli.js generate",
-    "lint": "astro check",
     "preview": "astro preview",
     "test": "vitest run",
     "typecheck": "astro check",

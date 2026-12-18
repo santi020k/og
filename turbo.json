@@ -17,9 +17,6 @@
       "dependsOn": ["^build"],
       "persistent": true
     },
-    "lint": {
-      "dependsOn": ["^build"]
-    },
     "test": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"]
