@@ -58,11 +58,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.stdout.write(`${JSON.stringify(plan)}\n`)
 
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(
-      process.env.GITHUB_OUTPUT,
-      Object.entries(plan)
-        .map(([key, value]) => `${key}=${value}`)
-        .join('\n') + '\n'
-    )
+    const lines = Object.entries(plan).map(([key, value]) => `${key}=${value}\n`)
+
+    appendFileSync(process.env.GITHUB_OUTPUT, lines.join(''))
   }
 }

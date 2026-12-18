@@ -24,16 +24,16 @@ export const parseWebManifest = (source: string): WebManifest | undefined => {
 export const webManifestIcons = (manifest: WebManifest): (ManifestIcon | undefined)[] => {
   const entries: unknown[] = Array.isArray(manifest.icons) ? manifest.icons : []
 
-  return entries.map(entry => {
-    if (!isRecord(entry) || typeof entry.src !== 'string' || !entry.src.trim()) return undefined
-
-    return {
-      href: entry.src,
-      ...(typeof entry.purpose === 'string' ? { purpose: entry.purpose } : {}),
-      ...(typeof entry.sizes === 'string' ? { sizes: entry.sizes } : {}),
-      ...(typeof entry.type === 'string' ? { type: entry.type } : {})
-    }
-  })
+  return entries.map(entry =>
+    isRecord(entry) && typeof entry.src === 'string' && entry.src.trim()
+      ? {
+          href: entry.src,
+          ...(typeof entry.purpose === 'string' ? { purpose: entry.purpose } : {}),
+          ...(typeof entry.sizes === 'string' ? { sizes: entry.sizes } : {}),
+          ...(typeof entry.type === 'string' ? { type: entry.type } : {})
+        }
+      : undefined
+  )
 }
 
 const isText = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0

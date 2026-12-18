@@ -78,7 +78,7 @@ test('the registry lookup reads the exact version document', async () => {
 
   assert.deepEqual(urls, ['https://registry.npmjs.org/@santi020k%2fog/2.0.0'])
 
-  const read = request => readPublishedVersion({ version: '2.0.0', request })
+  const read = respondWith => readPublishedVersion({ version: '2.0.0', request: respondWith })
 
   assert.deepEqual(await read(respond({}, 404)), { published: false, gitHead: null })
 
@@ -104,7 +104,8 @@ test('the tag lookup asks GitHub for the exact tag reference', async () => {
     { url: 'https://api.github.com/repos/santi020k/og/git/ref/tags/v2.0.0', authorization: 'Bearer token' }
   ])
 
-  const lookup = request => hasReleaseTag({ repository: 'santi020k/og', version: '2.0.0', token: 'token', request })
+  const lookup = respondWith =>
+    hasReleaseTag({ repository: 'santi020k/og', version: '2.0.0', token: 'token', request: respondWith })
 
   assert.equal(await lookup(respond({}, 404)), false)
 

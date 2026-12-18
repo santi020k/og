@@ -25,7 +25,7 @@ const git = (args, { cwd, env }) =>
 
 /** The commit a revision names, or undefined when this checkout does not have it. */
 export const resolveCommit = (revision, options) => {
-  if (!revision || /^0+$/u.test(revision)) return undefined
+  if (!revision || /^0+$/u.test(revision)) return
 
   const result = git(['rev-parse', '--verify', '--quiet', '--end-of-options', `${revision}^{commit}`], options)
 

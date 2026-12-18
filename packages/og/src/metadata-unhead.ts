@@ -1,6 +1,11 @@
-import type { MetadataLinkTag, PageMetadata, SiteMetadataOptions } from './metadata.js'
+import {
+  type HeadTagOptions,
+  type MetadataLinkTag,
+  type PageMetadata,
+  type SiteMetadataOptions,
+  selectHeadTags
+} from './metadata.js'
 import { selectJsonLd, serializeJsonLd } from './metadata-jsonld.js'
-import { type HeadTagOptions, selectHeadTags } from './metadata-select.js'
 
 /** Name and property tags are separate variants in Unhead's types. */
 export type UnheadMeta = { content: string; media?: string; name: string } | { content: string; property: string }
@@ -62,4 +67,4 @@ export const toUnhead = (page: PageMetadata, site: SiteMetadataOptions, options:
   }
 }
 
-export type { HeadTagOptions } from './metadata-select.js'
+export type { HeadTagOptions } from './metadata.js'

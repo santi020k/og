@@ -116,8 +116,8 @@ const parseImage = (value: unknown, location: string): OgRouteManifestImage => {
 
   try {
     format = getFormat(value.output)
-  } catch (cause) {
-    throw new TypeError(`${location}.output has an unsupported extension: ${value.output}`, { cause })
+  } catch (error) {
+    throw new TypeError(`${location}.output has an unsupported extension: ${value.output}`, { cause: error })
   }
 
   if (value.format !== format) throw new TypeError(`${location}.format must match the output extension "${format}".`)
@@ -322,7 +322,7 @@ export const getRouteManifestImage = (
   let index = imageIndexes.get(images)
 
   if (!index) {
-    index = { aliases: new Map(), primary: new Map() }
+    index = { aliases: new Map() as ImagesByFormat, primary: new Map() as ImagesByFormat }
 
     for (const image of images) {
       const formats = image.primary ? index.primary : index.aliases

@@ -55,8 +55,8 @@ const validateSource = (source: PresetRemoteImage): string => {
 
   try {
     url = new URL(source.url)
-  } catch {
-    throw new Error(`Invalid remote preset image URL: ${source.url}`)
+  } catch (error) {
+    throw new Error(`Invalid remote preset image URL: ${source.url}`, { cause: error })
   }
 
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
@@ -221,12 +221,12 @@ export const materializeRemoteImage = async (
 
   const pending = pendingImages.get(key)
 
-  if (pending) return pending
+  if (pending !== undefined) return await pending
 
   // Cards rendered together can share an image before its cache file exists.
   const loading = loadRemoteImage(source, root, options).finally(() => pendingImages.delete(key))
 
   pendingImages.set(key, loading)
 
-  return loading
+  return await loading
 }

@@ -1,6 +1,6 @@
 ---
 import MetadataHead from '@santi020k/og/astro/head'
-import { composeJsonLd, defineSchema, serializeJsonLd } from '@santi020k/og/schema'
+import { composeJsonLd, defineSchema, type JsonLdNode, serializeJsonLd } from '@santi020k/og/schema'
 import { pages, site } from '../../site.mjs'
 import { socialImage } from '../og-manifest'
 
@@ -11,7 +11,7 @@ interface Props {
 
 const { description, title } = Astro.props
 const pathname = Astro.url.pathname
-const definition = Object.values(pages).find(page => page.pathname === pathname)
+const definition = Object.values(pages).find(entry => entry.pathname === pathname)
 if (!definition) throw new Error(`Missing page metadata for ${pathname}`)
 const image = socialImage(pathname)
 if (!image?.url) throw new Error(`Missing generated social card for ${pathname}`)
@@ -40,41 +40,42 @@ const webPage = defineSchema({
   isPartOf: { '@type': 'WebSite', '@id': website['@id'] },
   author
 })
+const contexts: Partial<Record<string, JsonLdNode>> = {
+  '/checker/': defineSchema({
+    '@type': 'WebApplication',
+    name: title,
+    description,
+    url: canonical.href,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Any',
+    author
+  }),
+  '/docs/': defineSchema({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      defineSchema({
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: new URL('/', site.options.siteUrl).href
+      }),
+      defineSchema({ '@type': 'ListItem', position: 2, name: 'Documentation', item: canonical.href })
+    ]
+  })
+}
 const context =
-  pathname === '/checker/'
-    ? defineSchema({
-        '@type': 'WebApplication',
-        name: title,
-        description,
-        url: canonical.href,
-        applicationCategory: 'DeveloperApplication',
-        operatingSystem: 'Any',
-        author
-      })
-    : pathname === '/docs/'
-      ? defineSchema({
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            defineSchema({
-              '@type': 'ListItem',
-              position: 1,
-              name: 'Home',
-              item: new URL('/', site.options.siteUrl).href
-            }),
-            defineSchema({ '@type': 'ListItem', position: 2, name: 'Documentation', item: canonical.href })
-          ]
-        })
-      : defineSchema({
-          '@type': 'SoftwareSourceCode',
-          name: '@santi020k/og',
-          description,
-          url: canonical.href,
-          codeRepository: 'https://github.com/santi020k/og',
-          license: 'https://opensource.org/license/mit',
-          programmingLanguage: 'TypeScript',
-          runtimePlatform: 'Node.js',
-          author
-        })
+  contexts[pathname] ??
+  defineSchema({
+    '@type': 'SoftwareSourceCode',
+    name: '@santi020k/og',
+    description,
+    url: canonical.href,
+    codeRepository: 'https://github.com/santi020k/og',
+    license: 'https://opensource.org/license/mit',
+    programmingLanguage: 'TypeScript',
+    runtimePlatform: 'Node.js',
+    author
+  })
 const structuredData = composeJsonLd(website, webPage, context)
 ---
 

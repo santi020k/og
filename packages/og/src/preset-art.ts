@@ -111,7 +111,7 @@ export const productArt = (context: ArtContext): PresetArt => {
     const face = (offset: number, attributes: string) =>
       `<rect x="-104" y="-104" width="208" height="208" rx="40" transform="matrix(0.866 0.5 -0.866 0.5 195 ${y + offset})" ${attributes}/>`
 
-    const sides = (color: string) => [15, 10, 5].map(offset => face(offset, `fill="${color}"`)).join('')
+    const sides = (sideColor: string) => [15, 10, 5].map(offset => face(offset, `fill="${sideColor}"`)).join('')
 
     // Blur and shade whole groups, so tilted edges are never clipped and overlaps do not accumulate.
     return (

@@ -432,7 +432,7 @@ const collectConfigSources = async (configFile: string | undefined, root: string
 
   const file = path.resolve(root, configFile)
 
-  return withSourceContext(`Unable to inspect OG config ${file}`, () => collectTransitiveImports(file, root))
+  return await withSourceContext(`Unable to inspect OG config ${file}`, () => collectTransitiveImports(file, root))
 }
 
 /** Identify files by their position relative to the config, so checkouts in different places agree. */

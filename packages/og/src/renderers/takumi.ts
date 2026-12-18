@@ -75,7 +75,9 @@ export const createTakumiRenderer = <T>(options: TakumiRendererOptions<T>): OgRe
   }
 
   return async (data, context) => {
-    const renderer = await (ready ??= load())
+    ready ??= load()
+
+    const renderer = await ready
     const template = await options.template(data, context)
     const css = [...(options.takumi?.css ?? [])]
     let source: Node | string

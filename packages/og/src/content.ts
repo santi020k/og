@@ -302,7 +302,7 @@ export const resolveContentAsset = async (
 ): Promise<string | undefined> => {
   if (typeof value !== 'string' || value.length === 0 || remoteAssetPattern.test(value)) return undefined
 
-  return firstFile(assetCandidates(entry.filePath, value, assetLocations(options)))
+  return await firstFile(assetCandidates(entry.filePath, value, assetLocations(options)))
 }
 
 interface CoverOptions extends AssetLocations {

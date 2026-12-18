@@ -9,10 +9,15 @@ import {
   type IntegrationLogger,
   type OgIntegrationAuditOptions
 } from './integration.js'
-import type { MetadataTag, PageMetadata, SiteMetadataOptions } from './metadata.js'
+import {
+  type HeadTagOptions,
+  type MetadataTag,
+  type PageMetadata,
+  type SiteMetadataOptions,
+  selectHeadTags
+} from './metadata.js'
 import { renderJsonLdScript, renderMetaTags } from './metadata-html.js'
 import { selectJsonLd } from './metadata-jsonld.js'
-import { type HeadTagOptions, selectHeadTags } from './metadata-select.js'
 
 interface ResolvedViteConfig {
   build: { outDir: string }

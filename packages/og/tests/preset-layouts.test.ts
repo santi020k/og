@@ -497,12 +497,12 @@ describe('project layouts', () => {
     const renderer = createPresetRenderer<PricingCard>({
       brand: { name: 'Example' },
       layouts: {
-        pricing: ({ accent, copy: drawCopy, data, height, readableOn: readable, text, width, wrap }) => {
+        pricing: ({ accent, copy: drawCopy, data: card, height, readableOn: readable, text, width, wrap }) => {
           const lines = wrap('One short line that needs two', { maximumLines: 2, maximumWidth: 260, size: 30 })
 
           return (
             drawCopy({ bottom: height - 100, top: 136, width: 600, x: 72 }) +
-            text(data.price, {
+            text(card.price, {
               align: 'right',
               color: readable(accent),
               size: 120,

@@ -28,7 +28,7 @@ const checkerApiDev = () => ({
           : checker.onRequest()
 
       outgoing.statusCode = response.status
-      response.headers.forEach((value, name) => outgoing.setHeader(name, value))
+      for (const [name, value] of response.headers) outgoing.setHeader(name, value)
       outgoing.end(Buffer.from(await response.arrayBuffer()))
     })
   },

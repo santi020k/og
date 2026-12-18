@@ -7,10 +7,8 @@ import { renderToString } from 'react-dom/server'
 import { createHead } from 'unhead/server'
 import { build, type Plugin } from 'vite'
 import { afterEach, describe, expect, test } from 'vitest'
-
-import { definePageMetadata, type SiteMetadataOptions } from '../src/metadata.js'
+import { definePageMetadata, type SiteMetadataOptions, selectHeadTags } from '../src/metadata.js'
 import { renderMetaTags } from '../src/metadata-html.js'
-import { selectHeadTags } from '../src/metadata-select.js'
 import { toUnhead } from '../src/metadata-unhead.js'
 import { MetadataHead } from '../src/react.js'
 import og, { htmlRoute, type OgViteOptions } from '../src/vite.js'
@@ -246,7 +244,7 @@ describe('Vite', () => {
 
   test('replaces only the template tags that the page metadata defines', () => {
     const plugin = og({ head: { page: () => page, site: { ...site, icons: true } } })
-    const transform = (html: string) => plugin.transformIndexHtml.handler(html, { path: '/index.html' })
+    const transform = (template: string) => plugin.transformIndexHtml.handler(template, { path: '/index.html' })
 
     const html = transform(`<!doctype html><html><head>
       <meta charset="utf-8">
@@ -305,7 +303,7 @@ describe('Vite', () => {
 
     plugin.configResolved({ build: { outDir: 'dist' }, command: 'build', logger, root })
 
-    for (let build = 0; build < 2; build += 1) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       await plugin.buildStart()
 
       // An empty build fails the audit, so each rejection shows that the build was audited.

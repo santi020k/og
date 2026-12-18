@@ -72,8 +72,8 @@ const needsUpdate = (previous: unknown, file: string, plan: UpgradePlan): boolea
 }
 
 const readWorkspace = async (root: string): Promise<Workspace | undefined> => {
-  const source = await readFile(path.join(root, workspaceFile), 'utf8').catch((error: unknown) => {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
+  const source = await readFile(path.join(root, workspaceFile), 'utf8').catch((error: unknown): undefined => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return
 
     throw error
   })
@@ -186,7 +186,7 @@ const releaseException = ({ document, source }: Workspace, plan: UpgradePlan): E
   if (excluded !== undefined) {
     if (!isSeq(excluded)) throw new Error(`${exclusionKey} must be a list in ${workspaceFile}.`)
 
-    if (excluded.items.some(item => isScalar(item) && (item.value === target || item.value === packageName))) {
+    if (excluded.items.some(listed => isScalar(listed) && (listed.value === target || listed.value === packageName))) {
       return undefined
     }
   }

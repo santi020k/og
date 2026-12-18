@@ -63,9 +63,7 @@ describe('preset renderer', () => {
 
     const read = () =>
       Promise.all(
-        config.cards instanceof Array
-          ? config.cards.map(card => readFile(path.join(root, 'public/og', card.output)))
-          : []
+        Array.isArray(config.cards) ? config.cards.map(card => readFile(path.join(root, 'public/og', card.output))) : []
       )
 
     const result = await generate(config)

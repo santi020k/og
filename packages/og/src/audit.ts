@@ -188,6 +188,37 @@ const requiredMetadata = (page: AuditedPage, parsed: ParsedHtml, launch: boolean
   return issues
 }
 
+/** Check that an indexable page's canonical URL is valid and names the page itself on the production origin. */
+const canonicalIssues = (
+  page: AuditedPage,
+  canonical: string,
+  route: string,
+  launch: LaunchAuditOptions | undefined,
+  siteUrl: URL | undefined
+): AuditIssue[] => {
+  const canonicalUrl = launch ? metadataUrl(canonical, true) : URL.parse(canonical, siteUrl?.href)
+
+  if (!canonicalUrl) return [issue(page, 'invalid-canonical', 'Use a valid canonical URL for the published page.')]
+
+  if (launch && canonicalUrl.hash) {
+    return [issue(page, 'invalid-canonical', 'Remove the fragment from the canonical URL.')]
+  }
+
+  if (siteUrl && canonicalUrl.origin !== siteUrl.origin) {
+    const external = launch?.externalCanonicals?.[route]
+
+    return launch && (!external || canonicalUrl.href !== metadataUrl(external, true)?.href)
+      ? [issue(page, 'canonical-origin-mismatch', `Expected a canonical URL on ${siteUrl.origin}.`)]
+      : []
+  }
+
+  if (normalizeRoute(canonicalUrl.pathname) !== normalizeRoute(route)) {
+    return [issue(page, 'canonical-route-mismatch', `Canonical path ${canonicalUrl.pathname} does not match ${route}.`)]
+  }
+
+  return []
+}
+
 const launchMetadata = (page: AuditedPage, parsed: ParsedHtml, options: LaunchAuditOptions): AuditIssue[] => {
   const issues = metadataProblems(parsed, 'launch').map(problem =>
     issue(page, problem.code, problem.message, problem.severity)
@@ -235,7 +266,7 @@ const auditManifest = (
   file: string,
   siteUrl: URL | undefined,
   cardPages: readonly AuditedPage[],
-  launch: false | LaunchAuditOptions | undefined
+  launch: LaunchAuditOptions | undefined
 ): AuditIssue[] => {
   const issues: AuditIssue[] = []
   const routes = new Set(cardPages.map(page => normalizePathname(page.route)))
@@ -261,7 +292,7 @@ const auditManifest = (
       continue
     }
 
-    if (launch && launch.matchManifestMetadata) {
+    if (launch?.matchManifestMetadata) {
       for (const field of ['title', 'description'] as const) {
         if (manifestRoute[field] && page[field] !== manifestRoute[field]) {
           issues.push(
@@ -301,12 +332,19 @@ const auditManifest = (
   return issues
 }
 
+/** `launch: true` turns on the launch checks with their defaults. */
+const launchOptions = (launch: SiteAuditOptions['launch']): LaunchAuditOptions | undefined => {
+  if (launch === true) return {}
+
+  return launch === false ? undefined : launch
+}
+
 /** Audit built HTML, local social images, canonical consistency, and route-manifest coverage. */
 export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditResult> => {
   const root = path.resolve(options.root ?? process.cwd())
   const directory = path.resolve(root, options.directory)
   const siteUrl = options.siteUrl ? new URL(options.siteUrl) : undefined
-  const launch = options.launch === true ? {} : options.launch
+  const launch = launchOptions(options.launch)
 
   if (launch) {
     if (!siteUrl) throw new Error('Launch audits require a production siteUrl. Set siteUrl or pass --site-url.')
@@ -394,25 +432,7 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
     if (page.indexable) {
       if (launch) issues.push(...launchMetadata(page, parsed, launch))
 
-      if (page.canonical) {
-        const canonicalUrl = launch ? metadataUrl(page.canonical, true) : URL.parse(page.canonical, siteUrl?.href)
-
-        if (!canonicalUrl) {
-          issues.push(issue(page, 'invalid-canonical', 'Use a valid canonical URL for the published page.'))
-        } else if (launch && canonicalUrl.hash) {
-          issues.push(issue(page, 'invalid-canonical', 'Remove the fragment from the canonical URL.'))
-        } else if (siteUrl && canonicalUrl.origin !== siteUrl.origin) {
-          const external = launch && launch.externalCanonicals?.[route]
-
-          if (launch && (!external || canonicalUrl.href !== metadataUrl(external, true)?.href)) {
-            issues.push(issue(page, 'canonical-origin-mismatch', `Expected a canonical URL on ${siteUrl.origin}.`))
-          }
-        } else if (normalizeRoute(canonicalUrl.pathname) !== normalizeRoute(route)) {
-          issues.push(
-            issue(page, 'canonical-route-mismatch', `Canonical path ${canonicalUrl.pathname} does not match ${route}.`)
-          )
-        }
-      }
+      if (page.canonical) issues.push(...canonicalIssues(page, page.canonical, route, launch, siteUrl))
     }
 
     const trackedNoindex =

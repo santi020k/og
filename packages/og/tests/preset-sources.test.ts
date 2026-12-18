@@ -207,8 +207,9 @@ describe('preset source fingerprints', () => {
   })
 
   test('regenerates cards when preset options change without a config file', async () => {
-    const stale = async (preset: PresetConfig['preset']) =>
-      (await generate(definePresetConfig({ ...shared, ...(preset ? { preset } : {}) }), { check: true })).stale
+    const stale = async (options: PresetConfig['preset']) =>
+      (await generate(definePresetConfig({ ...shared, ...(options ? { preset: options } : {}) }), { check: true }))
+        .stale
 
     const shared = { cards: [{ data: { layout: 'plain', title: 'Home' }, output: 'home.svg' }], root }
     const layout = ({ text }: PresetLayoutContext) => text('One', { size: 40, x: 72, y: 300 })

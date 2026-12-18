@@ -648,6 +648,22 @@ export const createAlternateLinksAuditRule = (options: AlternateLinksAuditRuleOp
     return issues
   })
 
+/** Follow local redirects from a route and report whether the chain returns to a route it already visited. */
+const redirectLoops = (route: string, target: string, redirects: ReadonlyMap<string, string>): boolean => {
+  const visited = new Set<string>([route])
+  let destination: string | undefined = target
+
+  while (destination !== undefined) {
+    if (visited.has(destination)) return true
+
+    visited.add(destination)
+
+    destination = redirects.get(destination)
+  }
+
+  return false
+}
+
 /** Verify redirect targets, detect loops, and optionally require local targets to exist. */
 export const createRedirectsAuditRule = (options: RedirectsAuditRuleOptions = {}): AuditSiteRule =>
   standardRule('redirects', context => {
@@ -674,23 +690,7 @@ export const createRedirectsAuditRule = (options: RedirectsAuditRuleOptions = {}
       try {
         const url = resolveUrl(page.redirect ?? '', resolveUrl(page.route, context.siteUrl))
         const target = normalizeRoute(url.pathname)
-        const visited = new Set<string>([normalizeRoute(page.route)])
-        let destination: string | undefined = target
-        let loop = false
-
-        if (isLocalUrl(url, context.siteUrl)) {
-          while (destination !== undefined) {
-            if (visited.has(destination)) {
-              loop = true
-
-              break
-            }
-
-            visited.add(destination)
-
-            destination = redirects.get(destination)
-          }
-        }
+        const loop = isLocalUrl(url, context.siteUrl) && redirectLoops(normalizeRoute(page.route), target, redirects)
 
         if (loop) {
           issues.push(issue(page.file, page.route, 'redirect-loop', 'Redirect chain contains a loop.', 'error'))

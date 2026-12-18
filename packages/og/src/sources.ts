@@ -24,7 +24,7 @@ const isFile = async (filePath: string): Promise<boolean> => {
 const collectPatterns = async (collection: OgSourceCollection | undefined): Promise<readonly string[]> => {
   if (!collection) return []
 
-  return typeof collection === 'function' ? collection() : collection
+  return typeof collection === 'function' ? await collection() : collection
 }
 
 export const expandSources = async (

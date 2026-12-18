@@ -139,7 +139,7 @@ Body
       coverFields: ['coverImage.src'],
       directory: 'content',
       resolveCover: true,
-      route: entry => `/articles/${entry.slug}/`,
+      route: card => `/articles/${card.slug}/`,
       root
     })
 
@@ -268,7 +268,7 @@ describe('route manifests and built-site audits', () => {
       root,
       ...standardAuditRules({
         alternates: {
-          expectedHrefs: page => (page.route === '/' ? ['https://example.com/', 'https://example.com/'] : []),
+          expectedHrefs: audited => (audited.route === '/' ? ['https://example.com/', 'https://example.com/'] : []),
           requireLinks: true,
           requireXDefault: true
         },

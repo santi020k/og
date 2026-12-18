@@ -20,7 +20,7 @@ const svg =
 const words = (...values: number[]): Buffer => {
   const data = Buffer.alloc(values.length * 2)
 
-  values.forEach((value, index) => data.writeUInt16BE(value & 0xffff, index * 2))
+  for (const [index, value] of values.entries()) data.writeUInt16BE(value & 0xffff, index * 2)
 
   return data
 }

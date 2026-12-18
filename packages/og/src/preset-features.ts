@@ -209,10 +209,10 @@ export const screenshotLayout = (scene: LayoutScene): string => {
   const { canvas, height, image, width } = scene
   const bottom = contentBottom(scene)
 
-  const place = (x: number, y: number, angle: number, size: { height: number; width: number }) =>
+  const place = (left: number, windowTop: number, angle: number, frame: { height: number; width: number }) =>
     scene.suppressArt
       ? ''
-      : `<g transform="translate(${x} ${y}) rotate(${angle} 0 ${size.height / 2})">${screenshotWindow(scene, image, size)}</g>`
+      : `<g transform="translate(${left} ${windowTop}) rotate(${angle} 0 ${frame.height / 2})">${screenshotWindow(scene, image, frame)}</g>`
 
   if (isStacked(scene)) {
     const { copy, top: copyTop } = stackedCopy(scene)

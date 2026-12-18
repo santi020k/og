@@ -48,19 +48,23 @@ const effectiveBrand = (brand: PresetBrand | undefined, data: PresetCardData): P
 })
 
 const resolveImage = async (
-  source: PresetImage | undefined,
+  image: PresetImage | undefined,
   context: OgRenderContext,
   remoteImages: PresetRendererOptions['remoteImages'],
   normalizeRaster = false
 ): Promise<string | undefined> => {
-  if (!source) return undefined
+  if (!image) return undefined
 
-  if (typeof source !== 'string') {
+  let source: string
+
+  if (typeof image === 'string') {
+    source = image
+  } else {
     if (!remoteImages) {
       throw new Error('Remote preset image descriptors require preset.remoteImages to be configured.')
     }
 
-    source = await materializeRemoteImage(source, context.root, remoteImages)
+    source = await materializeRemoteImage(image, context.root, remoteImages)
   }
 
   if (source.startsWith('data:')) {
@@ -294,7 +298,7 @@ const renderPresetSvg = async <T extends PresetCardData>(
     // Rings sit where artwork goes, so they only accompany copy on its own.
     pattern === 'rings' && !custom && image ? '' : renderPattern(scene, pattern, !custom && variant === 'poster'),
     content,
-    header ? renderHeader(footer && footer.domain ? { ...scene, domain: undefined } : scene) : '',
+    header ? renderHeader(footer !== false && footer.domain ? { ...scene, domain: undefined } : scene) : '',
     footer ? renderFooter(scene, footer) : ''
   ].join('')
 

@@ -251,7 +251,7 @@ describe('frontmatter delimiters', () => {
   test('accepts a byte-order mark, CRLF, empty frontmatter and trailing blanks on delimiter lines', async () => {
     const root = await createRoot()
 
-    await write(root, 'content/bom.md', '﻿---\ntitle: BOM\n---\nBody\n')
+    await write(root, 'content/bom.md', '\uFEFF---\ntitle: BOM\n---\nBody\n')
 
     await write(root, 'content/crlf.md', '--- \t\r\ntitle: CRLF\r\n---\t \r\nBody\r\n')
 
@@ -348,16 +348,16 @@ describe('reading content', () => {
 
     await write(root, 'content/valid.md', '---\ntitle: Valid\n---\n')
 
-    const error = await readContent({ directory: 'content', root }).then(
+    const failure = await readContent({ directory: 'content', root }).then(
       () => undefined,
-      (caught: unknown) => caught
+      (error: unknown) => error
     )
 
-    expect(error).toBeInstanceOf(Error)
+    expect(failure).toBeInstanceOf(Error)
 
-    expect(error instanceof Error ? error.message : '').toContain(`Invalid frontmatter in ${file}: `)
+    expect(failure instanceof Error ? failure.message : '').toContain(`Invalid frontmatter in ${file}: `)
 
-    expect(error instanceof Error ? error.cause : undefined).toBeInstanceOf(YAMLParseError)
+    expect(failure instanceof Error ? failure.cause : undefined).toBeInstanceOf(YAMLParseError)
   })
 
   test('reads at most 16 files at a time', async () => {
@@ -424,10 +424,10 @@ describe('content asset containment', () => {
     const secret = await write(outside, 'secret.png', image)
     const inside = await write(root, 'content/cover.png', image)
     const entry = { filePath: path.join(root, 'content/post.md') }
-    const escape = path.relative(path.join(root, 'content'), secret)
+    const outsidePath = path.relative(path.join(root, 'content'), secret)
     const { onWarning, warnings } = collector()
 
-    await expect(resolveContentAsset(entry, escape, { root })).rejects.toThrow('must stay inside')
+    await expect(resolveContentAsset(entry, outsidePath, { root })).rejects.toThrow('must stay inside')
 
     // A leading slash names a public URL first. An absolute path counts only inside the root.
     await expect(resolveContentAsset(entry, secret, { root })).resolves.toBeUndefined()
@@ -436,7 +436,7 @@ describe('content asset containment', () => {
 
     await expect(resolveContentAsset(entry, './cover.png', { root })).resolves.toBe(inside)
 
-    await write(root, 'content/post.md', `---\ntitle: Post\ncover: ${escape}\n---\n`)
+    await write(root, 'content/post.md', `---\ntitle: Post\ncover: ${outsidePath}\n---\n`)
 
     await expect(collectContentCards({ directory: 'content', resolveCover: true, root })).rejects.toThrow(
       'must stay inside'

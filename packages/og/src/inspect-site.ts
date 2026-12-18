@@ -111,8 +111,8 @@ const sitemapPages = async (
     }
 
     // The first readable sitemap or index is the site's own; the fallbacks would only repeat it.
-    if (!index) pending.splice(0, pending.length, ...pending.filter(item => !fallback.includes(item)))
-    else for (const item of fallback) seen.add(item)
+    if (index) for (const item of fallback) seen.add(item)
+    else pending.splice(0, pending.length, ...pending.filter(item => !fallback.includes(item)))
   }
 
   return { pages: [...pages], sitemaps }
@@ -198,8 +198,6 @@ export const inspectSite = async (
       return await inspectUrl(url, options)
     } catch (error) {
       failures.push({ error: error instanceof Error ? error.message : String(error), url })
-
-      return undefined
     }
   })
 

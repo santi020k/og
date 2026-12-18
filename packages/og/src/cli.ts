@@ -123,7 +123,7 @@ export default definePresetConfig({
 })
 `
 
-const isPreset = (value: string): value is PresetVariant => presetVariants.some(variant => variant === value)
+const isPreset = (value: string): value is PresetVariant => (presetVariants as readonly string[]).includes(value)
 
 const isTheme = (value: string): value is PresetThemeName => Object.hasOwn(presetThemes, value)
 
@@ -277,7 +277,7 @@ const executeMigrationReport = async (requestedConfig: string | undefined, json:
 
   process.stdout.write(`  ${report.configLines} config line(s), ${renderer}\n`)
 
-  report.recommendations.forEach(recommendation => process.stdout.write(`  - ${recommendation}\n`))
+  for (const recommendation of report.recommendations) process.stdout.write(`  - ${recommendation}\n`)
 }
 
 const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], json: boolean): Promise<void> => {
@@ -299,7 +299,7 @@ const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], jso
 
   process.stdout.write(`${action} @santi020k/og to ${result.version} for ${result.packageManager}.\n`)
 
-  result.changes.forEach(change => process.stdout.write(`  ${change.file}: ${change.from} -> ${change.to}\n`))
+  for (const change of result.changes) process.stdout.write(`  ${change.file}: ${change.from} -> ${change.to}\n`)
 
   if (!result.dryRun) process.stdout.write(`Run ${result.packageManager} install to refresh the lockfile.\n`)
 }

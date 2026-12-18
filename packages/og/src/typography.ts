@@ -15,7 +15,7 @@ const shapeText = (font: Font, text: string): GlyphRun => {
   let runs = shapedRuns.get(font)
 
   if (!runs) {
-    runs = new Map()
+    runs = new Map<string, GlyphRun>()
 
     shapedRuns.set(font, runs)
   }
@@ -181,8 +181,7 @@ const textStyle = (
     const runs: { file: FontFile; text: string }[] = []
     const normalized = value.normalize('NFC')
 
-    if (!fallback.size) runs.push({ file: primary, text: normalized })
-    else {
+    if (fallback.size) {
       for (const grapheme of graphemes(normalized)) {
         const file = fallback.get(grapheme) ?? primary
         const previous = runs.at(-1)
@@ -190,7 +189,7 @@ const textStyle = (
         if (previous?.file === file) previous.text += grapheme
         else runs.push({ file, text: grapheme })
       }
-    }
+    } else runs.push({ file: primary, text: normalized })
 
     let x = 0
     let y = 0

@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalEnv": ["QUALITY_TASK_RUNTIME"],
+  "globalPassThroughEnv": ["FORCE_OG", "OG_WORKER_THREADS"],
   "globalDependencies": [".github/workflows/**", "tilde.toml", "quality-impact.json"],
   "tasks": {
     "build": {

@@ -159,7 +159,7 @@ const createFileChecks = (context: AuditSiteRuleContext, severity: AuditSeverity
 
     manifests.set(url.pathname, pending)
 
-    return pending
+    return await pending
   }
 
   return { checkIcon, checkManifest }

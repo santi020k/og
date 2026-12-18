@@ -196,6 +196,140 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/og/astro/StarlightMetadataHead.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredDependencies": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/og/examples/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnresolvedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/og/src/react.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnresolvedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/og/src/react.ts"],
+      "linter": {
+        "rules": {
+          "security": {
+            "noDangerouslySetInnerHtml": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/scripts/generate-brand.mjs",
+        "packages/og/src/audit-browser.ts",
+        "packages/og/src/audit-images.ts",
+        "packages/og/src/audit-rules.ts",
+        "packages/og/src/audit.ts",
+        "packages/og/src/build-diff.ts",
+        "packages/og/src/clean.ts",
+        "packages/og/src/compare.ts",
+        "packages/og/src/concurrency.ts",
+        "packages/og/src/content.ts",
+        "packages/og/src/generate.ts",
+        "packages/og/src/hash.ts",
+        "packages/og/src/inspect-fetch.ts",
+        "packages/og/src/inspect-site.ts",
+        "packages/og/src/project.ts",
+        "packages/og/src/remote-image.ts",
+        "packages/og/src/renderers/takumi.ts",
+        "packages/og/src/sources.ts",
+        "packages/og/src/typography.ts",
+        "packages/og/src/upgrade.ts"
+      ],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noAwaitInLoops": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/og/tests/**"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noAwaitInLoops": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/og/scripts/**", "packages/og/tests/quality-impact.node-test.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUndeclaredEnvVars": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/og/tests/**/*.mjs"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnsafeReturn": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/og/tests/worker-pool.test.ts", "packages/og/tests/worker.test.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/assets/**/*.svg"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/styles/global.css"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noImportantStyles": "off"
+          },
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
     }
   ]
 }

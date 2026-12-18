@@ -64,7 +64,7 @@ export const fitSize = (
   maximumWidth: number,
   widest: (size: number) => number
 ): number => {
-  const fitting = candidates.find(size => widest(size) <= maximumWidth)
+  const fitting = candidates.find(candidate => widest(candidate) <= maximumWidth)
 
   if (fitting !== undefined) return fitting
 
@@ -181,13 +181,13 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, missi
             size: descriptionSize
           })
 
-    const wrapTitle = (size: number, maximumLines: number) =>
+    const wrapTitle = (titleSize: number, maximumLines: number) =>
       wrap(cardCopy.title, {
         balance: true,
-        letterSpacing: size * tracking,
+        letterSpacing: titleSize * tracking,
         maximumLines,
         maximumWidth: width,
-        size,
+        size: titleSize,
         weight: 750
       })
 
