@@ -27,10 +27,10 @@ jobs:
         node-version: [22, 24]
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up pnpm workspace
-        uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
+        uses: santi020k/quality/actions/setup-pnpm@c3a3c411e08ff7610af1a2b8974611afa66183a3 # v4.0.1
         with:
           node-version: ${{ matrix.node-version }}
           task-cache-path: .turbo/cache
@@ -68,7 +68,7 @@ jobs:
       url: ${{ env.PUBLIC_SITE_URL }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check that main still builds this website
         id: current
@@ -82,7 +82,7 @@ jobs:
 
       - name: Set up pnpm workspace
         if: steps.current.outputs.changed == 'false'
-        uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
+        uses: santi020k/quality/actions/setup-pnpm@c3a3c411e08ff7610af1a2b8974611afa66183a3 # v4.0.1
         with:
           node-version: 22
           task-cache-path: .turbo/cache

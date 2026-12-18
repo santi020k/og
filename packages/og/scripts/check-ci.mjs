@@ -16,10 +16,9 @@ execFileSync(process.execPath, ['--test', 'packages/og/tests/ci-scope.test.mjs']
 
 run(['audit', '--audit-level', 'moderate'])
 
+// CI runs Pawl, Tilde, actionlint and Astro Doctor once, through `quality check`.
 if (plan.mode === 'full') {
-  run(['run', 'validate'])
+  run(['exec', 'turbo', 'run', 'validate'])
 } else {
-  run(['run', 'lint:spell'])
-
   run(['exec', 'turbo', 'run', 'ci:web', '--filter=@santi020k/og-web'])
 }
