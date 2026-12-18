@@ -64,6 +64,7 @@ jobs:
           echo "QUALITY_TASK_RUNTIME=$(node --version)-$(pnpm --version)-$(node -p 'process.platform + "/" + process.arch')" >> "$GITHUB_ENV"
       - name: Install the Quality release in .quality-version
         uses: ./.github/actions/setup-quality
+      # tilde: ignore rhysd
       - name: Install actionlint
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
