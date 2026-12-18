@@ -1,0 +1,15 @@
+{
+  "overrides": [
+    {
+      // These galleries show the social cards that @santi020k/og generated, at the exact pixels it wrote.
+      // Each image sets its width and height, and astro:assets would encode a different file.
+      "files": [
+        "src/components/PresetGallery.astro",
+        "src/components/SizeGallery.astro",
+        "src/components/ThemeGallery.astro",
+        "src/pages/index.astro"
+      ],
+      "rules": { "astro-doctor/use-astro-image": "off" }
+    }
+  ]
+}

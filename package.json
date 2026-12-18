@@ -16,7 +16,7 @@
     "lint:fix": "pawl fix",
     "lint:spell": "tilde check --cache",
     "test": "turbo run test",
-    "test:consumers": "pnpm --filter @santi020k/og run test:consumers",
+    "test:consumers": "pnpm --dir packages/og run test:consumers",
     "typecheck": "turbo run typecheck",
     "validate": "pnpm run lint && pnpm run lint:spell && turbo run validate"
   },

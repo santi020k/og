@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@santi020k/astro-doctor": "2.0.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },

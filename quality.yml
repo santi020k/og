@@ -1,29 +1,77 @@
 # yaml-language-server: $schema=https://quality.santi020k.com/quality.schema.json
+# tilde: ignore actionlint
 # quality.yml — one code-quality workflow for this repository
-# Tools are auto-detected; entries below make the selected policy explicit.
-# A canonical repository script replaces analyzer checks when one is detected,
-# while the analyzers remain available to `quality format` and `quality fix`.
 version: 1
 output: pretty
 baseline: .quality-baseline.json
 tools:
+  actionlint:
+    enabled: true
+    required: true
+  # The website build runs `astro check` before `astro build`, inside repository-check.
+  astro-check:
+    enabled: true
+    check: false
+    required: true
   eslint:
     enabled: false
+  prettier:
+    enabled: false
+  # Runs `santi-og check --json` in apps/web, which needs the package build in packages/og/dist.
+  santi-og:
+    enabled: true
+    required: true
+  tilde:
+    enabled: true
+    required: true
 tasks:
-  repository-check:
-    name: Repository check (validate)
+  pawl:
+    name: Shared JavaScript and documentation policy
     command: pnpm
-    args:
-      - run
-      - validate
+    args: [--silent, exec, pawl, check, --ci, --format, json]
+    required: true
+    parser: pawl-json
+  astro-doctor:
+    name: Astro Doctor
+    command: pnpm
+    args: [--silent, exec, astro-doctor, --require-files, --format, github, --no-telemetry, --fail-on, warning]
+    working_directory: apps/web
+    required: true
+    extensions: [astro]
+    config_files:
+      - package.json
+      - astro.config.mjs
+      - doctor.config.jsonc
+      - pnpm-lock.yaml
+    parser: github-annotations
+  repository-check:
+    name: Package and website validation
+    command: pnpm
+    args: [exec, turbo, run, validate]
     required: true
     parser: generic
+  # Audits the website that repository-check built, with the CLI it built.
+  og-audit:
+    name: Social image and metadata audit
+    command: pnpm
+    args: [--silent, exec, santi-og, audit, --config, og.audit.config.mjs, --json]
+    working_directory: apps/web
+    depends_on: [repository-check]
+    required: true
+    parser: santi-og-json
 hooks:
+  pre-commit:
+    steps:
+      - name: Check changed files with Pawl
+        command: pnpm
+        args: [--silent, exec, pawl, check, --changed, --ci, --format, json]
+        parser: pawl-json
   commit-msg:
     steps:
+      # Reads .commitlintrc.json, the rules Commitprompt also follows, without starting Node.js.
       - name: Validate commit message
-        command: pnpm
-        args: [exec, commitprompt, validate, --input]
+        command: quality
+        args: [commit, check]
         pass_hook_args: true
   pre-push:
     steps:
