@@ -127,9 +127,11 @@ test('the command reports untrusted without failing when evidence cannot be conf
 
 test('the release skips validation only for confirmed evidence', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/release.yml', import.meta.url), 'utf8')
-  const condition = "        if: inputs.revalidate || steps.ci.outputs.trusted != 'true'\n"
+  const publishing = "steps.plan.outputs.publish == 'true'"
+  const condition = `        if: ${publishing} && (inputs.revalidate || steps.ci.outputs.trusted != 'true')\n`
 
-  assert.match(workflow, /\n {6}actions: read\n/u)
+  // Reading the CI evidence needs actions: read. The release also starts checks on its own branch.
+  assert.match(workflow, /\n {6}actions: write\n/u)
 
   assert.ok(workflow.includes(`      - name: Validate release candidate\n${condition}        run: pnpm run validate\n`))
 
@@ -141,10 +143,10 @@ test('the release skips validation only for confirmed evidence', () => {
 
   assert.equal(workflow.split('steps.ci.outputs.trusted').length, 3)
 
-  assert.match(workflow, /name: Audit release dependencies\n {8}run: pnpm audit --audit-level moderate\n/u)
+  // Every publication audits dependencies and tests the registry package, whatever the evidence says.
+  for (const step of ['Audit release dependencies', 'Test registry package in consumers']) {
+    const body = workflow.split(`      - name: ${step}\n`)[1].split('      - name: ')[0]
 
-  // Publishing is skipped only when this commit already published the version (see release-plan).
-  for (const step of ['Audit release dependencies', 'Verify published package', 'Test registry package in consumers']) {
-    assert.doesNotMatch(workflow.split(`      - name: ${step}\n`)[1].split('      - name: ')[0], /\n {8}if:/u, step)
+    assert.ok(body.startsWith(`        if: ${publishing}\n`), step)
   }
 })

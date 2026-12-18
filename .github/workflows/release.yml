@@ -1,9 +1,11 @@
 name: Release
 
-# CI starts this workflow when it finishes on main. When that push run passed and npm does not have
-# the version in packages/og/package.json, the release publishes it, checks the registry package,
-# and then tags the commit and creates the GitHub release. Other main commits release nothing.
-# A manual run from main does the same for main's latest commit.
+# CI starts this workflow when it finishes on main, and only a successful CI push run releases.
+# While change files wait in .changeset, `quality release pr` prepares the next version and its
+# changelog on release/next and opens or updates that pull request. Once it is merged and CI passes,
+# `quality release publish` publishes the version to npm, waits until the registry serves it, then
+# tags the commit and creates the GitHub release. A manual run from main does the same for main's
+# latest commit.
 on:
   workflow_run:
     workflows: [CI]
@@ -25,8 +27,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  plan:
-    name: Find an unreleased version
+  release:
+    name: Prepare or publish
     # Only a successful CI push run on main of this repository starts a release.
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -35,13 +37,19 @@ jobs:
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      action: ${{ steps.plan.outputs.action }}
-      dist_tag: ${{ steps.plan.outputs.dist_tag }}
-      prerelease: ${{ steps.plan.outputs.prerelease }}
-      sha: ${{ steps.plan.outputs.sha }}
-      version: ${{ steps.plan.outputs.version }}
+    timeout-minutes: 30
+    # npm trusted publishing is bound to this workflow and environment.
+    environment:
+      name: release
+      url: https://www.npmjs.com/package/@santi020k/og
+    permissions:
+      # Reads the CI evidence, and starts the workflows in `release.checks` on the release branch.
+      actions: write
+      contents: write
+      id-token: write
+      pull-requests: write
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Require main
         if: github.ref != 'refs/heads/main'
@@ -52,38 +60,16 @@ jobs:
       - name: Check out the CI commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.RELEASE_SHA }}
+          fetch-depth: 0
+          # Release history and tags without the file contents of older commits.
+          filter: blob:none
+          # The token stays out of .git/config, so installing and building the project cannot push.
           persist-credentials: false
 
-      - name: Compare the package version with npm and the Git tags
-        id: plan
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-        run: node packages/og/scripts/release-plan.mjs
-
-  release:
-    name: Publish npm package and GitHub release
-    needs: plan
-    if: needs.plan.outputs.action == 'publish' || needs.plan.outputs.action == 'finish'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: release
-      url: https://www.npmjs.com/package/@santi020k/og/v/${{ needs.plan.outputs.version }}
-    permissions:
-      actions: read
-      contents: write
-      id-token: write
-    env:
-      RELEASE_SHA: ${{ needs.plan.outputs.sha }}
-      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
-    steps:
-      - name: Check out release commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.plan.outputs.sha }}
-          fetch-depth: 0
+      # Quality compares the release branch with main, which is this commit.
+      - name: Point main at the CI commit
+        run: git update-ref refs/heads/main "$RELEASE_SHA"
 
       - name: Set up pnpm workspace
         uses: santi020k/quality/actions/setup-pnpm@c3a3c411e08ff7610af1a2b8974611afa66183a3 # v4.0.1
@@ -97,7 +83,41 @@ jobs:
         run: |
           echo "QUALITY_TASK_RUNTIME=$(node --version)-$(pnpm --version)-$(node -p 'process.platform + "/" + process.arch')" >> "$GITHUB_ENV"
 
+      - name: Install the Quality release in .quality-version
+        uses: ./.github/actions/setup-quality
+
+      - name: Find pending change files and unreleased versions
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md -print -quit 2>/dev/null)" ]; then
+            echo "changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changes=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Reads npm, the tags and the GitHub releases without writing anything.
+          quality release publish --dry-run --format json > "$RUNNER_TEMP/release-plan.json"
+          jq -r '"publish=\([.packages[] | select(.publish)] | length > 0)"' "$RUNNER_TEMP/release-plan.json" >> "$GITHUB_OUTPUT"
+          jq -r '"version=\(.packages[] | select(.name == "@santi020k/og") | .version)"' "$RUNNER_TEMP/release-plan.json" >> "$GITHUB_OUTPUT"
+
+      - name: Let release steps push with their own token
+        if: steps.plan.outputs.changes == 'true' || steps.plan.outputs.publish == 'true'
+        # Git asks gh for credentials from here on, and gh reads the GH_TOKEN of each step that pushes.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh auth setup-git
+
+      # Does nothing while another release/* pull request is open.
+      - name: Prepare the release pull request
+        if: steps.plan.outputs.changes == 'true'
+        env:
+          # Optional. A fine-grained token starts checks on the release pull request by itself.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: quality release pr
+
       - name: Set up npm publishing client
+        if: steps.plan.outputs.publish == 'true'
         run: |
           npm install --global npm@12.2.3
           npm --version
@@ -106,80 +126,35 @@ jobs:
       # consumers for this exact commit. Without that confirmed result, both steps run here.
       - name: Look for a successful CI run on this commit
         id: ci
+        if: steps.plan.outputs.publish == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node packages/og/scripts/verify-ci-evidence.mjs
 
       - name: Validate release candidate
-        if: inputs.revalidate || steps.ci.outputs.trusted != 'true'
+        if: steps.plan.outputs.publish == 'true' && (inputs.revalidate || steps.ci.outputs.trusted != 'true')
         run: pnpm run validate
 
       - name: Test packed release candidate in consumers
-        if: inputs.revalidate || steps.ci.outputs.trusted != 'true'
+        if: steps.plan.outputs.publish == 'true' && (inputs.revalidate || steps.ci.outputs.trusted != 'true')
         run: pnpm run test:consumers
 
       - name: Audit release dependencies
+        if: steps.plan.outputs.publish == 'true'
         run: pnpm audit --audit-level moderate
 
-      # prepack always rebuilds and validates the package that is published. A rerun after a
-      # publication that never got its tag skips this step and finishes from the registry package.
-      - name: Publish package
-        if: needs.plan.outputs.action == 'publish'
-        working-directory: packages/og
-        env:
-          DIST_TAG: ${{ needs.plan.outputs.dist_tag }}
-          NPM_CONFIG_PROVENANCE: "true"
-        run: npm publish --access public --tag "$DIST_TAG"
-
-      - name: Verify published package
-        shell: bash
-        run: |
-          # Ask the registry directly: the exact version document and the install
-          # manifest that the consumer test resolves next. Back off from 2 to 10 seconds.
-          REGISTRY_PACKAGE=https://registry.npmjs.org/@santi020k%2fog
-          DEADLINE=$((SECONDS + 300))
-          DELAY=2
-
-          published() {
-            curl --fail --silent --show-error --max-time 15 "$REGISTRY_PACKAGE/$RELEASE_VERSION" \
-              | jq --exit-status --arg version "$RELEASE_VERSION" '.version == $version' >/dev/null \
-              && curl --fail --silent --show-error --max-time 15 \
-                --header 'Accept: application/vnd.npm.install-v1+json' "$REGISTRY_PACKAGE" \
-              | jq --exit-status --arg version "$RELEASE_VERSION" '.versions[$version].version == $version' >/dev/null
-          }
-
-          until published; do
-            if [ $((SECONDS + DELAY)) -gt "$DEADLINE" ]; then
-              echo "The npm registry did not return @santi020k/og@$RELEASE_VERSION after five minutes."
-              exit 1
-            fi
-
-            echo "Registry does not list @santi020k/og@$RELEASE_VERSION yet; retrying in $DELAY seconds."
-            sleep "$DELAY"
-            DELAY=$((DELAY * 2 > 10 ? 10 : DELAY * 2))
-          done
-
-          echo "Verified @santi020k/og@$RELEASE_VERSION in the npm registry."
-
-      - name: Test registry package in consumers
-        run: pnpm --filter @santi020k/og run test:consumers -- --version "$RELEASE_VERSION"
-
-      - name: Create tag and GitHub release
+      # npm publish runs prepack, which rebuilds and validates the published package. Quality waits
+      # until npm serves the version before it tags the commit, and a rerun continues an interrupted
+      # release from what already exists.
+      - name: Publish, tag and create the GitHub release
+        if: steps.plan.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$RELEASE_VERSION" -m "Release v$RELEASE_VERSION"
-          git push origin "v$RELEASE_VERSION"
+          NPM_CONFIG_PROVENANCE: "true"
+        run: quality release publish
 
-          prerelease=()
-          if [ "$PRERELEASE" = true ]; then prerelease=(--prerelease); fi
-
-          gh release create "v$RELEASE_VERSION" \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --generate-notes \
-            --title "v$RELEASE_VERSION" \
-            "${prerelease[@]}"
+      - name: Test registry package in consumers
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+        run: pnpm --filter @santi020k/og run test:consumers -- --version "$RELEASE_VERSION"

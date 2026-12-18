@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # `quality release pr` starts CI on the release branch, whose pull request GitHub would hold.
+  workflow_dispatch: {}
 
 permissions:
   contents: read

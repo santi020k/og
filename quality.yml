@@ -78,6 +78,32 @@ hooks:
       - name: Run repository validation
         command: pnpm
         args: [run, validate]
+# .github/workflows/release.yml prepares the release pull request from change files in .changeset and,
+# after CI passes on the merged commit, publishes the version to npm, tags it and creates the release.
+release:
+  repository: santi020k/og
+  # Started on the release branch, whose pull request GitHub would otherwise hold for approval.
+  checks: [ci.yml, pr-title.yml]
+  workspace:
+    tag: v{version}
+  packages:
+    "@santi020k/og":
+      sync:
+        # Part of every card's cache key, so cards regenerate once after an upgrade.
+        - file: packages/og/src/version.ts
+          pattern: "^export const GENERATOR_VERSION = '{version}'$"
+  after_version:
+    - command: pnpm
+      args: [install, --lockfile-only]
+    # The website's committed card manifest records the generator version.
+    - command: pnpm
+      args: [exec, turbo, run, build, --filter=@santi020k/og]
+    - command: pnpm
+      args: [--filter, "@santi020k/og-web", run, "generate:og"]
+  # npm publish runs the package's prepack script, which builds and validates it again.
+  before_publish:
+    - command: pnpm
+      args: [exec, turbo, run, build, --filter=@santi020k/og]
 # .github/workflows/deploy-web.yml deploys the website after CI passes on main, when it changed since
 # its last recorded deployment. Quality builds it with Turbo, deploys it and checks the live site.
 deploy:
