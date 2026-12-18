@@ -25,10 +25,19 @@ tools:
     enabled: true
     required: true
 tasks:
+  # The website and the package tests import the package's built files, which Pawl resolves.
+  # Turbo restores an unchanged build from its cache.
+  package-build:
+    name: Package build
+    command: pnpm
+    args: [exec, turbo, run, build, --filter=@santi020k/og]
+    required: true
+    parser: generic
   pawl:
     name: Shared JavaScript and documentation policy
     command: pnpm
     args: [--silent, exec, pawl, check, --ci, --format, json]
+    depends_on: [package-build]
     required: true
     parser: pawl-json
   astro-doctor:
