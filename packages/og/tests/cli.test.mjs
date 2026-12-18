@@ -400,6 +400,19 @@ test('audits a built site with JSON and SARIF output', async () => {
 
     assert.equal(path.basename(JSON.parse(configured.stdout).directory), 'dist')
 
+    const compact = await run(process.execPath, [cli, 'audit', '--json', '--compact'], root)
+    const report = JSON.parse(compact.stdout)
+
+    assert.equal(compact.code, 0, compact.stderr)
+
+    assert.equal(compact.stdout.trimEnd().split('\n').length, 1)
+
+    assert.equal(report.pages, undefined)
+
+    assert.equal(report.pageCount, JSON.parse(configured.stdout).pages.length)
+
+    assert.deepEqual(report.issues, JSON.parse(configured.stdout).issues)
+
     const launch = await run(process.execPath, [cli, 'audit', '--launch', '--json'], root)
 
     assert.equal(launch.code, 0, launch.stderr || launch.stdout)
@@ -515,6 +528,34 @@ test('inspects localhost metadata with machine-readable output', async () => {
     assert.equal(inspection.finalUrl, `http://127.0.0.1:${address.port}/`)
 
     assert.ok(inspection.summary.error > 0)
+
+    const compact = await run(
+      process.execPath,
+      [path.resolve('dist/cli.js'), 'inspect', `http://127.0.0.1:${address.port}`, '--json', '--compact'],
+      process.cwd()
+    )
+
+    const brief = JSON.parse(compact.stdout)
+
+    assert.equal(compact.code, 1, compact.stderr)
+
+    assert.equal(compact.stdout.trimEnd().split('\n').length, 1)
+
+    assert.equal(brief.command, 'inspect')
+
+    assert.equal(brief.metadata, undefined)
+
+    assert.ok(brief.checks.length > 0 && brief.checks.every(item => item.status !== 'pass'))
+
+    assert.deepEqual(brief.summary, inspection.summary)
+
+    const misplaced = await run(
+      process.execPath,
+      [path.resolve('dist/cli.js'), 'inspect', `http://127.0.0.1:${address.port}`, '--compact'],
+      process.cwd()
+    )
+
+    assert.match(misplaced.stderr, /--compact requires --json/u)
   } finally {
     await new Promise((resolve, reject) => server.close(error => (error ? reject(error) : resolve())))
   }

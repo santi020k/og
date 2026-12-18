@@ -869,10 +869,14 @@ tasks:
   og-audit:
     name: Social image and metadata audit
     command: pnpm
-    args: [--silent, exec, santi-og, audit, --launch, --json]
+    args: [--silent, exec, santi-og, audit, --launch, --json, --compact]
     required: true
     parser: santi-og-json
 ```
+
+`--compact` prints the report on one line without the metadata of every page or the inspection
+checks that passed. Every finding and the totals stay, so the report no longer grows with the site:
+the audit of a 1,063-page documentation site shrinks from 1.7 MB to 25 KB.
 
 Build the site before the audit task runs. Inspection depends on the live site, so run it after a
 deployment. See [Quality adapters](https://quality.santi020k.com/adapters/) for both tasks.
@@ -891,7 +895,9 @@ an empty `changes` array when everything is current.
 
 `generate`, `check`, `compare`, `audit`, `inspect`, `migrate` and `upgrade` support JSON summaries.
 The `generate`, `check`, `compare`, `audit` and `inspect` summaries name their command in a
-`command` field.
+`command` field. Add `--compact` to `audit --json` or `inspect --json` for a one-line report that
+keeps every finding but replaces the audit's `pages` with a `pageCount` and leaves out page metadata
+and passing checks.
 
 ## Deterministic typography
 

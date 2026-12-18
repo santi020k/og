@@ -821,7 +821,7 @@ quality check --only santi-og`
             </table>
           </div>
           <h3>Native Quality integration</h3>
-          <p><a href="https://quality.santi020k.com/adapters/"><code>quality</code></a> automatically detects each JavaScript workspace that declares <code>@santi020k/og</code> and converts <code>santi-og check --json</code> results into terminal, JSON, SARIF, GitHub annotation, and baseline findings. Repository tasks with the <code>santi-og-json</code> parser add <code>audit --json</code> issues with their route and <code>inspect --json</code> checks with their page URL.</p>
+          <p><a href="https://quality.santi020k.com/adapters/"><code>quality</code></a> automatically detects each JavaScript workspace that declares <code>@santi020k/og</code> and converts <code>santi-og check --json</code> results into terminal, JSON, SARIF, GitHub annotation, and baseline findings. Repository tasks with the <code>santi-og-json</code> parser add <code>audit --json</code> issues with their route and <code>inspect --json</code> checks with their page URL. Add <code>--compact</code> to either command to keep every finding while leaving out page metadata and passing checks, so large sites produce small reports.</p>
           <pre tabindex="0" aria-label="Code example"><code>{qualityExample}</code></pre>
           <div class="docs-note"><strong>Hooks verify; commands generate.</strong><p>A pre-push validation command may include <code>quality check</code>. Keep <code>santi-og generate</code> explicit so a hook never silently modifies tracked assets.</p></div>
         </section>

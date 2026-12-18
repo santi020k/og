@@ -54,7 +54,7 @@ tasks:
   og-audit:
     name: Social image and metadata audit
     command: pnpm
-    args: [--silent, exec, santi-og, audit, --config, og.audit.config.mjs, --json]
+    args: [--silent, exec, santi-og, audit, --config, og.audit.config.mjs, --json, --compact]
     working_directory: apps/web
     depends_on: [repository-check]
     required: true

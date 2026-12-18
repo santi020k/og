@@ -357,6 +357,7 @@ that source-only validators miss:
 santi-og audit --site dist --site-url https://example.com
 santi-og audit --site dist --site-url https://example.com --manifest public/og/manifest.json
 santi-og audit --site dist --site-url https://example.com --json
+santi-og audit --site dist --site-url https://example.com --json --compact
 santi-og audit --site dist --site-url https://example.com --sarif > results.sarif
 santi-og audit --site dist --site-url https://example.com --standards
 santi-og audit --site dist --site-url https://example.com --llms

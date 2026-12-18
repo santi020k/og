@@ -12,6 +12,7 @@ import { compare } from './compare.js'
 import { fileExists } from './files.js'
 import { generate } from './generate.js'
 import { inspectSite, inspectUrl, type SiteInspection, type UrlInspection } from './inspect.js'
+import { compactAuditReport, compactSiteInspection, compactUrlInspection, formatJson } from './json-report.js'
 import { type PresetThemeName, presetThemes } from './preset-themes.js'
 import { type PresetVariant, presetVariants } from './preset-types.js'
 import { auditProject, CONFIG_NAMES, findConfig, loadConfig, type ProjectAuditOptions } from './project.js'
@@ -31,7 +32,7 @@ Usage:
   santi-og check [options]
   santi-og compare [options]
   santi-og audit [--site <directory>] [options]
-  santi-og inspect <url...> [--sitemap] [--json | --open]
+  santi-og inspect <url...> [--sitemap] [--json [--compact] | --open]
   santi-og diff <base> <head> [--json | --markdown]
   santi-og init [options]
   santi-og migrate --report [options]
@@ -46,6 +47,8 @@ Options:
   --clean               Remove outputs for cards deleted from the config
   --silent              Hide per-file progress
   --json                Print a machine-readable JSON result
+  --compact             With audit or inspect --json: print one line with every finding, but no
+                        per-page metadata and no passing checks
   --open                Open an interactive local inspection report
   --sitemap             Inspect every page in the site's sitemap and compare them
   --limit <n>           Most pages inspected with --sitemap or several URLs (default: 50)
@@ -306,11 +309,14 @@ const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], jso
 
 const executeAudit = async (
   options: ProjectAuditOptions & {
+    compact: boolean
     json: boolean
     sarif: boolean
   }
 ): Promise<void> => {
   if (options.json && options.sarif) throw new Error('Use either --json or --sarif, not both.')
+
+  if (options.compact && !options.json) throw new Error('--compact requires --json.')
 
   const { maxImageBytes } = options
 
@@ -323,7 +329,11 @@ const executeAudit = async (
   if (options.sarif) {
     process.stdout.write(`${JSON.stringify(auditToSarif(result), null, 2)}\n`)
   } else if (options.json) {
-    process.stdout.write(`${JSON.stringify({ command: 'audit', ...result }, null, 2)}\n`)
+    const report = options.compact
+      ? { command: 'audit', ...compactAuditReport(result) }
+      : { command: 'audit', ...result }
+
+    process.stdout.write(formatJson(report, options.compact))
   } else {
     for (const item of result.issues) {
       process.stdout.write(`  ${item.severity.padEnd(7)} ${item.route} [${item.code}] ${item.message}\n`)
@@ -470,14 +480,23 @@ const reportSiteInspection = (result: SiteInspection): void => {
 
 const executeInspect = async (
   urls: readonly string[],
-  options: { failOnWarnings: boolean; json: boolean; limit: string | undefined; open: boolean; sitemap: boolean }
+  options: {
+    compact: boolean
+    failOnWarnings: boolean
+    json: boolean
+    limit: string | undefined
+    open: boolean
+    sitemap: boolean
+  }
 ): Promise<void> => {
-  const { failOnWarnings, json, open } = options
+  const { compact, failOnWarnings, json, open } = options
   const [url] = urls
 
   if (!url) throw new Error('The inspect command requires a URL.')
 
   if (json && open) throw new Error('Use either --json or --open, not both.')
+
+  if (compact && !json) throw new Error('--compact requires --json.')
 
   if (options.sitemap || urls.length > 1) {
     if (open) throw new Error('--open inspects one page. Remove --sitemap or the other URLs.')
@@ -488,8 +507,11 @@ const executeInspect = async (
     })
 
     // A site report and a page report have different shapes, which scope tells apart.
-    if (json) process.stdout.write(`${JSON.stringify({ command: 'inspect', scope: 'site', ...site }, null, 2)}\n`)
-    else reportSiteInspection(site)
+    if (json) {
+      const report = compact ? compactSiteInspection(site) : site
+
+      process.stdout.write(formatJson({ command: 'inspect', scope: 'site', ...report }, compact))
+    } else reportSiteInspection(site)
 
     if (site.summary.error > 0 || (failOnWarnings && site.summary.warning > 0)) process.exitCode = 1
 
@@ -500,8 +522,11 @@ const executeInspect = async (
 
   const result = await inspectUrl(url)
 
-  if (json) process.stdout.write(`${JSON.stringify({ command: 'inspect', scope: 'page', ...result }, null, 2)}\n`)
-  else reportInspection(result)
+  if (json) {
+    const report = compact ? compactUrlInspection(result) : result
+
+    process.stdout.write(formatJson({ command: 'inspect', scope: 'page', ...report }, compact))
+  } else reportInspection(result)
 
   if (result.summary.error > 0 || (failOnWarnings && result.summary.warning > 0)) process.exitCode = 1
 
@@ -553,6 +578,7 @@ const run = async (): Promise<void> => {
     options: {
       'allow-new-release': { type: 'boolean' },
       clean: { type: 'boolean' },
+      compact: { type: 'boolean' },
       concurrency: { type: 'string' },
       config: { short: 'c', type: 'string' },
       'dry-run': { type: 'boolean' },
@@ -637,6 +663,7 @@ const run = async (): Promise<void> => {
 
   if (command === 'audit') {
     await executeAudit({
+      compact: parsed.values.compact ?? false,
       config: parsed.values.config,
       directory: parsed.values.site,
       failOnWarnings,
@@ -678,6 +705,7 @@ const run = async (): Promise<void> => {
 
   if (command === 'inspect') {
     await executeInspect(parsed.positionals.slice(1), {
+      compact: parsed.values.compact ?? false,
       failOnWarnings,
       json: parsed.values.json ?? false,
       limit: parsed.values.limit,
