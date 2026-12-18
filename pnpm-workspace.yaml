@@ -7,6 +7,11 @@ allowBuilds:
   sharp: true
   workerd: true
 
+minimumReleaseAgeExclude:
+  # First-party developer tools, released together with this repository's tooling updates.
+  - '@santi020k/tilde'
+  - '@santi020k/tilde-*'
+
 overrides:
   # SVGO and css-select still request the affected 7.x parser.
   css-what@7: 8.1.0

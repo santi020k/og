@@ -9,7 +9,7 @@
     "deploy:web": "pnpm run build && wrangler pages deploy dist --cwd apps/web --project-name=santi020k-og --branch=main",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "lint:spell": "cspell \"**\" --gitignore --cache --show-suggestions --show-context",
+    "lint:spell": "tilde check --cache",
     "test": "turbo run test",
     "test:consumers": "pnpm --filter @santi020k/og run test:consumers",
     "typecheck": "turbo run typecheck",
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@santi020k/commitprompt": "1.1.0",
-    "cspell": "^10.7.0",
+    "@santi020k/tilde": "1.1.0",
     "turbo": "^2.11.16",
     "wrangler": "^4.174.0"
   },

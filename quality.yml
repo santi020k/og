@@ -7,10 +7,6 @@ version: 1
 output: pretty
 baseline: .quality-baseline.json
 tools:
-  cspell:
-    enabled: true
-    check: false
-    required: true
   eslint:
     enabled: true
     check: false

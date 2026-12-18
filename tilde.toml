@@ -1,0 +1,42 @@
+# Spelling policy for Tilde, imported from the former CSpell configuration.
+# Tilde's dictionaries already know the other 48 CSpell words. Accept a project word with
+# `pnpm exec tilde ignore <word>`, or `tilde: ignore <word>` in one file.
+languages = [
+    "en",
+    "en-gb",
+]
+require-accents = false
+min-word-length = 4
+words = [
+    "aaronmgz",
+    "amannn",
+    "autorelease",
+    "commitprompt",
+    "Contrac",
+    "Coolstead",
+    "Difftale",
+    "eslintcache",
+    "googlebot",
+    "precomposed",
+    "prerenders",
+    "remoteip",
+    "Roadscore",
+    "santi",
+    "Takumi",
+    "unhead",
+    "viewbox",
+    "Workscene",
+]
+
+[files]
+exclude = [
+    ".wrangler/**",
+    "apps/web/.wrangler/**",
+    ".astro/**",
+    ".turbo/**",
+    "coverage/**",
+    "dist/**",
+    "node_modules/**",
+    "pnpm-lock.yaml",
+]
+hidden = true

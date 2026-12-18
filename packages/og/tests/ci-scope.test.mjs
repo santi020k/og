@@ -107,7 +107,7 @@ test('web validation tracks package build inputs in its task cache', () => {
   const git = (...args) => execFileSync('git', args, { cwd, env, stdio: 'pipe' })
 
   try {
-    for (const path of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'apps/web/package.json', 'packages/og/package.json', 'packages/og/src/version.ts', '.github/workflows/ci.yml', '.github/workflows/release.yml', 'cspell.config.yaml', 'quality-impact.json']) {
+    for (const path of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'apps/web/package.json', 'packages/og/package.json', 'packages/og/src/version.ts', '.github/workflows/ci.yml', '.github/workflows/release.yml', 'tilde.toml', 'quality-impact.json']) {
       mkdirSync(join(cwd, path, '..'), { recursive: true })
 
       writeFileSync(join(cwd, path), readFileSync(join(root, path)))
@@ -139,7 +139,7 @@ test('web validation tracks package build inputs in its task cache', () => {
     const identities = result => new Map(result.tasks.map(task => [task.taskId, task.hash]))
     let previous = identities(graph())
 
-    for (const path of ['.github/workflows/ci.yml', '.github/workflows/release.yml', 'cspell.config.yaml', 'quality-impact.json']) {
+    for (const path of ['.github/workflows/ci.yml', '.github/workflows/release.yml', 'tilde.toml', 'quality-impact.json']) {
       writeFileSync(join(cwd, path), `${readFileSync(join(cwd, path), 'utf8')}\n`)
 
       const changed = identities(graph())
