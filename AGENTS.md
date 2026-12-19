@@ -13,6 +13,8 @@ independent from any product brand or framework.
   changes.
 - Run `pnpm run validate` before handoff. Treat every lint warning and TypeScript diagnostic as a
   failure to resolve.
+- `tsc` is TypeScript 7 (`typescript-7` in `packages/og`). It has no JavaScript API, so the web app keeps
+  `typescript` on TypeScript 6 for `astro check`. Drop the split once `astro check` supports 7.
 
 <!-- santi020k-quality-policy:start -->
 ## Linting and TypeScript quality policy
