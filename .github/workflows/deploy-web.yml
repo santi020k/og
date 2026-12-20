@@ -38,8 +38,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up pnpm workspace
-        uses: santi020k/quality/actions/setup-pnpm@b89d1ffae989eda64a1476220cb7c8614ee95506 # v4.1.0
+        uses: santi020k/quality/actions/setup-pnpm@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
         with:
+          cache-save: default-branch
           node-version: ${{ matrix.node-version }}
           task-cache-path: .turbo/cache
           task-cache-key: og-tasks
@@ -96,7 +97,7 @@ jobs:
 
       - name: Install the Quality release in .quality-version
         if: steps.current.outputs.latest == 'true'
-        uses: ./.github/actions/setup-quality
+        uses: santi020k/quality/actions/setup-quality@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
 
       - name: Find what changed since the last deployment
         id: plan
@@ -113,8 +114,9 @@ jobs:
 
       - name: Set up pnpm workspace
         if: steps.plan.outputs.web == 'true'
-        uses: santi020k/quality/actions/setup-pnpm@b89d1ffae989eda64a1476220cb7c8614ee95506 # v4.1.0
+        uses: santi020k/quality/actions/setup-pnpm@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
         with:
+          cache-save: default-branch
           node-version: 22
           task-cache-path: .turbo/cache
           task-cache-key: og-tasks
@@ -144,7 +146,7 @@ jobs:
       # not hold the next deployment back.
       - name: Inspect the live website metadata
         if: steps.plan.outputs.web == 'true'
-        uses: santi020k/quality/actions/inspect-metadata@b89d1ffae989eda64a1476220cb7c8614ee95506 # v4.1.0
+        uses: santi020k/quality/actions/inspect-metadata@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
         with:
           urls: https://og.santi020k.com/
           sitemap: true
