@@ -8,6 +8,9 @@ allowBuilds:
   workerd: true
 
 minimumReleaseAgeExclude:
+  - "@santi020k/pawl@1.1.0"
+  - "@santi020k/pawl-policy@1.1.0"
+  - "@santi020k/pawl-eslint@1.1.0"
   # First-party developer tools, released together with this repository's tooling updates.
   - "@santi020k/commitprompt"
   - "@santi020k/tilde"

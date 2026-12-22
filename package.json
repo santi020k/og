@@ -21,10 +21,10 @@
     "validate": "pnpm run lint && pnpm run lint:spell && turbo run validate"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@santi020k/commitprompt": "2.1.0",
-    "@santi020k/pawl": "1.0.0",
-    "@santi020k/pawl-policy": "1.0.0",
+    "@santi020k/pawl": "1.1.0",
+    "@santi020k/pawl-policy": "1.1.0",
     "@santi020k/tilde": "1.1.0",
     "turbo": "^2.11.17",
     "wrangler": "^4.176.0"

@@ -8,12 +8,7 @@ import { fileExists } from './files.js'
 import { resolveInside } from './paths.js'
 
 export type PresetRemoteImageType =
-  | 'image/avif'
-  | 'image/gif'
-  | 'image/jpeg'
-  | 'image/png'
-  | 'image/svg+xml'
-  | 'image/webp'
+  'image/avif' | 'image/gif' | 'image/jpeg' | 'image/png' | 'image/svg+xml' | 'image/webp'
 
 export interface PresetRemoteImage {
   /** SHA-256 digest of the expected response bytes. */

@@ -100,6 +100,19 @@ describe('OgWorkerPool worker exits', () => {
     await expect(settled(pool.render({}, context()))).rejects.toThrow(/exited unexpectedly with code 0/)
   })
 
+  test('turns a non-Error worker crash into an error for the active and queued jobs', async () => {
+    const module = await writeModule(
+      'crash-value.mjs',
+      "export default () => { setImmediate(() => { throw 'renderer crashed' }); return new Promise(() => {}) }\n"
+    )
+    const pool = createPool({ exportName: 'default', module })
+
+    await Promise.all([
+      expect(settled(pool.render({}, context()))).rejects.toThrow('renderer crashed'),
+      expect(settled(pool.render({}, context()))).rejects.toThrow(/worker failed: renderer crashed/)
+    ])
+  })
+
   test('reports a renderer crash and stops accepting jobs', async () => {
     const module = await writeModule(
       'crash.mjs',

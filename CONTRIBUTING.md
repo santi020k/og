@@ -94,7 +94,9 @@ Doctor, the package and website gates, the generated-card check, and `santi-og a
 santi020k tools with the versions Quality recommends. Run `pnpm run hooks:install`
 once: the pre-commit hook checks changed files with Pawl, the commit-msg hook runs
 `quality commit check` with the rules in `.commitlintrc.json`, and the pre-push hook
-runs `pnpm run validate`. `pnpm commit` writes a message with Commitprompt. Pull
+runs the full CI checks, dependency audit, website build and metadata checks, and
+packed consumer tests. Use `quality ci local` to run that hook before pushing.
+`pnpm commit` writes a message with Commitprompt. Pull
 request titles follow the same rules, because the squash commit takes the title.
 
 CI pins the shared Quality Actions to an immutable release commit, and the local

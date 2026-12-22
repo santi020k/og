@@ -40,7 +40,7 @@ export class OgWorkerPool {
       const worker = new Worker(runtime, { workerData })
 
       worker.on('error', error => {
-        this.#failWorker(worker, error)
+        this.#failWorker(worker, error instanceof Error ? error : new Error(String(error), { cause: error }))
       })
 
       // Workers only stop on close(). Any other exit, even with code 0, would strand the worker's job.

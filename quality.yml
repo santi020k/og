@@ -91,9 +91,30 @@ hooks:
         args: [diff, --check, HEAD, --]
   pre-push:
     steps:
-      - name: Run repository validation
+      - name: Check the tool stack
+        command: quality
+        args: [stack, check]
+      - name: Verify the frozen lockfile
         command: pnpm
-        args: [run, validate]
+        args: [install, --lockfile-only, --frozen-lockfile, --ignore-scripts]
+      - name: Verify the generator version
+        command: quality
+        args: [release, sync, --check]
+      - name: Test the impact policy
+        command: node
+        args: [--test, packages/og/tests/quality-impact.node-test.mjs]
+      - name: Run the repository analyzers
+        command: quality
+        args: [check, --exclude, "repository-check,og-audit,santi-og", --require-checks]
+      - name: Audit dependencies and validate the package and website
+        command: pnpm
+        args: [run, ci:check, --full]
+      - name: Check the generated cards and audit the built website
+        command: quality
+        args: [check, --only, "santi-og,og-audit", --require-checks]
+      - name: Test the packed package in Astro, Next.js and Node
+        command: pnpm
+        args: [run, test:consumers]
 # .github/workflows/release.yml prepares the release pull request from change files in .changeset and,
 # after CI passes on the merged commit, publishes the version to npm, tags it and creates the release.
 release:

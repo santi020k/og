@@ -160,9 +160,7 @@ export interface GenerateOptions {
 }
 
 export type OgEvent =
-  | { output: string; type: 'clean' }
-  | { output: string; type: 'skip' }
-  | { output: string; type: 'write' }
+  { output: string; type: 'clean' } | { output: string; type: 'skip' } | { output: string; type: 'write' }
 
 export interface GenerateResult {
   cacheKey?: string

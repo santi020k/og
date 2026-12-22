@@ -227,8 +227,7 @@ export interface PresetLayoutDefinition<T extends PresetCardData = PresetCardDat
 }
 
 export type PresetLayout<T extends PresetCardData = PresetCardData> =
-  | PresetLayoutDefinition<T>
-  | PresetLayoutRenderer<T>
+  PresetLayoutDefinition<T> | PresetLayoutRenderer<T>
 
 interface PresetWarningBase {
   /** Readable summary that names the card. */
