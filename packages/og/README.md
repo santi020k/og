@@ -2,7 +2,7 @@
   <a href="https://og.santi020k.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://og.santi020k.com/readme-dark.svg">
-      <img src="https://og.santi020k.com/readme-light.svg" alt="@santi020k/og — Open Graph images from your content" width="1200" height="360">
+      <img src="https://og.santi020k.com/readme-light.svg" alt="@santi020k/og — Open Graph images from your content" width="1200">
     </picture>
   </a>
 </p>

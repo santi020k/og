@@ -1,13 +1,11 @@
-<p align="center">
+<h1 align="center">
   <a href="https://og.santi020k.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/readme-dark.svg">
-      <img src="apps/web/public/readme-light.svg" alt="@santi020k/og — Open Graph images from your content" width="1200" height="360">
+      <img src="apps/web/public/readme-light.svg" alt="@santi020k/og — Open Graph images from your content" width="1200">
     </picture>
   </a>
-</p>
-
-<h1 align="center">@santi020k/og</h1>
+</h1>
 
 <p align="center">Generate deterministic social cards with a preset or your own renderer.</p>
 
