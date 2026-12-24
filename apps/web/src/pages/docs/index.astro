@@ -7,9 +7,10 @@ import Icon from '@santi020k/lumen-astro/components/Icon'
 import '@santi020k/lumen-astro/styles/themes/santi020k.css'
 
 import { PRESET_VERSION } from '@santi020k/og'
+import packageMetadata from '../../../../../packages/og/package.json'
 
 import { presetExamples, themeNames } from '../../../presets.mjs'
-import { packageVersion, pages } from '../../../site.mjs'
+import { pages } from '../../../site.mjs'
 
 import PresetGallery from '../../components/PresetGallery.astro'
 import SiteFooter from '../../components/SiteFooter.astro'
@@ -19,6 +20,8 @@ import ThemeGallery from '../../components/ThemeGallery.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 
 const description = pages.docs.description
+// Read here, not in site.mjs: the card config imports site.mjs, so a package.json edit would change every card URL.
+const packageVersion = packageMetadata.version
 
 const sections = [
   ['quick-start', 'Quick start'],

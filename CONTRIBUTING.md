@@ -17,7 +17,8 @@ accept a project word with `pnpm exec tilde ignore <word>`.
 Keep renderers project-neutral. New behavior should include tests and documentation.
 
 The package runtime remains Node.js 22.18+. Contributor tooling requires the newer patch release.
-TypeScript stays on 6.0 because the Astro checker does not support 7.0.
+The package compiles with TypeScript 7. The website keeps TypeScript 6 because `astro check` does not
+support 7 yet.
 Keep Node types aligned with the oldest supported runtime. Satori 0.67 supports native ESM and
 ships the patched compression dependency. Recheck the scoped overrides in `pnpm-workspace.yaml`
 when updating tooling. Workspace overrides do not apply to npm consumers.
@@ -135,6 +136,7 @@ also invalidate task hashes because package regression checks consume those root
 Cache regression tests exercise real Turbo hashes and verify runtime exports in every
 cached workflow.
 
-The workspace overrides selected Miniflare dependencies and the CSS selector parser used
-by Astro's SVG optimizer. Remove version-specific exceptions from the pnpm release-age policy once the corresponding
+The workspace overrides selected Miniflare dependencies, the CSS selector packages behind Astro's SVG
+optimizer, and the parsers that Astro Doctor and Pawl's Solid rules request. Each one replaces a
+version with a published advisory; drop it once its parent asks for a patched version. Remove version-specific exceptions from the pnpm release-age policy once the corresponding
 packages have been on the registry for a full day.

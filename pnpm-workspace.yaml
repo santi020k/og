@@ -17,8 +17,14 @@ minimumReleaseAgeExclude:
   - "@santi020k/tilde-*"
 
 overrides:
-  # SVGO and css-select still request the affected 7.x parser.
-  css-what@7: 8.1.0
+  # SVGO still requests the affected css-what 7 and css-select 6, which brings a vulnerable DOM helper.
+  svgo>css-what: 8.1.0
+  svgo>css-select: 7.0.0
+  # Astro Doctor pins an older parse5 and an ESLint with the affected minimatch, and the Solid lint
+  # plugin still requests parse5 7. All of them are development tools.
+  "@santi020k/astro-doctor>eslint": 10.17.0
+  "@santi020k/astro-doctor>parse5": 8.1.1
+  eslint-plugin-solid>parse5: 8.1.1
   # Keep Miniflare's pinned development dependencies on patched releases.
   miniflare>sharp: 0.35.6
   miniflare>ws: 8.23.2

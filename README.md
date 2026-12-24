@@ -142,10 +142,11 @@ consumer homepage and fails unless each site scores exactly 100. Static consumer
 `santi-og audit` against their final HTML, images, route manifest, sitemap, robots policy, and
 redirects before deployment.
 
-Package releases are automatic. To release, change the version in `packages/og/package.json` and
-merge it into `main`. Once CI passes on that merge commit, the **Release** workflow publishes the
-version if npm does not have it yet. Prerelease versions go to the `next` dist-tag. Commits that
-keep the version release nothing. Publishing uses npm trusted publishing through GitHub OIDC,
+Package releases start from change files. A pull request that changes the package for its users adds
+one with `quality release add patch|minor|major --message "..."`. `quality release version` turns the
+pending files into the next version, the changelog entry and the regenerated cards. Once that version
+is on `main` and CI passes, the **Release** workflow publishes it if npm does not have it yet.
+Prerelease versions go to the `next` dist-tag. Commits that keep the version release nothing. Publishing uses npm trusted publishing through GitHub OIDC,
 without an npm token. Configure the package publisher for owner `santi020k`, repository `og`,
 workflow `release.yml`, and environment `release`, with direct publishing allowed. The workflow
 publishes with npm provenance, verifies the registry result, and then rebuilds

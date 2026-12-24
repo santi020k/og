@@ -3,7 +3,7 @@
 ## Upgrading from 1.x
 
 Use the target CLI from the workspace root, even when only a nested app depends on OG.
-After 2.0.0 is published, preview the dependency and catalog edits, review the JSON, then apply
+Preview the dependency and catalog edits, review the JSON, then apply
 the same plan and install.
 
 ```bash
