@@ -1,9 +1,4 @@
-import sharp, {
-  type AvifOptions,
-  type JpegOptions,
-  type PngOptions,
-  type WebpOptions
-} from 'sharp'
+import sharp, { type AvifOptions, type JpegOptions, type PngOptions, type WebpOptions } from 'sharp'
 
 import type { Awaitable, OgRenderContext, OgRenderer } from '../types.js'
 
@@ -29,27 +24,23 @@ export const encodeSvg = async (
   })
 
   if (context.format === 'jpeg' || context.format === 'jpg') {
-    return image.jpeg(options.jpeg).toBuffer()
+    return await image.jpeg(options.jpeg).toBuffer()
   }
 
   switch (context.format) {
     case 'avif':
-      return image.avif(options.avif).toBuffer()
+      return await image.avif(options.avif).toBuffer()
 
     case 'png':
-      return image.png(options.png).toBuffer()
+      return await image.png(options.png).toBuffer()
 
     case 'webp':
-      return image.webp(options.webp).toBuffer()
+      return await image.webp(options.webp).toBuffer()
   }
 }
 
 export const createSharpRenderer = <T>(options: SharpRendererOptions<T>): OgRenderer<T> => {
   const { renderSvg, ...encoderOptions } = options
 
-  return async (data, context) => encodeSvg(
-    await renderSvg(data, context),
-    context,
-    encoderOptions
-  )
+  return async (data, context) => encodeSvg(await renderSvg(data, context), context, encoderOptions)
 }

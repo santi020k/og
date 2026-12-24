@@ -13,10 +13,10 @@ import Label from '@santi020k/lumen-astro/components/Label'
 import Spinner from '@santi020k/lumen-astro/components/Spinner'
 import '@santi020k/lumen-astro/styles/themes/santi020k.css'
 
+import { pages } from '../../site.mjs'
 import SiteFooter from '../components/SiteFooter.astro'
 import SiteHeader from '../components/SiteHeader.astro'
 import BaseLayout from '../layouts/BaseLayout.astro'
-import { pages } from '../../site.mjs'
 
 const description = pages.checker.description
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA'

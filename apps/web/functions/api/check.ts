@@ -1,7 +1,4 @@
-import {
-  assertPublicInspectionUrl,
-  inspectUrl
-} from '@santi020k/og/inspect'
+import { assertPublicInspectionUrl, inspectUrl } from '@santi020k/og/inspect'
 
 interface PagesContext {
   env: {
@@ -34,35 +31,44 @@ const isDnsResponse = (value: unknown): value is DnsResponse => {
   const answer = (value as Readonly<Record<string, unknown>>).Answer
   const status = (value as Readonly<Record<string, unknown>>).Status
 
-  return (status === undefined || typeof status === 'number') && (answer === undefined || (Array.isArray(answer) && answer.every(item => {
-    if (!item || typeof item !== 'object') return false
+  return (
+    (status === undefined || typeof status === 'number') &&
+    (answer === undefined ||
+      (Array.isArray(answer) &&
+        answer.every(item => {
+          if (!item || typeof item !== 'object') return false
 
-    const record = item as Readonly<Record<string, unknown>>
+          const record = item as Readonly<Record<string, unknown>>
 
-    return typeof record.data === 'string' && typeof record.type === 'number'
-  })))
+          return typeof record.data === 'string' && typeof record.type === 'number'
+        })))
+  )
 }
 
-const literalUrl = (address: string): URL => new URL(address.includes(':') ? `http://[${address}]` : `http://${address}`)
+const literalUrl = (address: string): URL =>
+  new URL(address.includes(':') ? `http://[${address}]` : `http://${address}`)
 
 const dnsAddresses = async (hostname: string): Promise<readonly string[]> => {
-  const responses = await Promise.all([1, 28].map(async type => {
-    const endpoint = new URL('https://cloudflare-dns.com/dns-query')
+  const responses = await Promise.all(
+    [1, 28].map(async type => {
+      const endpoint = new URL('https://cloudflare-dns.com/dns-query')
 
-    endpoint.searchParams.set('name', hostname)
-    endpoint.searchParams.set('type', String(type))
+      endpoint.searchParams.set('name', hostname)
+      endpoint.searchParams.set('type', String(type))
 
-    const response = await fetch(endpoint, { headers: { accept: 'application/dns-json' } })
+      const response = await fetch(endpoint, { headers: { accept: 'application/dns-json' } })
 
-    if (!response.ok) throw new Error('The hostname could not be verified safely.')
+      if (!response.ok) throw new Error('The hostname could not be verified safely.')
 
-    const value: unknown = await response.json()
+      const value: unknown = await response.json()
 
-    if (!isDnsResponse(value)) throw new Error('The hostname returned an invalid DNS response.')
-    if (value.Status !== undefined && value.Status !== 0) throw new Error('The hostname could not be resolved safely.')
+      if (!isDnsResponse(value)) throw new Error('The hostname returned an invalid DNS response.')
+      if (value.Status !== undefined && value.Status !== 0)
+        throw new Error('The hostname could not be resolved safely.')
 
-    return value.Answer?.filter(answer => answer.type === type).map(answer => answer.data) ?? []
-  }))
+      return value.Answer?.filter(answer => answer.type === type).map(answer => answer.data) ?? []
+    })
+  )
 
   const addresses = responses.flat()
 
@@ -74,7 +80,10 @@ const dnsAddresses = async (hostname: string): Promise<readonly string[]> => {
 const authorizeHostedUrl = async (url: URL): Promise<void> => {
   assertPublicInspectionUrl(url)
 
-  if (url.port && !((url.protocol === 'http:' && url.port === '80') || (url.protocol === 'https:' && url.port === '443'))) {
+  if (
+    url.port &&
+    !((url.protocol === 'http:' && url.port === '80') || (url.protocol === 'https:' && url.port === '443'))
+  ) {
     throw new Error('The hosted checker only connects to standard HTTP and HTTPS ports. Use the CLI for other ports.')
   }
 
@@ -90,16 +99,14 @@ const isTurnstileVerification = (value: unknown): value is TurnstileVerification
 
   const record = value as Readonly<Record<string, unknown>>
 
-  return typeof record.success === 'boolean' &&
+  return (
+    typeof record.success === 'boolean' &&
     (record.action === undefined || typeof record.action === 'string') &&
     (record.hostname === undefined || typeof record.hostname === 'string')
+  )
 }
 
-const verifyTurnstile = async (
-  token: string,
-  request: Request,
-  secret: string
-): Promise<boolean> => {
+const verifyTurnstile = async (token: string, request: Request, secret: string): Promise<boolean> => {
   const remoteAddress = request.headers.get('cf-connecting-ip')?.trim()
   const form = new FormData()
 
@@ -123,15 +130,16 @@ const verifyTurnstile = async (
   return value.success && value.action === 'inspect' && value.hostname === new URL(request.url).hostname
 }
 
-const json = (value: unknown, status = 200, extraHeaders: HeadersInit = {}): Response => Response.json(value, {
-  headers: {
-    'cache-control': 'no-store',
-    'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
-    ...Object.fromEntries(new Headers(extraHeaders)),
-    'x-content-type-options': 'nosniff'
-  },
-  status
-})
+const json = (value: unknown, status = 200, extraHeaders: HeadersInit = {}): Response =>
+  Response.json(value, {
+    headers: {
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+      ...Object.fromEntries(new Headers(extraHeaders)),
+      'x-content-type-options': 'nosniff'
+    },
+    status
+  })
 
 export const onRequestPost = async ({ env, request }: PagesContext): Promise<Response> => {
   const requestOrigin = new URL(request.url).origin
@@ -166,7 +174,7 @@ export const onRequestPost = async ({ env, request }: PagesContext): Promise<Res
     return json({ error: 'Send a JSON object containing a URL.' }, 400)
   }
 
-  const bodyRecord = body && typeof body === 'object' ? body as Readonly<Record<string, unknown>> : undefined
+  const bodyRecord = body && typeof body === 'object' ? (body as Readonly<Record<string, unknown>>) : undefined
   const turnstileToken = bodyRecord?.turnstileToken
   const url = bodyRecord?.url
 
@@ -179,7 +187,7 @@ export const onRequestPost = async ({ env, request }: PagesContext): Promise<Res
   }
 
   try {
-    if (!await verifyTurnstile(turnstileToken, request, env.TURNSTILE_SECRET_KEY)) {
+    if (!(await verifyTurnstile(turnstileToken, request, env.TURNSTILE_SECRET_KEY))) {
       return json({ error: 'The human verification was rejected. Try again.' }, 403)
     }
   } catch {
@@ -198,7 +206,8 @@ export const onRequestPost = async ({ env, request }: PagesContext): Promise<Res
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The URL could not be inspected.'
     const normalized = message.toLowerCase()
-    const forbidden = normalized.includes('private') || normalized.includes('local') || normalized.includes('credentials')
+    const forbidden =
+      normalized.includes('private') || normalized.includes('local') || normalized.includes('credentials')
 
     return json({ error: message }, forbidden ? 403 : 422)
   }

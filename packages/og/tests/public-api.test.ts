@@ -81,9 +81,8 @@ const rootRuntimeExports = [
   'writeRouteManifest'
 ] as const
 
-const isRecord = (value: unknown): value is Record<string, unknown> => (
+const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-)
 
 describe('public API contract', () => {
   test('keeps the documented package subpaths explicit', async () => {

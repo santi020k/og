@@ -14,24 +14,36 @@ const imported = { generatorVersion: '1.2.2', routes: { '/docs/': route }, versi
 
 describe('route manifest reader', () => {
   test('round trips the published shape, multiple primary formats and named aliases', () => {
-    const generated = createRouteManifest([{
-      aliases: ['legacy.webp', 'alternate.webp'],
-      data: {},
-      formatAliases: { png: [{ directory: 'docs', output: 'share.png' }] },
-      formats: ['png'],
-      output: 'page.webp',
-      route: { alt: 'Page card', description: 'An example.', pathname: '/docs/', schemaTypes: ['WebPage'], title: 'Docs' }
-    }], {
-      routeManifest: { cacheBust: true, publicPaths: { docs: '/docs' } }
-    }, {
-      imageVersions: {
-        'alternate.webp': 'ffffff0123456789',
-        'docs:share.png': '0123456789abcdef',
-        'legacy.webp': 'abcdef0123456789',
-        'page.png': '0123456789abcdef',
-        'page.webp': 'abcdef0123456789'
+    const generated = createRouteManifest(
+      [
+        {
+          aliases: ['legacy.webp', 'alternate.webp'],
+          data: {},
+          formatAliases: { png: [{ directory: 'docs', output: 'share.png' }] },
+          formats: ['png'],
+          output: 'page.webp',
+          route: {
+            alt: 'Page card',
+            description: 'An example.',
+            pathname: '/docs/',
+            schemaTypes: ['WebPage'],
+            title: 'Docs'
+          }
+        }
+      ],
+      {
+        routeManifest: { cacheBust: true, publicPaths: { docs: '/docs' } }
+      },
+      {
+        imageVersions: {
+          'alternate.webp': 'ffffff0123456789',
+          'docs:share.png': '0123456789abcdef',
+          'legacy.webp': 'abcdef0123456789',
+          'page.png': '0123456789abcdef',
+          'page.webp': 'abcdef0123456789'
+        }
       }
-    })
+    )
 
     const serialized = serializeRouteManifest(generated)
     const value: unknown = JSON.parse(serialized)
@@ -51,8 +63,9 @@ describe('route manifest reader', () => {
 
     expect(getRouteManifestImage(parsed, '/docs', { format: 'webp', primary: false })?.output).toBe('legacy.webp')
 
-    expect(getRouteManifestImage(parsed, '/docs/', { format: 'png', primary: false })?.url)
-      .toBe('/docs/share.png?v=0123456789ab')
+    expect(getRouteManifestImage(parsed, '/docs/', { format: 'png', primary: false })?.url).toBe(
+      '/docs/share.png?v=0123456789ab'
+    )
 
     expect(getRouteManifestImage(parsed, '/docs/', { format: 'avif' })).toBeUndefined()
   })
@@ -86,12 +99,14 @@ describe('route manifest reader', () => {
   })
 
   test('keeps named destinations without a public URL', () => {
-    const generated = createRouteManifest([{
-      data: {},
-      output: 'docs.webp',
-      outputDirectory: 'docs',
-      route: { pathname: '/docs/' }
-    }])
+    const generated = createRouteManifest([
+      {
+        data: {},
+        output: 'docs.webp',
+        outputDirectory: 'docs',
+        route: { pathname: '/docs/' }
+      }
+    ])
 
     const parsed = parseRouteManifest(generated)
 

@@ -2,7 +2,7 @@ name: Production metadata score
 
 on:
   schedule:
-    - cron: '17 9 * * *'
+    - cron: "17 9 * * *"
   workflow_dispatch:
 
 permissions:
@@ -44,10 +44,11 @@ jobs:
           - name: Workscene
             url: https://workscene.santi020k.com
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up cached package toolchain
-        uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
+        uses: santi020k/quality/actions/setup-pnpm@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
         with:
+          cache-save: default-branch
           node-version: 22
           task-cache-path: .turbo/cache
           task-cache-key: og-tasks

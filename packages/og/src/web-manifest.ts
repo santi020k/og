@@ -24,16 +24,16 @@ export const parseWebManifest = (source: string): WebManifest | undefined => {
 export const webManifestIcons = (manifest: WebManifest): (ManifestIcon | undefined)[] => {
   const entries: unknown[] = Array.isArray(manifest.icons) ? manifest.icons : []
 
-  return entries.map(entry => {
-    if (!isRecord(entry) || typeof entry.src !== 'string' || !entry.src.trim()) return undefined
-
-    return {
-      href: entry.src,
-      ...(typeof entry.purpose === 'string' ? { purpose: entry.purpose } : {}),
-      ...(typeof entry.sizes === 'string' ? { sizes: entry.sizes } : {}),
-      ...(typeof entry.type === 'string' ? { type: entry.type } : {})
-    }
-  })
+  return entries.map(entry =>
+    isRecord(entry) && typeof entry.src === 'string' && entry.src.trim()
+      ? {
+          href: entry.src,
+          ...(typeof entry.purpose === 'string' ? { purpose: entry.purpose } : {}),
+          ...(typeof entry.sizes === 'string' ? { sizes: entry.sizes } : {}),
+          ...(typeof entry.type === 'string' ? { type: entry.type } : {})
+        }
+      : undefined
+  )
 }
 
 const isText = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0
@@ -90,7 +90,11 @@ export const webManifestProblems = (
   const gaps = requireInstallable ? installabilityGaps(manifest) : []
 
   if (gaps.length) {
-    problems.push({ code: 'web-manifest-not-installable', error: false, message: `The web app manifest needs ${gaps.join(', ')}.` })
+    problems.push({
+      code: 'web-manifest-not-installable',
+      error: false,
+      message: `The web app manifest needs ${gaps.join(', ')}.`
+    })
   }
 
   if (webManifestIcons(manifest).includes(undefined)) {

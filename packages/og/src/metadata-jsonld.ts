@@ -38,9 +38,8 @@ export interface SelectJsonLdOptions {
 const reference = (type: string, id: string): JsonLdNode => ({ '@type': type, '@id': id })
 
 /** An author given as a profile URL becomes a linked Person, and any other value a named one. */
-const person = (author: string): JsonLdNode => /^https?:\/\//iu.test(author) ?
-  { '@type': 'Person', url: author } :
-  personSchema({ name: author })
+const person = (author: string): JsonLdNode =>
+  /^https?:\/\//iu.test(author) ? { '@type': 'Person', url: author } : personSchema({ name: author })
 
 const publisherNode = (publisher: SitePublisherMetadata, id: string, siteUrl: string): JsonLdNode => {
   const type = publisher.type ?? 'Organization'
@@ -55,20 +54,21 @@ const publisherNode = (publisher: SitePublisherMetadata, id: string, siteUrl: st
   const extension = {
     // Organizations show a logo in search results; people show an image.
     ...(logo ? { [type === 'Person' ? 'image' : 'logo']: imageObjectSchema({ url: logo }) } : {}),
-    ...(publisher.sameAs?.length ?
-      { sameAs: publisher.sameAs.map(profile => httpUrl(profile, siteUrl, 'jsonLd.publisher.sameAs').href) } :
-      {})
+    ...(publisher.sameAs?.length
+      ? { sameAs: publisher.sameAs.map(profile => httpUrl(profile, siteUrl, 'jsonLd.publisher.sameAs').href) }
+      : {})
   }
 
   return type === 'Person' ? personSchema(input, extension) : organizationSchema(input, extension)
 }
 
-const imageNode = (image: NonNullable<ResolvedPageMetadata['image']>): JsonLdNode => imageObjectSchema({
-  caption: image.alt,
-  height: image.height,
-  url: image.url,
-  width: image.width
-})
+const imageNode = (image: NonNullable<ResolvedPageMetadata['image']>): JsonLdNode =>
+  imageObjectSchema({
+    caption: image.alt,
+    height: image.height,
+    url: image.url,
+    width: image.width
+  })
 
 const customNode = (node: JsonLdNode, index: number): JsonLdNode => {
   // Untyped configs can leave @type out.
@@ -89,7 +89,7 @@ const customNode = (node: JsonLdNode, index: number): JsonLdNode => {
  */
 export const createJsonLd = (page: PageMetadata, site: SiteMetadataOptions): JsonLdDocument => {
   const resolved = resolvePageMetadata(page, site)
-  const options = page.jsonLd === false ? {} : page.jsonLd ?? {}
+  const options = page.jsonLd === false ? {} : (page.jsonLd ?? {})
   const publisher = typeof site.jsonLd === 'object' ? site.jsonLd.publisher : undefined
   const { canonical, siteUrl } = resolved
   const pageType = resolved.type === 'profile' ? 'ProfilePage' : 'WebPage'
@@ -114,47 +114,57 @@ export const createJsonLd = (page: PageMetadata, site: SiteMetadataOptions): Jso
     url: siteUrl
   })
 
-  const webPage = webPageSchema({
-    description: resolved.description,
-    id: ids.page,
-    inLanguage,
-    isPartOf: reference('WebSite', websiteId),
-    name: page.title,
-    type: pageType,
-    url: canonical
-  }, {
-    ...(breadcrumbs.length ? { breadcrumb: reference('BreadcrumbList', ids.breadcrumb) } : {}),
-    ...(published ? { datePublished: published } : {}),
-    ...(modified ? { dateModified: modified } : {}),
-    ...(image ? { primaryImageOfPage: image } : {})
-  })
-
-  const article = resolved.type === 'article' ?
-    articleSchema({
-      ...(resolved.authors.length ? { author: resolved.authors.map(person) } : {}),
-      ...(modified ? { dateModified: modified } : {}),
-      ...(published ? { datePublished: published } : {}),
+  const webPage = webPageSchema(
+    {
       description: resolved.description,
-      headline: page.title,
-      id: ids.article,
-      ...(imageUrl ? { image: [imageUrl] } : {}),
+      id: ids.page,
       inLanguage,
+      isPartOf: reference('WebSite', websiteId),
       name: page.title,
-      ...(publisherReference ? { publisher: publisherReference } : {}),
-      type: options.articleType ?? 'Article'
-    }, {
-      ...(page.article?.section ? { articleSection: page.article.section } : {}),
-      ...(keywords.length ? { keywords: [...keywords] } : {}),
-      mainEntityOfPage: reference(pageType, ids.page)
-    }) :
-    undefined
+      type: pageType,
+      url: canonical
+    },
+    {
+      ...(breadcrumbs.length ? { breadcrumb: reference('BreadcrumbList', ids.breadcrumb) } : {}),
+      ...(published ? { datePublished: published } : {}),
+      ...(modified ? { dateModified: modified } : {}),
+      ...(image ? { primaryImageOfPage: image } : {})
+    }
+  )
 
-  const trail = breadcrumbs.length ?
-    breadcrumbSchema(breadcrumbs.map((crumb, index) => ({
-      name: assertText(crumb.name, `jsonLd.breadcrumbs[${String(index)}].name`),
-      url: httpUrl(crumb.href ?? canonical, siteUrl, `jsonLd.breadcrumbs[${String(index)}].href`).href
-    })), { '@id': ids.breadcrumb }) :
-    undefined
+  const article =
+    resolved.type === 'article'
+      ? articleSchema(
+          {
+            ...(resolved.authors.length ? { author: resolved.authors.map(person) } : {}),
+            ...(modified ? { dateModified: modified } : {}),
+            ...(published ? { datePublished: published } : {}),
+            description: resolved.description,
+            headline: page.title,
+            id: ids.article,
+            ...(imageUrl ? { image: [imageUrl] } : {}),
+            inLanguage,
+            name: page.title,
+            ...(publisherReference ? { publisher: publisherReference } : {}),
+            type: options.articleType ?? 'Article'
+          },
+          {
+            ...(page.article?.section ? { articleSection: page.article.section } : {}),
+            ...(keywords.length ? { keywords: [...keywords] } : {}),
+            mainEntityOfPage: reference(pageType, ids.page)
+          }
+        )
+      : undefined
+
+  const trail = breadcrumbs.length
+    ? breadcrumbSchema(
+        breadcrumbs.map((crumb, index) => ({
+          name: assertText(crumb.name, `jsonLd.breadcrumbs[${String(index)}].name`),
+          url: httpUrl(crumb.href ?? canonical, siteUrl, `jsonLd.breadcrumbs[${String(index)}].href`).href
+        })),
+        { '@id': ids.breadcrumb }
+      )
+    : undefined
 
   return composeJsonLd(
     website,

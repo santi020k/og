@@ -7,8 +7,8 @@ export interface WorkerRequest {
 }
 
 export type WorkerResponse =
-  | { error: { message: string, stack?: string }, id: number, ok: false } |
-  { id: number, ok: true, output: OgRenderOutput }
+  | { error: { message: string; stack?: string }; id: number; ok: false }
+  | { id: number; ok: true; output: OgRenderOutput }
 
 export interface WorkerRuntimeData {
   exportName: string

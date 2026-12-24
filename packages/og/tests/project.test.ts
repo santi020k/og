@@ -32,11 +32,11 @@ describe('generateProject', () => {
     const root = await project()
     const card = path.join(root, 'out/card.svg')
 
-    await writeFile(path.join(root, 'og.config.mjs'), config('\'First\''))
+    await writeFile(path.join(root, 'og.config.mjs'), config("'First'"))
 
     expect((await generateProject({ cwd: root })).generated).toHaveLength(1)
 
-    await writeFile(path.join(root, 'og.config.mjs'), config('\'Second\''))
+    await writeFile(path.join(root, 'og.config.mjs'), config("'Second'"))
 
     expect((await generateProject({ cwd: root })).generated).toHaveLength(1)
 
@@ -48,16 +48,17 @@ describe('generateProject', () => {
   test('asks for a restart when a module the config imports changes', async () => {
     const root = await project()
 
-    await writeFile(path.join(root, 'copy.mjs'), 'export const title = \'First\'')
+    await writeFile(path.join(root, 'copy.mjs'), "export const title = 'First'")
 
-    await writeFile(path.join(root, 'og.config.mjs'), config('title', 'import { title } from \'./copy.mjs\''))
+    await writeFile(path.join(root, 'og.config.mjs'), config('title', "import { title } from './copy.mjs'"))
 
     await generateProject({ cwd: root })
 
-    await writeFile(path.join(root, 'copy.mjs'), 'export const title = \'Second\'')
+    await writeFile(path.join(root, 'copy.mjs'), "export const title = 'Second'")
 
-    await expect(generateProject({ cwd: root }))
-      .rejects.toThrow(/copy\.mjs changed after .*og\.config\.mjs first loaded it\. Restart/u)
+    await expect(generateProject({ cwd: root })).rejects.toThrow(
+      /copy\.mjs changed after .*og\.config\.mjs first loaded it\. Restart/u
+    )
 
     expect(await readFile(path.join(root, 'out/card.svg'), 'utf8')).toContain('<title>First</title>')
   })

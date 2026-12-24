@@ -28,8 +28,11 @@ const savePage = async (tags: string, route = '/') => {
 
   await mkdir(folder, { recursive: true })
 
-  await writeFile(path.join(folder, 'index.html'), `<html lang="en"><head>${browserTags}${tags}</head>
-    <body><h1>Guide</h1>${schema}</body></html>`)
+  await writeFile(
+    path.join(folder, 'index.html'),
+    `<html lang="en"><head>${browserTags}${tags}</head>
+    <body><h1>Guide</h1>${schema}</body></html>`
+  )
 }
 
 const saveSitemap = async (...routes: string[]) => {
@@ -45,7 +48,10 @@ beforeEach(async () => {
 
   await writeFile(path.join(directory, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n`)
 
-  await writeFile(path.join(directory, 'card.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>')
+  await writeFile(
+    path.join(directory, 'card.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>'
+  )
 
   await saveSitemap(`${siteUrl}/`)
 })
@@ -111,14 +117,28 @@ describe('launch audits', () => {
 
     expect((await audit({ launch: { externalCanonicals: { '/': canonical } } })).passed).toBe(true)
 
-    await savePage(head
-      .replace('property="og:url" content="https://example.com/"', 'property="og:url" content="https://preview.example/"')
-      .replace('name="twitter:url" content="https://example.com/"', 'name="twitter:url" content="/relative"')
-      .replace('name="twitter:image" content="https://example.com/card.svg"', 'name="twitter:image" content="http://localhost/404"')
-      .replace('property="og:image" content="https://example.com/card.svg"', 'property="og:image" content="/card.svg"'))
+    await savePage(
+      head
+        .replace(
+          'property="og:url" content="https://example.com/"',
+          'property="og:url" content="https://preview.example/"'
+        )
+        .replace('name="twitter:url" content="https://example.com/"', 'name="twitter:url" content="/relative"')
+        .replace(
+          'name="twitter:image" content="https://example.com/card.svg"',
+          'name="twitter:image" content="http://localhost/404"'
+        )
+        .replace(
+          'property="og:image" content="https://example.com/card.svg"',
+          'property="og:image" content="/card.svg"'
+        )
+    )
 
     expect((await audit()).issues.map(item => item.code)).toEqual([
-      'og-url-mismatch', 'invalid-twitter-url', 'invalid-og-image', 'invalid-twitter-image'
+      'og-url-mismatch',
+      'invalid-twitter-url',
+      'invalid-og-image',
+      'invalid-twitter-image'
     ])
   })
 
@@ -134,16 +154,18 @@ describe('launch audits', () => {
 
     expect(result.passed).toBe(false)
 
-    expect(result.issues.map(issue => issue.code)).toEqual(expect.arrayContaining([
-      'missing-og-image-alt',
-      'multiple-title',
-      'multiple-canonical',
-      'multiple-description',
-      'multiple-og-title',
-      'invalid-json-ld',
-      'invalid-twitter-card',
-      'googlebot-noindex'
-    ]))
+    expect(result.issues.map(issue => issue.code)).toEqual(
+      expect.arrayContaining([
+        'missing-og-image-alt',
+        'multiple-title',
+        'multiple-canonical',
+        'multiple-description',
+        'multiple-og-title',
+        'invalid-json-ld',
+        'invalid-twitter-card',
+        'googlebot-noindex'
+      ])
+    )
   })
 
   test('retains a structured report for missing or malformed route manifests', async () => {
@@ -153,7 +175,12 @@ describe('launch audits', () => {
 
     expect((await audit({ manifest })).issues.map(item => item.code)).toEqual(['missing-route-manifest'])
 
-    for (const contents of ['{', 'null', '{"generatorVersion":"2","version":2,"routes":{}}', '{"routes":{"/":{"pathname":"/"}}}']) {
+    for (const contents of [
+      '{',
+      'null',
+      '{"generatorVersion":"2","version":2,"routes":{}}',
+      '{"routes":{"/":{"pathname":"/"}}}'
+    ]) {
       await writeFile(manifest, contents)
 
       expect((await audit({ manifest })).issues.map(item => item.code)).toEqual(['invalid-route-manifest'])
@@ -163,10 +190,13 @@ describe('launch audits', () => {
   test('allows cards on noindex pages only by request and still checks their images', async () => {
     const feedback = { ...page, pathname: '/feedback', robots: { index: false } }
 
-    const manifest = createRouteManifest([
-      { ...site.card(page), output: 'card.svg' },
-      { ...site.card(feedback), output: 'feedback.svg' }
-    ], { routeManifest: { publicPath: '/' } })
+    const manifest = createRouteManifest(
+      [
+        { ...site.card(page), output: 'card.svg' },
+        { ...site.card(feedback), output: 'feedback.svg' }
+      ],
+      { routeManifest: { publicPath: '/' } }
+    )
 
     const options = { allowNoindexCards: true, manifest }
 
@@ -186,7 +216,10 @@ describe('launch audits', () => {
 
     expect((await audit(options)).issues).toMatchObject([{ code: 'missing-image-file' }])
 
-    await writeFile(path.join(directory, 'feedback.svg'), '<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"/>')
+    await writeFile(
+      path.join(directory, 'feedback.svg'),
+      '<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"/>'
+    )
 
     expect((await audit(options)).issues).toEqual([])
 
@@ -218,10 +251,15 @@ describe('launch audits', () => {
 
     const options = { siteRules: [rule] }
 
-    await savePage(site.html({
-      ...page,
-      alternates: [{ href: '/es/', language: 'en' }, { href: '/', language: 'es' }]
-    }))
+    await savePage(
+      site.html({
+        ...page,
+        alternates: [
+          { href: '/es/', language: 'en' },
+          { href: '/', language: 'es' }
+        ]
+      })
+    )
 
     expect((await audit(options)).issues.map(item => item.code)).toEqual(Array(3).fill('missing-configured-alternate'))
 
@@ -233,7 +271,9 @@ describe('launch audits', () => {
   })
 
   test('matches decoded copy against the manifest only when requested', async () => {
-    const manifest = createRouteManifest([{ ...site.card(page), output: 'card.svg' }], { routeManifest: { publicPath: '/' } })
+    const manifest = createRouteManifest([{ ...site.card(page), output: 'card.svg' }], {
+      routeManifest: { publicPath: '/' }
+    })
 
     await savePage(`<!-- <title>Ignored</title> -->${head}`)
 
@@ -246,7 +286,8 @@ describe('launch audits', () => {
     expect((await audit({ manifest })).passed).toBe(true)
 
     expect((await audit({ launch, manifest })).issues.map(item => item.code)).toEqual([
-      'route-card-title-mismatch', 'route-card-description-mismatch'
+      'route-card-title-mismatch',
+      'route-card-description-mismatch'
     ])
   })
 
@@ -269,10 +310,13 @@ describe('launch audits', () => {
   test('checks local sitemap index targets and ignores commented-out routes', async () => {
     await savePage(head)
 
-    await writeFile(path.join(directory, 'sitemap.xml'), `<sitemapindex>
+    await writeFile(
+      path.join(directory, 'sitemap.xml'),
+      `<sitemapindex>
       <sitemap><loc>${siteUrl}/sitemap-0.xml</loc></sitemap>
       <!-- <loc>${siteUrl}/</loc> -->
-    </sitemapindex>`)
+    </sitemapindex>`
+    )
 
     expect((await audit()).issues.map(item => item.code)).toEqual(['missing-sitemap-file', 'missing-sitemap-route'])
   })
@@ -330,9 +374,8 @@ describe('launch audits', () => {
   test('accepts an equivalent spelling of a syndicated canonical, but not another destination', async () => {
     await savePage(head.replaceAll(`${siteUrl}/"`, 'https://publisher.example"'))
 
-    const codes = async (external: string) => (
+    const codes = async (external: string) =>
       (await audit({ launch: { externalCanonicals: { '/': external } } })).issues.map(item => item.code)
-    )
 
     expect(await codes('https://publisher.example')).toEqual([])
 

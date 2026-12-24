@@ -3,29 +3,29 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "audit:site": "node ../../packages/og/dist/cli.js audit --config og.audit.config.mjs",
     "build": "pnpm run generate:brand && pnpm run generate:og && astro check && astro build && pnpm run build:functions",
     "build:functions": "wrangler pages functions build functions --outdir .wrangler/functions --project-directory .",
+    "ci:web": "pnpm run validate",
     "clean": "node scripts/clean.mjs",
     "dev": "pnpm run generate:brand && pnpm run generate:og && astro dev",
     "generate:brand": "node scripts/generate-brand.mjs",
     "generate:og": "node ../../packages/og/dist/cli.js generate",
-    "lint": "astro check",
     "preview": "astro preview",
     "test": "vitest run",
     "typecheck": "astro check",
-    "validate": "pnpm run clean && pnpm run test && pnpm run build",
-    "audit:site": "node ../../packages/og/dist/cli.js audit --config og.audit.config.mjs",
-    "ci:web": "pnpm run validate"
+    "validate": "pnpm run clean && pnpm run test && pnpm run build"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
     "@santi020k/lumen-astro": "6.1.0",
     "@santi020k/og": "workspace:*",
     "@santi020k/theme": "^5.0.1",
-    "astro": "^7.5.2"
+    "astro": "^7.5.3"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@santi020k/astro-doctor": "2.0.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },

@@ -2,10 +2,7 @@ import path from 'node:path'
 
 import type { OgFormat, OgRenderer } from './types.js'
 
-export type ImageResponseHeaders =
-  Headers |
-  Record<string, string> |
-  [string, string][]
+export type ImageResponseHeaders = Headers | Record<string, string> | [string, string][]
 
 export interface ImageResponseOptions {
   /** Browser and CDN cache policy. Defaults to one year and immutable. */

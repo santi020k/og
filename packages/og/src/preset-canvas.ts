@@ -9,12 +9,13 @@ export const CONTENT_TOP = 136
 /** Keep exported coordinates short without visible rounding. */
 export const round = (value: number): number => Math.round(value * 100) / 100
 
-export const escapeXml = (value: string): string => value
-  .replaceAll('&', '&amp;')
-  .replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;')
-  .replaceAll('"', '&quot;')
-  .replaceAll('\'', '&#39;')
+export const escapeXml = (value: string): string =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 
 const TITLE_TRACKING = -0.022
 const TITLE_LEADING = 1.08
@@ -63,13 +64,16 @@ export const fitSize = (
   maximumWidth: number,
   widest: (size: number) => number
 ): number => {
-  const fitting = candidates.find(size => widest(size) <= maximumWidth)
+  const fitting = candidates.find(candidate => widest(candidate) <= maximumWidth)
 
   if (fitting !== undefined) return fitting
 
   const smallest = candidates.at(-1) ?? minimum
   // Tracking scales with the size, so width grows in proportion to it.
-  let size = Math.min(smallest, Math.max(minimum, Math.floor(smallest * maximumWidth / Math.max(widest(smallest), 1))))
+  let size = Math.min(
+    smallest,
+    Math.max(minimum, Math.floor((smallest * maximumWidth) / Math.max(widest(smallest), 1)))
+  )
 
   while (size > minimum && widest(size) > maximumWidth) size -= 1
 
@@ -84,7 +88,7 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, missi
   const styles = new Map<string, PresetTextStyle>()
   let usesCode = false
 
-  const styleFor = (options: { code?: boolean, letterSpacing?: number, weight?: number }): PresetTextStyle => {
+  const styleFor = (options: { code?: boolean; letterSpacing?: number; weight?: number }): PresetTextStyle => {
     const { letterSpacing = 0, weight = 500 } = options
     const key = `${options.code ? 'code' : 'text'}:${weight}:${letterSpacing}`
     const cached = styles.get(key)
@@ -117,8 +121,10 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, missi
       const spacing = style.letterSpacing ? ` letter-spacing="${round(style.letterSpacing)}"` : ''
       const family = escapeXml((options.code ? code : font).family)
 
-      return `<text x="${x}" y="${y}"${anchor} ${fill} font-family="${family}" ` +
+      return (
+        `<text x="${x}" y="${y}"${anchor} ${fill} font-family="${family}" ` +
         `font-size="${size}" font-weight="${style.weight}"${spacing}>${escapeXml(value)}</text>`
+      )
     }
 
     const { paths, width } = style.outline(value, size)
@@ -142,12 +148,8 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, missi
 
   const line = (value: string, options: PresetWrapOptions): string => wrap(value, options)[0] ?? ''
 
-  const measure = (
-    value: string,
-    options: { code?: boolean, letterSpacing?: number, size: number, weight?: number }
-  ) => (
+  const measure = (value: string, options: { code?: boolean; letterSpacing?: number; size: number; weight?: number }) =>
     styleFor(options).measure(value, options.size)
-  )
 
   const badge = (x: number, y: number, maximumWidth: number, scale: number): string => {
     const style = { letterSpacing: round(1.1 * scale), size: round(BADGE_SIZE * scale), weight: 650 }
@@ -155,9 +157,11 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, missi
     const label = line(cardCopy.badge, { ...style, maximumWidth: maximumWidth - 62 * scale })
     const width = round(measure(label, style) + 60 * scale)
 
-    return `<rect x="${x}" y="${round(y)}" width="${width}" height="${height}" rx="${round(height / 2)}" fill="${escapeXml(theme.panel)}" stroke="${escapeXml(theme.foreground)}" stroke-opacity="0.16"/>` +
+    return (
+      `<rect x="${x}" y="${round(y)}" width="${width}" height="${height}" rx="${round(height / 2)}" fill="${escapeXml(theme.panel)}" stroke="${escapeXml(theme.foreground)}" stroke-opacity="0.16"/>` +
       `<circle cx="${x + 22 * scale}" cy="${round(y + height / 2)}" r="${round(5 * scale)}" fill="${escapeXml(accent)}"/>` +
       text(label, { ...style, x: x + 38 * scale, y: y + 26 * scale })
+    )
   }
 
   const block = (options: CanvasBlockOptions): CanvasBlock => {
@@ -167,30 +171,34 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, missi
     const descriptionSize = round(DESCRIPTION_SIZE * scale)
     const descriptionLeading = round(DESCRIPTION_LEADING * scale)
 
-    const wrapDescription = (maximumLines: number) => maximumLines < 1 ?
-      [] :
-      wrap(cardCopy.description ?? '', {
-        balance: true,
-        maximumLines,
-        maximumWidth: Math.min(width, 840 * scale),
-        size: descriptionSize
-      })
+    const wrapDescription = (maximumLines: number) =>
+      maximumLines < 1
+        ? []
+        : wrap(cardCopy.description ?? '', {
+            balance: true,
+            maximumLines,
+            maximumWidth: Math.min(width, 840 * scale),
+            size: descriptionSize
+          })
 
-    const wrapTitle = (size: number, maximumLines: number) => wrap(cardCopy.title, {
-      balance: true,
-      letterSpacing: size * tracking,
-      maximumLines,
-      maximumWidth: width,
-      size,
-      weight: 750
-    })
+    const wrapTitle = (titleSize: number, maximumLines: number) =>
+      wrap(cardCopy.title, {
+        balance: true,
+        letterSpacing: titleSize * tracking,
+        maximumLines,
+        maximumWidth: width,
+        size: titleSize,
+        weight: 750
+      })
 
     const badgeHeight = cardCopy.badge ? round(BADGE_HEIGHT * scale) + 26 * scale : 0
     let descriptionLines = wrapDescription(maximumDescriptionLines)
     let size = 0
     let titleLines: string[] = []
 
-    const copyHeight = () => badgeHeight + titleLines.length * size * leading +
+    const copyHeight = () =>
+      badgeHeight +
+      titleLines.length * size * leading +
       (descriptionLines.length ? 24 * scale + descriptionLines.length * descriptionLeading : 0)
 
     for (const candidate of options.sizes ?? [68, 60, 54, 48]) {
@@ -222,24 +230,28 @@ export const createCanvas = ({ accent, code, copy: cardCopy, font, format, missi
     }
 
     for (const [index, value] of titleLines.entries()) {
-      parts.push(text(value, {
-        letterSpacing: size * tracking,
-        size,
-        weight: 750,
-        x,
-        y: y + size * 0.86 + index * size * leading
-      }))
+      parts.push(
+        text(value, {
+          letterSpacing: size * tracking,
+          size,
+          weight: 750,
+          x,
+          y: y + size * 0.86 + index * size * leading
+        })
+      )
     }
 
     y += titleLines.length * size * leading + 24 * scale
 
     for (const [index, value] of descriptionLines.entries()) {
-      parts.push(text(value, {
-        color: theme.muted,
-        size: descriptionSize,
-        x,
-        y: y + 25 * scale + index * descriptionLeading
-      }))
+      parts.push(
+        text(value, {
+          color: theme.muted,
+          size: descriptionSize,
+          x,
+          y: y + 25 * scale + index * descriptionLeading
+        })
+      )
     }
 
     return { height, svg: parts.join('') }

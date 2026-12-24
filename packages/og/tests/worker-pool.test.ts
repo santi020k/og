@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it as test } from 'vitest'
 
 import satoriWorkerFactory from '../src/renderers/satori-worker-factory.js'
 import type { OgRenderContext, OgWorkerRenderer } from '../src/types.js'
@@ -65,13 +65,13 @@ afterEach(async () => {
 })
 
 describe('OgWorkerPool worker exits', () => {
-  it('rejects the job when the renderer exits the worker with code 0', async () => {
+  test('rejects the job when the renderer exits the worker with code 0', async () => {
     const module = await writeModule('exit.mjs', 'export default () => { process.exit(0) }\n')
     const pool = createPool({ exportName: 'default', module })
 
     await expect(settled(pool.render({}, context()))).rejects.toThrow(
       'OG renderer worker exited unexpectedly with code 0. ' +
-      'The renderer or a library it uses may have called process.exit().'
+        'The renderer or a library it uses may have called process.exit().'
     )
 
     // The only worker is gone, so later jobs must fail instead of waiting for it.
@@ -80,13 +80,16 @@ describe('OgWorkerPool worker exits', () => {
     )
   })
 
-  it('rejects later jobs when an idle worker exits', async () => {
-    const module = await writeModule('late-exit.mjs', `export default data => {
+  test('rejects later jobs when an idle worker exits', async () => {
+    const module = await writeModule(
+      'late-exit.mjs',
+      `export default data => {
   if (data.exit) setTimeout(() => process.exit(0), 0)
 
   return '<svg/>'
 }
-`)
+`
+    )
 
     const pool = createPool({ exportName: 'default', module })
 
@@ -97,13 +100,29 @@ describe('OgWorkerPool worker exits', () => {
     await expect(settled(pool.render({}, context()))).rejects.toThrow(/exited unexpectedly with code 0/)
   })
 
-  it('reports a renderer crash and stops accepting jobs', async () => {
-    const module = await writeModule('crash.mjs', `export default data => {
+  test('turns a non-Error worker crash into an error for the active and queued jobs', async () => {
+    const module = await writeModule(
+      'crash-value.mjs',
+      "export default () => { setImmediate(() => { throw 'renderer crashed' }); return new Promise(() => {}) }\n"
+    )
+    const pool = createPool({ exportName: 'default', module })
+
+    await Promise.all([
+      expect(settled(pool.render({}, context()))).rejects.toThrow('renderer crashed'),
+      expect(settled(pool.render({}, context()))).rejects.toThrow(/worker failed: renderer crashed/)
+    ])
+  })
+
+  test('reports a renderer crash and stops accepting jobs', async () => {
+    const module = await writeModule(
+      'crash.mjs',
+      `export default data => {
   setTimeout(() => { throw new Error('late failure') }, 0)
 
   return new Promise(() => {})
 }
-`)
+`
+    )
 
     const pool = createPool({ exportName: 'default', module }, 2)
 
@@ -121,20 +140,20 @@ describe('OgWorkerPool worker exits', () => {
 })
 
 describe('OgWorkerPool job handoff', () => {
-  it('rejects card data that cannot be cloned and keeps the worker available', async () => {
+  test('rejects card data that cannot be cloned and keeps the worker available', async () => {
     const module = await writeModule('echo.mjs', echoRenderer)
     const pool = createPool({ exportName: 'default', module })
 
     await expect(settled(pool.render({ title: 'x', url: new URL('https://example.com') }, context()))).rejects.toThrow(
       'Unable to send card data to the OG renderer worker: Cannot clone object of unsupported type. ' +
-      'Worker renderers receive a structured clone of card data, ' +
-      'so use plain values instead of functions, URL objects or other values that cannot be cloned.'
+        'Worker renderers receive a structured clone of card data, ' +
+        'so use plain values instead of functions, URL objects or other values that cannot be cloned.'
     )
 
     await expect(settled(pool.render({ title: 'Next' }, context()))).resolves.toBe('<svg>Next</svg>')
   })
 
-  it('rejects a queued job whose data cannot be cloned without stalling the queue', async () => {
+  test('rejects a queued job whose data cannot be cloned without stalling the queue', async () => {
     const module = await writeModule('echo.mjs', echoRenderer)
     const pool = createPool({ exportName: 'default', module })
 
@@ -148,11 +167,14 @@ describe('OgWorkerPool job handoff', () => {
     ])
   })
 
-  it('rejects active and queued jobs on close and refuses jobs afterwards', async () => {
-    const module = await writeModule('slow.mjs', `export default () => new Promise(resolve => {
+  test('rejects active and queued jobs on close and refuses jobs afterwards', async () => {
+    const module = await writeModule(
+      'slow.mjs',
+      `export default () => new Promise(resolve => {
   setTimeout(() => resolve('<svg/>'), 10_000)
 })
-`)
+`
+    )
 
     const pool = createPool({ exportName: 'default', module })
     const cancelled = 'The OG renderer worker pool closed before the card finished rendering.'
@@ -181,18 +203,18 @@ describe('worker runtime renderer factories', () => {
 export const helper = 1
 `
 
-  it('names the module when it has no default export for the factory', async () => {
+  test('names the module when it has no default export for the factory', async () => {
     const factoryModule = await writeModule('factory.mjs', factorySource)
     const module = await writeModule('options.mjs', optionsSource)
     const pool = createPool({ exportName: 'default', factoryModule, module })
 
     await expect(settled(pool.render({}, context()))).rejects.toThrow(
       `Worker renderer module ${module} has no default export. Its exports are: helper, options. ` +
-      'Export the renderer options as default, or set exportName to the export that holds them.'
+        'Export the renderer options as default, or set exportName to the export that holds them.'
     )
   })
 
-  it('names the export when exportName does not exist', async () => {
+  test('names the export when exportName does not exist', async () => {
     const factoryModule = await writeModule('factory.mjs', factorySource)
     const module = await writeModule('options.mjs', optionsSource)
     const pool = createPool({ exportName: 'settings', factoryModule, module })
@@ -202,7 +224,7 @@ export const helper = 1
     )
   })
 
-  it('loads the options from the configured export', async () => {
+  test('loads the options from the configured export', async () => {
     const factoryModule = await writeModule('factory.mjs', factorySource)
     const module = await writeModule('options.mjs', optionsSource)
     const pool = createPool({ exportName: 'options', factoryModule, module })
@@ -210,11 +232,14 @@ export const helper = 1
     await expect(settled(pool.render({}, context()))).resolves.toBe('<svg/>')
   })
 
-  it('adds the module and export to factory errors', async () => {
-    const factoryModule = await writeModule('factory.mjs', `export default () => {
+  test('adds the module and export to factory errors', async () => {
+    const factoryModule = await writeModule(
+      'factory.mjs',
+      `export default () => {
   throw new TypeError('Options need a template.')
 }
-`)
+`
+    )
 
     const module = await writeModule('options.mjs', 'export default {}\n')
     const pool = createPool({ exportName: 'default', factoryModule, module })
@@ -224,7 +249,7 @@ export const helper = 1
     )
   })
 
-  it('still names the module when a plain renderer export is missing', async () => {
+  test('still names the module when a plain renderer export is missing', async () => {
     const module = await writeModule('renderer.mjs', 'export const render = () => "<svg/>"\n')
     const pool = createPool({ exportName: 'default', module })
 
@@ -235,7 +260,7 @@ export const helper = 1
 })
 
 describe('Satori worker factory', () => {
-  it.each([
+  test.each([
     ['undefined', undefined],
     ['a renderer function', () => '<svg/>'],
     ['options without a template', { satori: { fonts: [] } }],
@@ -246,7 +271,7 @@ describe('Satori worker factory', () => {
     )
   })
 
-  it('creates a renderer from valid options', () => {
+  test('creates a renderer from valid options', () => {
     const renderer = satoriWorkerFactory({
       satori: { fonts: [] },
       template: () => ({ props: {}, type: 'div' })

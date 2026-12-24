@@ -1,6 +1,12 @@
 import { mapConcurrent } from './concurrency.js'
 import { blocksIndexing } from './html.js'
-import { fetchWithRedirects, type InspectFetchOptions, normalizeInputUrl, readLimited, resolveUrl } from './inspect-fetch.js'
+import {
+  fetchWithRedirects,
+  type InspectFetchOptions,
+  normalizeInputUrl,
+  readLimited,
+  resolveUrl
+} from './inspect-fetch.js'
 import { inspectUrl } from './inspect-page.js'
 import {
   check,
@@ -50,8 +56,8 @@ const sitemapPages = async (
   options: InspectFetchOptions,
   limit: number,
   timeout: number
-): Promise<{ pages: string[], sitemaps: string[] }> => {
-  const read = async (url: URL, accept: string): Promise<{ text: string, url: URL } | undefined> => {
+): Promise<{ pages: string[]; sitemaps: string[] }> => {
+  const read = async (url: URL, accept: string): Promise<{ text: string; url: URL } | undefined> => {
     try {
       const { response, url: final } = await fetchWithRedirects(url, options, AbortSignal.timeout(timeout), accept)
 
@@ -66,8 +72,9 @@ const sitemapPages = async (
   const fallback = ['/sitemap-index.xml', '/sitemap.xml'].map(file => new URL(file, site).href)
   const robots = await read(new URL('/robots.txt', site), 'text/plain')
 
-  const listed = [...(robots?.text ?? '').matchAll(/^\s*sitemap\s*:\s*(\S+)/gimu)]
-    .flatMap(([, value]) => URL.parse(value ?? '', site.href)?.href ?? [])
+  const listed = [...(robots?.text ?? '').matchAll(/^\s*sitemap\s*:\s*(\S+)/gimu)].flatMap(
+    ([, value]) => URL.parse(value ?? '', site.href)?.href ?? []
+  )
 
   // A robots file can list a sitemap that no longer exists, so the usual names come last.
   const pending = [...listed, ...fallback]
@@ -104,14 +111,14 @@ const sitemapPages = async (
     }
 
     // The first readable sitemap or index is the site's own; the fallbacks would only repeat it.
-    if (!index) pending.splice(0, pending.length, ...pending.filter(item => !fallback.includes(item)))
-    else for (const item of fallback) seen.add(item)
+    if (index) for (const item of fallback) seen.add(item)
+    else pending.splice(0, pending.length, ...pending.filter(item => !fallback.includes(item)))
   }
 
   return { pages: [...pages], sitemaps }
 }
 
-const shorten = (text: string): string => text.length > 80 ? `${text.slice(0, 77)}...` : text
+const shorten = (text: string): string => (text.length > 80 ? `${text.slice(0, 77)}...` : text)
 
 /** Find values that several indexable pages share, where each page needs its own. */
 const repeatedValues = (pages: readonly UrlInspection[]): InspectionCheck[] => {
@@ -130,7 +137,7 @@ const repeatedValues = (pages: readonly UrlInspection[]): InspectionCheck[] => {
     for (const page of pages) {
       const key = value(page)?.trim()
 
-      if (key) groups.set(key, [...groups.get(key) ?? [], page.finalUrl])
+      if (key) groups.set(key, [...(groups.get(key) ?? []), page.finalUrl])
     }
 
     const repeated = [...groups.entries()].filter(([, urls]) => urls.length > 1)
@@ -138,12 +145,14 @@ const repeatedValues = (pages: readonly UrlInspection[]): InspectionCheck[] => {
     if (repeated.length === 0) return [check('pass', `unique-${code}`, label, `Every page has its own ${label}.`)]
 
     // Sharing one card is common, while a shared title or canonical hides pages from search.
-    return repeated.map(([text, urls]) => check(
-      code === 'og-image' ? 'warning' : 'error',
-      `duplicate-${code}`,
-      label,
-      `${urls.length} pages share "${shorten(text)}": ${urls.join(', ')}`
-    ))
+    return repeated.map(([text, urls]) =>
+      check(
+        code === 'og-image' ? 'warning' : 'error',
+        `duplicate-${code}`,
+        label,
+        `${urls.length} pages share "${shorten(text)}": ${urls.join(', ')}`
+      )
+    )
   })
 }
 
@@ -163,7 +172,10 @@ export const inspectSite = async (
 
   if (!first) throw new Error('Inspect at least one URL.')
 
-  for (const [name, value] of [['page limit', limit], ['concurrency', concurrency]] as const) {
+  for (const [name, value] of [
+    ['page limit', limit],
+    ['concurrency', concurrency]
+  ] as const) {
     if (!Number.isSafeInteger(value) || value < 1) throw new Error(`The ${name} must be a positive integer.`)
   }
 
@@ -173,9 +185,10 @@ export const inspectSite = async (
     maxRedirects: options.maxRedirects ?? 5
   }
 
-  const discovered = options.sitemap ?? inputs.length === 1 ?
-    await sitemapPages(first, fetchOptions, limit, options.timeoutMilliseconds ?? 10_000) :
-    { pages: [], sitemaps: [] }
+  const discovered =
+    (options.sitemap ?? inputs.length === 1)
+      ? await sitemapPages(first, fetchOptions, limit, options.timeoutMilliseconds ?? 10_000)
+      : { pages: [], sitemaps: [] }
 
   const urls = [...new Set([...inputs.map(url => url.href), ...discovered.pages])].slice(0, limit)
   const failures: SiteInspectionFailure[] = []
@@ -185,19 +198,17 @@ export const inspectSite = async (
       return await inspectUrl(url, options)
     } catch (error) {
       failures.push({ error: error instanceof Error ? error.message : String(error), url })
-
-      return undefined
     }
   })
 
   // A redirect can lead two listed URLs to one page, so compare each final page once.
-  const pages = [...new Map(results.flatMap(page => page ? [[page.finalUrl, page] as const] : [])).values()]
+  const pages = [...new Map(results.flatMap(page => (page ? [[page.finalUrl, page] as const] : []))).values()]
   const checks = repeatedValues(pages.filter(page => !blocksIndexing(page.metadata.robots ?? '')))
   const summary = { error: failures.length, pass: 0, warning: 0 }
 
   for (const item of [...checks, ...pages.flatMap(page => page.checks)]) summary[item.status] += 1
 
-  const scores = [...pages.map(page => page.score), ...checks.length ? [scoreInspectionChecks(checks)] : []]
+  const scores = [...pages.map(page => page.score), ...(checks.length ? [scoreInspectionChecks(checks)] : [])]
 
   return {
     checks,

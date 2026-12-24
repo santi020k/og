@@ -20,14 +20,12 @@ export interface MigrationReport {
 const localImportPattern = /(?:\bimport\s*(?:[^'"()]*?\sfrom\s*)?|\brequire\s*\()\s*['"](\.[^'"]+)['"]/gu
 
 const countOutputs = <T>(card: OgCard<T>): number => {
-  const formats = new Set([
-    path.extname(card.output).slice(1).toLowerCase(),
-    ...(card.formats ?? [])
-  ])
+  const formats = new Set([path.extname(card.output).slice(1).toLowerCase(), ...(card.formats ?? [])])
 
-  return [...formats].reduce((count, format) => (
-    count + 1 + (card.formatAliases?.[format as OgFormat]?.length ?? 0)
-  ), card.aliases?.length ?? 0)
+  return [...formats].reduce(
+    (count, format) => count + 1 + (card.formatAliases?.[format as OgFormat]?.length ?? 0),
+    card.aliases?.length ?? 0
+  )
 }
 
 export const createMigrationReport = async <T>(parameters: {
@@ -35,11 +33,10 @@ export const createMigrationReport = async <T>(parameters: {
   configContents?: string
   configPath: string
 }): Promise<MigrationReport> => {
-  const contents = parameters.configContents ?? await readFile(parameters.configPath, 'utf8')
+  const contents = parameters.configContents ?? (await readFile(parameters.configPath, 'utf8'))
 
-  const cards = typeof parameters.config.cards === 'function' ?
-    await parameters.config.cards() :
-    parameters.config.cards
+  const cards =
+    typeof parameters.config.cards === 'function' ? await parameters.config.cards() : parameters.config.cards
 
   const cacheKey = typeof parameters.config.cache === 'object' ? parameters.config.cache.key : undefined
 

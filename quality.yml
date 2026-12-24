@@ -1,38 +1,184 @@
 # yaml-language-server: $schema=https://quality.santi020k.com/quality.schema.json
+# tilde: ignore actionlint
 # quality.yml — one code-quality workflow for this repository
-# Tools are auto-detected; entries below make the selected policy explicit.
-# A canonical repository script replaces analyzer checks when one is detected,
-# while the analyzers remain available to `quality format` and `quality fix`.
 version: 1
+stack:
+  required: [quality, pawl, commitprompt, tilde, og, lumen, astro-doctor]
 output: pretty
 baseline: .quality-baseline.json
 tools:
-  cspell:
+  actionlint:
+    enabled: true
+    required: true
+  # The website build runs `astro check` before `astro build`, inside repository-check.
+  astro-check:
     enabled: true
     check: false
     required: true
   eslint:
+    enabled: false
+  prettier:
+    enabled: false
+  # Runs `santi-og check --json` in apps/web, which needs the package build in packages/og/dist.
+  santi-og:
     enabled: true
-    check: false
+    required: true
+  tilde:
+    enabled: true
     required: true
 tasks:
-  repository-check:
-    name: Repository check (validate)
+  # The website and the package tests import the package's built files, which Pawl resolves.
+  # Turbo restores an unchanged build from its cache.
+  package-build:
+    name: Package build
     command: pnpm
-    args:
-    - run
-    - validate
+    args: [exec, turbo, run, build, --filter=@santi020k/og]
     required: true
     parser: generic
+  pawl:
+    name: Shared JavaScript and documentation policy
+    command: pnpm
+    args: [--silent, exec, pawl, check, --ci, --format, json]
+    depends_on: [package-build]
+    required: true
+    parser: pawl-json
+  astro-doctor:
+    name: Astro Doctor
+    command: pnpm
+    args: [--silent, exec, astro-doctor, --require-files, --format, github, --no-telemetry, --fail-on, warning]
+    working_directory: apps/web
+    required: true
+    extensions: [astro]
+    config_files:
+      - package.json
+      - astro.config.mjs
+      - doctor.config.jsonc
+      - pnpm-lock.yaml
+    parser: github-annotations
+  repository-check:
+    name: Package and website validation
+    command: pnpm
+    args: [exec, turbo, run, validate]
+    required: true
+    parser: generic
+  # Audits the website that repository-check built, with the CLI it built.
+  og-audit:
+    name: Social image and metadata audit
+    command: pnpm
+    args: [--silent, exec, santi-og, audit, --config, og.audit.config.mjs, --json, --compact]
+    working_directory: apps/web
+    depends_on: [repository-check]
+    required: true
+    parser: santi-og-json
 hooks:
+  pre-commit:
+    steps:
+      - name: Check changed files with Pawl
+        command: pnpm
+        args: [--silent, exec, pawl, check, --changed, --ci, --format, json]
+        parser: pawl-json
   commit-msg:
     steps:
+      # Reads .commitlintrc.json, the rules Commitprompt also follows, without starting Node.js.
       - name: Validate commit message
-        command: pnpm
-        args: [exec, commitprompt, validate, --input]
+        command: quality
+        args: [commit, check]
         pass_hook_args: true
+  pre-pull:
+    steps:
+      - name: Check local changes for whitespace errors
+        command: git
+        args: [diff, --check, HEAD, --]
   pre-push:
     steps:
-      - name: Run repository validation
+      - name: Check the tool stack
+        command: quality
+        args: [stack, check]
+      - name: Verify the frozen lockfile
         command: pnpm
-        args: [run, validate]
+        args: [install, --lockfile-only, --frozen-lockfile, --ignore-scripts]
+      - name: Verify the generator version
+        command: quality
+        args: [release, sync, --check]
+      - name: Test the impact policy
+        command: node
+        args: [--test, packages/og/tests/quality-impact.node-test.mjs]
+      - name: Run the repository analyzers
+        command: quality
+        args: [check, --exclude, "repository-check,og-audit,santi-og", --require-checks]
+      - name: Audit dependencies and validate the package and website
+        command: pnpm
+        args: [run, ci:check, --full]
+      - name: Check the generated cards and audit the built website
+        command: quality
+        args: [check, --only, "santi-og,og-audit", --require-checks]
+      - name: Test the packed package in Astro, Next.js and Node
+        command: pnpm
+        args: [run, test:consumers]
+# .github/workflows/release.yml prepares the release pull request from change files in .changeset and,
+# after CI passes on the merged commit, publishes the version to npm, tags it and creates the release.
+release:
+  repository: santi020k/og
+  # Started on the release branch, whose pull request GitHub would otherwise hold for approval.
+  checks: [ci.yml, pr-title.yml]
+  workspace:
+    tag: v{version}
+  packages:
+    "@santi020k/og":
+      sync:
+        # Part of every card's cache key, so cards regenerate once after an upgrade.
+        - file: packages/og/src/version.ts
+          pattern: "^export const GENERATOR_VERSION = '{version}'$"
+  after_version:
+    - command: pnpm
+      args: [install, --lockfile-only]
+    # The website's committed card manifest records the generator version.
+    - command: pnpm
+      args: [exec, turbo, run, build, --filter=@santi020k/og]
+    - command: pnpm
+      args: [--filter, "@santi020k/og-web", run, "generate:og"]
+  # npm publish runs the package's prepack script, which builds and validates it again.
+  before_publish:
+    - command: pnpm
+      args: [exec, turbo, run, build, --filter=@santi020k/og]
+# .github/workflows/deploy-web.yml deploys the website after CI passes on main, when it changed since
+# its last recorded deployment. Quality builds it with Turbo, deploys it and checks the live site.
+deploy:
+  # The website build reads none of these. Turbo lists the workflows, the spelling policy and the
+  # impact policy so that CI task caches follow them.
+  ignore:
+    - .github/workflows/**
+    - tilde.toml
+    - quality-impact.json
+    - "**/*.test.ts"
+    - "**/*.test.mjs"
+    - "**/*.node-test.mjs"
+    - apps/web/doctor.config.jsonc
+    - packages/og/*.md
+    - packages/og/docs
+    - packages/og/examples
+    - packages/og/scripts
+    - packages/og/tests
+  targets:
+    web:
+      package: "@santi020k/og-web"
+      steps:
+        # Written at deploy time, so a build that Turbo restored cannot serve an older revision.
+        - name: Write the deployed revision
+          command: sh
+          args: [-c, 'printf ''{"revision":"%s"}\n'' "$QUALITY_DEPLOY_REVISION" > apps/web/dist/release.json']
+        - name: Deploy to Cloudflare Pages
+          command: sh
+          args:
+            - -c
+            - >-
+              pnpm exec wrangler pages deploy dist --cwd=apps/web
+              --project-name="${CLOUDFLARE_PAGES_PROJECT_NAME:-santi020k-og}"
+              --branch="${GITHUB_REF_NAME:-main}"
+              --commit-hash="$QUALITY_DEPLOY_REVISION" --commit-dirty=true
+      check:
+        urls:
+          - https://og.santi020k.com/
+          - https://og.santi020k.com/docs/
+          - https://og.santi020k.com/checker/
+        revision_url: https://og.santi020k.com/release.json

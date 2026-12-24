@@ -18,12 +18,10 @@ export interface ContentEntry {
   slug: string
 }
 
-export interface ContentCardOptions<T extends PresetCardData = PresetCardData> extends Pick<PathCardOptions, 'encoding' | 'extension'> {
+export interface ContentCardOptions<T extends PresetCardData = PresetCardData>
+  extends Pick<PathCardOptions, 'encoding' | 'extension'> {
   archives?: readonly ContentArchive<T>[]
-  aggregate?: (
-    entries: readonly ContentEntry[],
-    cards: readonly OgCard<T>[]
-  ) => Awaitable<readonly OgCard<T>[]>
+  aggregate?: (entries: readonly ContentEntry[], cards: readonly OgCard<T>[]) => Awaitable<readonly OgCard<T>[]>
   /** Pass all parsed entries (default) or only entries that produced a card. */
   aggregateScope?: 'all' | 'selected'
   basePath?: string
@@ -140,14 +138,19 @@ const isRemoteImage = (value: unknown): value is Exclude<PresetImage, string> =>
 
   const candidate = value as Readonly<Record<string, unknown>>
 
-  return typeof candidate.url === 'string' && typeof candidate.sha256 === 'string' &&
-    typeof candidate.type === 'string' && remoteImageTypes.has(candidate.type as PresetRemoteImageType)
+  return (
+    typeof candidate.url === 'string' &&
+    typeof candidate.sha256 === 'string' &&
+    typeof candidate.type === 'string' &&
+    remoteImageTypes.has(candidate.type as PresetRemoteImageType)
+  )
 }
 
-const isMissingFile = (error: unknown): boolean => (
-  typeof error === 'object' && error !== null && 'code' in error &&
+const isMissingFile = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
   (error.code === 'ENOENT' || error.code === 'ENOTDIR')
-)
 
 const isFile = async (file: string): Promise<boolean> => {
   try {
@@ -170,9 +173,8 @@ const optionalInside = (base: string, requested: string): string | undefined => 
 
 const posixRelative = (root: string, file: string): string => path.relative(root, file).split(path.sep).join('/')
 
-const displayPath = (root: string, file: string): string => (
+const displayPath = (root: string, file: string): string =>
   optionalInside(root, file) === undefined ? file : posixRelative(root, file)
-)
 
 /** Without this check, a typo in `directory` reads no content, and `clean` then removes every content card. */
 const assertDirectory = async (directory: string, requested: string, root: string): Promise<void> => {
@@ -181,7 +183,7 @@ const assertDirectory = async (directory: string, requested: string, root: strin
 
     throw new Error(
       `Content directory not found: ${directory}. The directory option "${requested}" resolves from ${root}. ` +
-      'Fix the path, or create the folder if there is no content yet.',
+        'Fix the path, or create the folder if there is no content yet.',
       { cause: error }
     )
   })
@@ -218,7 +220,7 @@ const parseFrontmatterYaml = (source: string, filePath: string): unknown => {
 const parseFrontmatter = (
   contents: string,
   filePath: string
-): { body: string, frontmatter: Readonly<Record<string, unknown>> } => {
+): { body: string; frontmatter: Readonly<Record<string, unknown>> } => {
   const text = contents.startsWith('\uFEFF') ? contents.slice(1) : contents
   const match = frontmatterPattern.exec(text)
 
@@ -226,9 +228,8 @@ const parseFrontmatter = (
 
   const parsed = parseFrontmatterYaml(match[1] ?? '', filePath)
 
-  const frontmatter = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ?
-    parsed as Record<string, unknown> :
-    {}
+  const frontmatter =
+    typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
 
   return { body: text.slice(match[0].length), frontmatter }
 }
@@ -245,13 +246,16 @@ const contentSlug = (filePath: string, directory: string): string => {
 }
 
 /** Read a nested frontmatter value with a dot-separated path. */
-export const getFrontmatterValue = (entry: ContentEntry, field: string): unknown => (
-  field.split('.').reduce<unknown>((value, segment) => (
-    typeof value === 'object' && value !== null && !Array.isArray(value) ?
-      (value as Readonly<Record<string, unknown>>)[segment] :
-      undefined
-  ), entry.frontmatter)
-)
+export const getFrontmatterValue = (entry: ContentEntry, field: string): unknown =>
+  field
+    .split('.')
+    .reduce<unknown>(
+      (value, segment) =>
+        typeof value === 'object' && value !== null && !Array.isArray(value)
+          ? (value as Readonly<Record<string, unknown>>)[segment]
+          : undefined,
+      entry.frontmatter
+    )
 
 interface AssetLocations {
   publicDirectory: string
@@ -265,11 +269,7 @@ const assetLocations = (options: ContentAssetOptions): AssetLocations => {
 }
 
 /** Where a local asset can be, in order. The first location is what the value means by convention. */
-const assetCandidates = (
-  filePath: string,
-  value: string,
-  locations: AssetLocations
-): [string, ...string[]] => {
+const assetCandidates = (filePath: string, value: string, locations: AssetLocations): [string, ...string[]] => {
   const label = `Content asset ${value} in ${filePath}`
 
   if (value.startsWith('/')) {
@@ -302,7 +302,7 @@ export const resolveContentAsset = async (
 ): Promise<string | undefined> => {
   if (typeof value !== 'string' || value.length === 0 || remoteAssetPattern.test(value)) return undefined
 
-  return firstFile(assetCandidates(entry.filePath, value, assetLocations(options)))
+  return await firstFile(assetCandidates(entry.filePath, value, assetLocations(options)))
 }
 
 interface CoverOptions extends AssetLocations {
@@ -345,7 +345,7 @@ const resolveCoverImage = async (
   const rooted = options.resolve || path.isAbsolute(value) ? undefined : optionalInside(options.root, value)
 
   // A path that already names a file under the root keeps its meaning, and the card its cache key.
-  if (rooted !== undefined && await isFile(rooted)) return value
+  if (rooted !== undefined && (await isFile(rooted))) return value
 
   const candidates = assetCandidates(entry.filePath, value, options)
   const file = await firstFile(candidates)
@@ -356,7 +356,8 @@ const resolveCoverImage = async (
   options.warn({
     field,
     filePath: entry.filePath,
-    message: `${displayPath(options.root, entry.filePath)}: the ${field} cover ${value} is not at ` +
+    message:
+      `${displayPath(options.root, entry.filePath)}: the ${field} cover ${value} is not at ` +
       `${posixRelative(options.root, candidates[0])}, so the card has no image.`,
     type: 'missing-cover',
     value
@@ -419,76 +420,80 @@ const pageContexts = (
 }
 
 /** Build declarative pagination cards from the entries accepted by collectContentCards. */
-export const paginateArchive = <T extends PresetCardData>(
-  options: PaginateArchiveOptions<T>
-): ContentArchive<T> => async context => Promise.all(
-  pageContexts(context.entries, options.basePath, options.pageSize, options.includeFirst ?? true)
-    .map(async pageContext => {
-      const data = await options.data(pageContext)
+export const paginateArchive =
+  <T extends PresetCardData>(options: PaginateArchiveOptions<T>): ContentArchive<T> =>
+  async context =>
+    Promise.all(
+      pageContexts(context.entries, options.basePath, options.pageSize, options.includeFirst ?? true).map(
+        async pageContext => {
+          const data = await options.data(pageContext)
 
-      return {
-        data,
-        output: options.output?.(pageContext, data) ??
-          pathnameOutput(pageContext.pathname, { encoding: options.encoding ?? 'legacy' }),
-        route: { pathname: pageContext.pathname },
-        sources: pageContext.entries.map(entry => entry.filePath)
-      }
-    })
-)
+          return {
+            data,
+            output:
+              options.output?.(pageContext, data) ??
+              pathnameOutput(pageContext.pathname, { encoding: options.encoding ?? 'legacy' }),
+            route: { pathname: pageContext.pathname },
+            sources: pageContext.entries.map(entry => entry.filePath)
+          }
+        }
+      )
+    )
 
 const defaultGroupSlug = (value: string): string => encodeURIComponent(value.toLowerCase().trim())
 
 /** Build grouped and optionally paginated archive cards from a nested frontmatter field. */
-export const groupArchive = <T extends PresetCardData>(
-  options: GroupArchiveOptions<T>
-): ContentArchive<T> => async context => {
-  // Keyed by slug, because the slug names the output. The first spelling names the group.
-  const groups = new Map<string, { entries: ContentEntry[], group: string }>()
+export const groupArchive =
+  <T extends PresetCardData>(options: GroupArchiveOptions<T>): ContentArchive<T> =>
+  async context => {
+    // Keyed by slug, because the slug names the output. The first spelling names the group.
+    const groups = new Map<string, { entries: ContentEntry[]; group: string }>()
 
-  for (const entry of context.entries) {
-    const value = getFrontmatterValue(entry, options.field)
-    const values = Array.isArray(value) ? value : [value]
+    for (const entry of context.entries) {
+      const value = getFrontmatterValue(entry, options.field)
+      const values = Array.isArray(value) ? value : [value]
 
-    for (const group of values) {
-      if (typeof group !== 'string' || group.trim().length === 0) continue
+      for (const group of values) {
+        if (typeof group !== 'string' || group.trim().length === 0) continue
 
-      const groupSlug = options.slug?.(group) ?? defaultGroupSlug(group)
-      const existing = groups.get(groupSlug)
+        const groupSlug = options.slug?.(group) ?? defaultGroupSlug(group)
+        const existing = groups.get(groupSlug)
 
-      if (!existing) groups.set(groupSlug, { entries: [entry], group })
-      // Entries arrive in order, so a repeated value in the same entry always follows it directly.
-      else if (existing.entries.at(-1) !== entry) existing.entries.push(entry)
+        if (!existing) groups.set(groupSlug, { entries: [entry], group })
+        // Entries arrive in order, so a repeated value in the same entry always follows it directly.
+        else if (existing.entries.at(-1) !== entry) existing.entries.push(entry)
+      }
     }
-  }
 
-  const cards: OgCard<T>[] = []
+    const cards: OgCard<T>[] = []
 
-  for (const [groupSlug, { entries, group }] of groups) {
-    const basePath = `${normalizedBasePath(options.basePath)}${groupSlug}/`
+    for (const [groupSlug, { entries, group }] of groups) {
+      const basePath = `${normalizedBasePath(options.basePath)}${groupSlug}/`
 
-    const contexts = pageContexts(
-      entries,
-      basePath,
-      options.pageSize ?? Number.MAX_SAFE_INTEGER,
-      options.includeFirst ?? true
-    )
+      const contexts = pageContexts(
+        entries,
+        basePath,
+        options.pageSize ?? Number.MAX_SAFE_INTEGER,
+        options.includeFirst ?? true
+      )
 
-    for (const pageContext of contexts) {
-      const groupContext = { ...pageContext, group, groupSlug }
-      const data = await options.data(groupContext)
+      for (const pageContext of contexts) {
+        const groupContext = { ...pageContext, group, groupSlug }
+        const data = await options.data(groupContext)
 
-      cards.push({
-        data,
-        output: options.output?.(groupContext, data) ??
-          pathnameOutput(groupContext.pathname, { encoding: options.encoding ?? 'legacy' }),
-        route: { pathname: groupContext.pathname },
-        sources: pageContext.entries.map(entry => entry.filePath)
-      })
+        cards.push({
+          data,
+          output:
+            options.output?.(groupContext, data) ??
+            pathnameOutput(groupContext.pathname, { encoding: options.encoding ?? 'legacy' }),
+          route: { pathname: groupContext.pathname },
+          sources: pageContext.entries.map(entry => entry.filePath)
+        })
+      }
     }
-  }
 
-  return cards
-}
+    return cards
+  }
 
 /** Read Markdown and MDX content without starting a framework runtime. */
 export const readContent = async (options: {
@@ -529,31 +534,34 @@ export const collectContentCards = async <T extends PresetCardData = PresetCardD
   const basePath = options.basePath?.replace(/^\/+|\/+$/gu, '') ?? ''
 
   for (const entry of entries) {
-    if (options.filter && !await options.filter(entry)) continue
+    if (options.filter && !(await options.filter(entry))) continue
 
     const draft = options.draft ? await options.draft(entry) : entry.frontmatter.draft === true
 
     if (!options.includeDrafts && draft) continue
 
-    const mapped = options.map ?
-      await options.map(entry) :
-      await defaultData(entry, options.coverFields ?? ['image', 'cover', 'heroImage'], coverOptions) as T | null
+    const mapped = options.map
+      ? await options.map(entry)
+      : ((await defaultData(entry, options.coverFields ?? ['image', 'cover', 'heroImage'], coverOptions)) as T | null)
 
     if (!mapped) continue
 
     const pathname = [basePath, entry.slug].filter(Boolean).join('/')
 
-    const output = options.output?.(entry, mapped) ?? pathnameOutput(pathname, {
-      encoding: options.encoding ?? 'legacy',
-      extension: options.extension ?? 'webp'
-    })
+    const output =
+      options.output?.(entry, mapped) ??
+      pathnameOutput(pathname, {
+        encoding: options.encoding ?? 'legacy',
+        extension: options.extension ?? 'webp'
+      })
 
     const sources = options.sources?.(entry, mapped) ?? [entry.filePath]
     const configuredRoute = options.route?.(entry, mapped)
 
-    const route = typeof configuredRoute === 'string' ?
-      { pathname: normalizedBasePath(configuredRoute) } :
-      configuredRoute ?? { pathname: normalizedBasePath(pathname) }
+    const route =
+      typeof configuredRoute === 'string'
+        ? { pathname: normalizedBasePath(configuredRoute) }
+        : (configuredRoute ?? { pathname: normalizedBasePath(pathname) })
 
     cards.push({ data: mapped, output, route, sources })
 
@@ -561,13 +569,13 @@ export const collectContentCards = async <T extends PresetCardData = PresetCardD
   }
 
   for (const archive of options.archives ?? []) {
-    cards.push(...await archive({ cards, entries: selectedEntries }))
+    cards.push(...(await archive({ cards, entries: selectedEntries })))
   }
 
   if (options.aggregate) {
     const aggregated = options.aggregateScope === 'selected' ? selectedEntries : entries
 
-    cards.push(...await options.aggregate(aggregated, cards))
+    cards.push(...(await options.aggregate(aggregated, cards)))
   }
 
   return cards

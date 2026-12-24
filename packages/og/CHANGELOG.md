@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0
+
+### Minor Changes
+
+- `santi-og audit --json --compact` and `santi-og inspect --json --compact` print a one-line report that keeps every finding and the totals but leaves out the metadata of each page and the checks that passed. The audit report replaces `pages` with `pageCount`. Quality's `santi-og-json` parser reads both forms, and the audit of a 1,063-page site shrinks from 1.7 MB to 25 KB.
+
+### Patch Changes
+
+- Satori 0.67.1 renders the cards. Its new legacy compatibility flags are opt-in, so cards look the same, but each card's cache key changes and the cards regenerate once.
+
+  The worker pool now reports a renderer crash to active and queued jobs even when the renderer throws a string.
+
 ## 2.0.1 - 2026-12-17
 
 - `santi-og inspect` reads the size of every WebP social image. It decoded the start of the file as

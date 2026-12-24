@@ -1,39 +1,27 @@
-# Managed by the santi020k PR title standard.
 name: PR Title
 
 on:
   pull_request:
-    types: [opened, reopened, edited, synchronize, labeled, unlabeled]
+    types: [edited, labeled, opened, reopened, synchronize, unlabeled]
+  # `quality release pr` starts this on the branch of its pull request.
+  workflow_dispatch: {}
 
-permissions:
-  pull-requests: read
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
 
 jobs:
-  lint:
+  title:
     name: Lint PR title
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    if: >-
+      !contains(github.event.pull_request.labels.*.name, 'autorelease: pending')
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          types: |
-            feat
-            fix
-            docs
-            style
-            chore
-            refactor
-            perf
-            test
-            ci
-            build
-            revert
-          requireScope: false
-          subjectPattern: ^(?![A-Z]).+$
-          subjectPatternError: >
-            The subject must start with a lowercase letter.
-            Example: "feat: add repository-aware prompts"
-          ignoreLabels: |
-            autorelease: pending
+      - name: Check the title against base rules
+        uses: santi020k/quality/actions/check-pr-title@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1

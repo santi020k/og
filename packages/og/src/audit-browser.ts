@@ -44,7 +44,8 @@ const findFile = async (directory: string, url: URL): Promise<FileProblem | { fi
 
     return (await stat(file)).isFile() ? { file } : 'missing'
   } catch (error) {
-    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) return 'missing'
+    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR'))
+      return 'missing'
 
     return 'invalid-path'
   }
@@ -66,11 +67,7 @@ const readIcon = async (file: string): Promise<IconFile | 'invalid-file'> => {
 }
 
 /** Check the files behind icon and manifest links, reading each one only once. */
-const createFileChecks = (
-  context: AuditSiteRuleContext,
-  severity: AuditSeverity,
-  requireInstallable: boolean
-) => {
+const createFileChecks = (context: AuditSiteRuleContext, severity: AuditSeverity, requireInstallable: boolean) => {
   const icons = new Map<string, Promise<FileProblem | IconFile | 'invalid-file'>>()
   const manifests = new Map<string, Promise<AuditIssue[]>>()
   const origin = context.siteUrl?.origin ?? localBase
@@ -81,12 +78,7 @@ const createFileChecks = (
     return typeof found === 'string' ? found : readIcon(found.file)
   }
 
-  const checkIcon = async (
-    { href, sizes }: SiteIcon,
-    base: string,
-    label: string,
-    report: Report
-  ): Promise<void> => {
+  const checkIcon = async ({ href, sizes }: SiteIcon, base: string, label: string, report: Report): Promise<void> => {
     const url = URL.parse(href, base)
 
     if (!url) {
@@ -167,7 +159,7 @@ const createFileChecks = (
 
     manifests.set(url.pathname, pending)
 
-    return pending
+    return await pending
   }
 
   return { checkIcon, checkManifest }
@@ -243,9 +235,10 @@ export const auditBrowserMetadata = async (
       issues.push({ code, file: page.file, message, route: page.route, severity: level })
     }
 
-    for (const [code, message] of missingTags(page.browser, typeof defaultIcon !== 'string', options)) report(code, message)
+    for (const [code, message] of missingTags(page.browser, typeof defaultIcon !== 'string', options))
+      report(code, message)
 
-    issues.push(...await auditPage(page, page.browser, context, files, report))
+    issues.push(...(await auditPage(page, page.browser, context, files, report)))
   }
 
   return issues

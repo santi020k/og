@@ -23,15 +23,17 @@ export const assertCleanable = async (obsolete: readonly ObsoleteOutput[], root:
     const parent = path.dirname(outputPath)
 
     // A retired directory may now link to an active output tree or outside the project.
-    if (await fileExists(parent) &&
-      path.relative(physicalRoot, await realpath(parent)) !== path.relative(root, parent)) {
+    if (
+      (await fileExists(parent)) &&
+      path.relative(physicalRoot, await realpath(parent)) !== path.relative(root, parent)
+    ) {
       throw new Error(`Refusing to clean tracked output through a symbolic link: ${key}`)
     }
   }
 }
 
-const identifyFile = async (filePath: string): Promise<{ id: string, regular: boolean } | undefined> => {
-  if (!await fileExists(filePath)) return undefined
+const identifyFile = async (filePath: string): Promise<{ id: string; regular: boolean } | undefined> => {
+  if (!(await fileExists(filePath))) return undefined
 
   const details = await stat(filePath, { bigint: true })
 

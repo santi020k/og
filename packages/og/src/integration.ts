@@ -45,7 +45,7 @@ export const generateForIntegration = async (
 
   const requested = typeof setting === 'string' ? setting : undefined
 
-  if (setting === undefined && await locateConfig(undefined, cwd) === undefined) return
+  if (setting === undefined && (await locateConfig(undefined, cwd)) === undefined) return
 
   const result = await generateProject({ ...(requested ? { config: requested } : {}), cwd })
 
@@ -55,7 +55,7 @@ export const generateForIntegration = async (
 /** Audit a framework build, log every finding, and throw when the build should fail. */
 export const auditForIntegration = async (
   options: OgIntegrationAuditOptions,
-  build: { cwd: string, directory: string, siteUrl?: string | undefined },
+  build: { cwd: string; directory: string; siteUrl?: string | undefined },
   logger: IntegrationLogger,
   prefix = ''
 ): Promise<void> => {

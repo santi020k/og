@@ -18,17 +18,17 @@ export interface ParsedHtml {
   titles: string[]
 }
 
-const textContent = (element: DefaultTreeAdapterTypes.Element): string => (
-  element.childNodes.map(child => 'value' in child ? child.value : '').join('').trim()
-)
+const textContent = (element: DefaultTreeAdapterTypes.Element): string =>
+  element.childNodes
+    .map(child => ('value' in child ? child.value : ''))
+    .join('')
+    .trim()
 
-const attributes = (element: DefaultTreeAdapterTypes.Element): Attributes => (
+const attributes = (element: DefaultTreeAdapterTypes.Element): Attributes =>
   Object.fromEntries(element.attrs.map(({ name, value }) => [name, value.trim()]))
-)
 
-const metaKeys = (tag: Attributes): string[] => (
-  [tag.property, tag.name].flatMap(key => key ? [key.toLowerCase()] : [])
-)
+const metaKeys = (tag: Attributes): string[] =>
+  [tag.property, tag.name].flatMap(key => (key ? [key.toLowerCase()] : []))
 
 const isRobotsKey = (key: string): boolean => key === 'robots' || key === 'googlebot'
 
@@ -41,17 +41,18 @@ const isSchemaContext = (context: unknown): boolean => {
 }
 
 /** Each top-level item needs a Schema.org context and a type, or a graph of typed items. */
-const schemaProblems = (root: object): string[] => (Array.isArray(root) ? root : [root]).flatMap((item: unknown) => {
-  if (typeof item !== 'object' || item === null) return ['a JSON-LD item is not an object']
+const schemaProblems = (root: object): string[] =>
+  (Array.isArray(root) ? root : [root]).flatMap((item: unknown) => {
+    if (typeof item !== 'object' || item === null) return ['a JSON-LD item is not an object']
 
-  const problems: string[] = []
+    const problems: string[] = []
 
-  if (!('@context' in item) || !isSchemaContext(item['@context'])) problems.push('@context is not https://schema.org')
+    if (!('@context' in item) || !isSchemaContext(item['@context'])) problems.push('@context is not https://schema.org')
 
-  if (!('@type' in item) && !('@graph' in item)) problems.push('an item has no @type')
+    if (!('@type' in item) && !('@graph' in item)) problems.push('an item has no @type')
 
-  return problems
-})
+    return problems
+  })
 
 const collectSchemaTypes = (source: string, types: Set<string>, problems: string[]): boolean => {
   let root: unknown
@@ -123,11 +124,16 @@ export const parseHtml = (source: string): ParsedHtml => {
 
     if (node.tagName === 'h1') parsed.h1Count += 1
 
-    if (node.tagName === 'script' && attributes(node).type?.toLowerCase() === 'application/ld+json' &&
-      !collectSchemaTypes(textContent(node), types, parsed.schemaProblems)) parsed.invalidSchemas += 1
+    if (
+      node.tagName === 'script' &&
+      attributes(node).type?.toLowerCase() === 'application/ld+json' &&
+      !collectSchemaTypes(textContent(node), types, parsed.schemaProblems)
+    )
+      parsed.invalidSchemas += 1
 
     if (node.parentNode?.nodeName !== 'head') {
-      if (node.tagName === 'meta' && metaKeys(attributes(node)).some(isRobotsKey)) parsed.bodyRobots.push(attributes(node))
+      if (node.tagName === 'meta' && metaKeys(attributes(node)).some(isRobotsKey))
+        parsed.bodyRobots.push(attributes(node))
 
       continue
     }
@@ -150,25 +156,25 @@ export const parseHtml = (source: string): ParsedHtml => {
   return parsed
 }
 
-export const metaValues = (parsed: ParsedHtml, key: string): string[] => (
+export const metaValues = (parsed: ParsedHtml, key: string): string[] =>
   [...parsed.metaTags, ...(isRobotsKey(key) ? parsed.bodyRobots : [])]
     .filter(tag => metaKeys(tag).includes(key))
     .map(tag => tag.content ?? '')
-)
 
-export const meta = (parsed: ParsedHtml, key: string): string | undefined => (
+export const meta = (parsed: ParsedHtml, key: string): string | undefined =>
   parsed.metaTags.find(tag => metaKeys(tag).includes(key))?.content
-)
 
-export const canonicals = (parsed: ParsedHtml): Attributes[] => (
+export const canonicals = (parsed: ParsedHtml): Attributes[] =>
   parsed.links.filter(tag => tag.rel?.toLowerCase().split(/\s+/u).includes('canonical'))
-)
 
 export const robotsContent = (parsed: ParsedHtml): string => metaValues(parsed, 'robots').filter(Boolean).join(', ')
 
-export const blocksIndexing = (robots: string): boolean => (
-  robots.toLowerCase().replaceAll(/:\s+/gu, ':').split(/[,\s]+/u).some(token => token === 'noindex' || token === 'none')
-)
+export const blocksIndexing = (robots: string): boolean =>
+  robots
+    .toLowerCase()
+    .replaceAll(/:\s+/gu, ':')
+    .split(/[,\s]+/u)
+    .some(token => token === 'noindex' || token === 'none')
 
 export const recordWithPrefix = (parsed: ParsedHtml, prefix: string): Attributes => {
   const values: Record<string, string> = {}

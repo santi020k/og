@@ -6,7 +6,13 @@ import { describe, expect, test } from 'vitest'
 import { parseHtml } from '../src/html.js'
 import { definePageMetadata, type SiteMetadataOptions } from '../src/metadata.js'
 import { renderJsonLdScript } from '../src/metadata-html.js'
-import { createJsonLd, type JsonLdDocument, type JsonLdNode, selectJsonLd, serializeJsonLd } from '../src/metadata-jsonld.js'
+import {
+  createJsonLd,
+  type JsonLdDocument,
+  type JsonLdNode,
+  selectJsonLd,
+  serializeJsonLd
+} from '../src/metadata-jsonld.js'
 import { toUnhead } from '../src/metadata-unhead.js'
 import { JsonLd, MetadataHead } from '../src/react.js'
 import { defineSite } from '../src/site.js'
@@ -84,7 +90,12 @@ describe('createJsonLd', () => {
     expect(document['@graph'][2]).toMatchObject({
       '@id': 'https://example.com/#webpage',
       isPartOf: { '@id': 'https://example.com/#website' },
-      primaryImageOfPage: { caption: 'Example card', height: 630, url: 'https://example.com/og/index.webp', width: 1200 },
+      primaryImageOfPage: {
+        caption: 'Example card',
+        height: 630,
+        url: 'https://example.com/og/index.webp',
+        width: 1200
+      },
       url: 'https://example.com/'
     })
   })
@@ -103,7 +114,10 @@ describe('createJsonLd', () => {
 
     expect(article).toMatchObject({
       articleSection: 'Guides',
-      author: [{ '@type': 'Person', name: 'Ada Lovelace' }, { '@type': 'Person', url: 'https://example.com/people/grace/' }],
+      author: [
+        { '@type': 'Person', name: 'Ada Lovelace' },
+        { '@type': 'Person', url: 'https://example.com/people/grace/' }
+      ],
       headline: 'Structured data',
       keywords: ['metadata', 'seo'],
       mainEntityOfPage: { '@id': 'https://example.com/blog/structured-data/#webpage' },
@@ -118,10 +132,10 @@ describe('createJsonLd', () => {
   })
 
   test('uses a Person publisher image and the profile page type', () => {
-    const document = createJsonLd(
-      definePageMetadata({ ...home, pathname: '/about/', type: 'profile' }),
-      { ...site, jsonLd: { publisher: { logo: '/me.png', name: 'Ada', type: 'Person' } } }
-    )
+    const document = createJsonLd(definePageMetadata({ ...home, pathname: '/about/', type: 'profile' }), {
+      ...site,
+      jsonLd: { publisher: { logo: '/me.png', name: 'Ada', type: 'Person' } }
+    })
 
     expect(types(document)).toEqual(['WebSite', 'Person', 'ProfilePage'])
 
@@ -129,16 +143,20 @@ describe('createJsonLd', () => {
   })
 
   test('rejects nodes without a type, unsafe URLs and invalid dates', () => {
-    expect(() => createJsonLd({ ...home, jsonLd: { nodes: [{ '@type': ' ', name: 'x' }] } }, site)).toThrow('jsonLd.nodes[0] needs an @type')
+    expect(() => createJsonLd({ ...home, jsonLd: { nodes: [{ '@type': ' ', name: 'x' }] } }, site)).toThrow(
+      'jsonLd.nodes[0] needs an @type'
+    )
 
     // Untyped configs can leave @type out entirely.
     const untyped: unknown = { name: 'x' }
 
-    expect(() => createJsonLd({ ...home, jsonLd: { nodes: [untyped as JsonLdNode] } }, site))
-      .toThrow('jsonLd.nodes[0] needs an @type')
+    expect(() => createJsonLd({ ...home, jsonLd: { nodes: [untyped as JsonLdNode] } }, site)).toThrow(
+      'jsonLd.nodes[0] needs an @type'
+    )
 
-    expect(() => createJsonLd({ ...home, jsonLd: { breadcrumbs: [{ href: 'javascript:alert(1)', name: 'x' }] } }, site))
-      .toThrow('jsonLd.breadcrumbs[0].href must be an http or https URL')
+    expect(() =>
+      createJsonLd({ ...home, jsonLd: { breadcrumbs: [{ href: 'javascript:alert(1)', name: 'x' }] } }, site)
+    ).toThrow('jsonLd.breadcrumbs[0].href must be an http or https URL')
 
     expect(() => createJsonLd({ ...post, article: { publishedTime: 'soon' } }, site)).toThrow('article.publishedTime')
   })
@@ -178,7 +196,17 @@ describe('rendering', () => {
     expect(readBack(renderJsonLdScript(createJsonLd(post, site)))).toEqual({
       invalid: 0,
       problems: [],
-      types: ['BlogPosting', 'BreadcrumbList', 'FAQPage', 'ImageObject', 'ListItem', 'Organization', 'Person', 'WebPage', 'WebSite']
+      types: [
+        'BlogPosting',
+        'BreadcrumbList',
+        'FAQPage',
+        'ImageObject',
+        'ListItem',
+        'Organization',
+        'Person',
+        'WebPage',
+        'WebSite'
+      ]
     })
   })
 
@@ -194,8 +222,9 @@ describe('rendering', () => {
 
     expect(renderToString(createElement(MetadataHead, { page: home, site }))).toContain(expected)
 
-    expect(renderToString(createElement(JsonLd, { page: home, site: { siteUrl: 'https://example.com' } })))
-      .toContain('"@type":"WebPage"')
+    expect(renderToString(createElement(JsonLd, { page: home, site: { siteUrl: 'https://example.com' } }))).toContain(
+      '"@type":"WebPage"'
+    )
 
     const head = createHead()
 

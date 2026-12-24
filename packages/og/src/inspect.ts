@@ -3,7 +3,12 @@
  * comparison across a site in inspect-site.ts, and the guarded fetching both use in inspect-fetch.ts.
  */
 export { inspectHtml, inspectUrl } from './inspect-page.js'
-export { inspectSite, type InspectSiteOptions, type SiteInspection, type SiteInspectionFailure } from './inspect-site.js'
+export {
+  type InspectSiteOptions,
+  inspectSite,
+  type SiteInspection,
+  type SiteInspectionFailure
+} from './inspect-site.js'
 export {
   type InspectedImage,
   type InspectedMetadata,

@@ -33,9 +33,12 @@ const page = ({
   <script type="application/ld+json">${jsonLd}</script>
 </head><body><h1>${title}</h1></body></html>`
 
-const png = (red: number, width = 40): Promise<Buffer> => sharp({
-  create: { background: { b: 0, g: 0, r: red }, channels: 3, height: 20, width }
-}).png().toBuffer()
+const png = (red: number, width = 40): Promise<Buffer> =>
+  sharp({
+    create: { background: { b: 0, g: 0, r: red }, channels: 3, height: 20, width }
+  })
+    .png()
+    .toBuffer()
 
 describe('diffBuilds', () => {
   const roots: string[] = []
@@ -124,13 +127,15 @@ describe('diffBuilds', () => {
 
     const diff = await diffBuilds({ base: path.join(root, 'base'), head: path.join(root, 'head') })
 
-    expect(diff.changes).toEqual([{
-      before: 'A description of the page.',
-      field: 'description',
-      message: 'Description removed.',
-      route: '/',
-      severity: 'info'
-    }])
+    expect(diff.changes).toEqual([
+      {
+        before: 'A description of the page.',
+        field: 'description',
+        message: 'Description removed.',
+        route: '/',
+        severity: 'info'
+      }
+    ])
   })
 
   test('reports a resized image and needs HTML in both builds', async () => {
@@ -168,10 +173,9 @@ describe('diffBuilds', () => {
 
     const diff = await diffBuilds({ base: 'base', head: 'head', root })
 
-    expect(diff.changes.map(change => [change.route, change.message])).toEqual(['/', '/a/', '/b/'].map(route => [
-      route,
-      'Social image changed: 100.0% of pixels differ.'
-    ]))
+    expect(diff.changes.map(change => [change.route, change.message])).toEqual(
+      ['/', '/a/', '/b/'].map(route => [route, 'Social image changed: 100.0% of pixels differ.'])
+    )
   })
 
   test('reports a social image that cannot be read instead of stopping', async () => {
@@ -202,10 +206,12 @@ describe('diffBuilds', () => {
 
     await expect(diffBuilds({ base: 'broken', head: 'head', root })).resolves.toMatchObject({ summary: { error: 1 } })
 
-    expect((await diffBuilds({ base: 'broken', head: 'fixed', root })).changes).toEqual([expect.objectContaining({
-      message: 'Social image changed. The file in the base build cannot be read.',
-      severity: 'info'
-    })])
+    expect((await diffBuilds({ base: 'broken', head: 'fixed', root })).changes).toEqual([
+      expect.objectContaining({
+        message: 'Social image changed. The file in the base build cannot be read.',
+        severity: 'info'
+      })
+    ])
   })
 
   test('renders Markdown for a pull request comment', async () => {
@@ -220,7 +226,9 @@ describe('diffBuilds', () => {
 
     expect(markdown.startsWith(`${BUILD_DIFF_MARKER}\n### Metadata changes\n`)).toBe(true)
 
-    expect(markdown).toContain('2 errors, 0 warnings and 2 other changes across 2 of 2 pages. 0 pages added, 0 removed.')
+    expect(markdown).toContain(
+      '2 errors, 0 warnings and 2 other changes across 2 of 2 pages. 0 pages added, 0 removed.'
+    )
 
     expect(markdown).toContain('| Error | `/a/` | Title removed. Was `A\\|B`. |')
 

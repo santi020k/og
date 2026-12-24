@@ -115,7 +115,7 @@ export const createImageAuditor = (directory: string, siteUrl: URL | undefined, 
 
       if (primary) primaryFile = file
 
-      const image = files.get(file) ?? await inspectFile(file, directory, options)
+      const image = files.get(file) ?? (await inspectFile(file, directory, options))
 
       files.set(file, image)
 

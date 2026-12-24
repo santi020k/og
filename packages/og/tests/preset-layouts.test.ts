@@ -1,5 +1,5 @@
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it as test } from 'vitest'
 
 import { codeLines, tokenizeLine } from '../src/preset-code.js'
 import { readableOn, resolveTheme, shiftHue } from '../src/preset-themes.js'
@@ -8,15 +8,19 @@ import {
   type PresetCardData,
   type PresetLayout,
   type PresetRendererOptions,
+  type PresetWarning,
   presetThemes,
-  presetVariants,
-  type PresetWarning
+  presetVariants
 } from '../src/presets.js'
 import type { OgFormat } from '../src/types.js'
 import { balanceMeasuredText, wrapMeasuredText } from '../src/typography.js'
 
 const context = (format: OgFormat, width = 1200, height = 630) => ({
-  format, height, outputPath: `/tmp/card.${format}`, root: '/tmp', width
+  format,
+  height,
+  outputPath: `/tmp/card.${format}`,
+  root: '/tmp',
+  width
 })
 
 const renderSvg = async (
@@ -31,14 +35,12 @@ const renderSvg = async (
   return output
 }
 
-const copy = (svg: string): string[] => (
-  [...svg.matchAll(/<text [^>]+>([^<]*)<\/text>/gu)].map(match => match[1] ?? '')
-)
+const copy = (svg: string): string[] => [...svg.matchAll(/<text [^>]+>([^<]*)<\/text>/gu)].map(match => match[1] ?? '')
 
 const renderWarnings = async (
   data: PresetCardData,
   size: readonly [number, number] = [1200, 630]
-): Promise<{ text: string[], warnings: PresetWarning[] }> => {
+): Promise<{ text: string[]; warnings: PresetWarning[] }> => {
   const warnings: PresetWarning[] = []
   const svg = await renderSvg(data, { onWarning: warning => warnings.push(warning) }, size)
 
@@ -47,7 +49,8 @@ const renderWarnings = async (
 
 /** Placement of the first scaled artwork group, in layout units. */
 const placement = (svg: string) => {
-  const [, x = '', y = '', scale = ''] = /<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.]+)\)">/u.exec(svg) ?? []
+  const [, x = '', y = '', scale = ''] =
+    /<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.]+)\)">/u.exec(svg) ?? []
 
   return { scale: Number(scale), x: Number(x), y: Number(y) }
 }
@@ -56,14 +59,20 @@ const titleSize = (svg: string): number => Number(/font-size="(\d+)" font-weight
 
 const complete: PresetCardData = {
   author: { name: 'Ada Example', role: 'Engineer' },
-  chart: [{ amount: 48, label: 'Before', value: '48 s' }, { amount: 12, label: 'After', value: '12 s' }],
+  chart: [
+    { amount: 48, label: 'Before', value: '48 s' },
+    { amount: 12, label: 'After', value: '12 s' }
+  ],
   code: { content: 'const answer = 42', filename: 'answer.js' },
   compare: { after: { label: 'Now', note: 'Same pages', value: '12 s' }, before: { label: 'Then', value: '48 s' } },
   description: 'A description for every layout.',
   event: { day: '24', location: 'Madrid', month: 'Oct', time: '18:00' },
   meta: ['Oct 24', '5 min read'],
   release: { changes: [{ kind: 'Added', text: 'Six presets' }], version: '2.0' },
-  stats: [{ label: 'Pages', value: '1,953' }, { label: 'Cached', value: '99%' }],
+  stats: [
+    { label: 'Pages', value: '1,953' },
+    { label: 'Cached', value: '99%' }
+  ],
   title: 'One card, every layout'
 }
 
@@ -84,12 +93,20 @@ const contrast = (first: string, second: string): number => {
 }
 
 describe('preset layouts', () => {
-  it.each(presetVariants)('renders %s at landscape, square, portrait, and banner sizes', async variant => {
+  test.each(presetVariants)('renders %s at landscape, square, portrait, and banner sizes', async variant => {
     const renderer = createPresetRenderer({ brand: { domain: 'example.com', name: 'Example' } })
 
-    for (const [width, height] of [[1200, 630], [540, 540], [540, 960], [750, 250]] as const) {
+    for (const [width, height] of [
+      [1200, 630],
+      [540, 540],
+      [540, 960],
+      [750, 250]
+    ] as const) {
       const output = await renderer({ ...complete, variant }, context('png', width, height))
-      const { data, info } = await sharp(output as Buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+      const { data, info } = await sharp(output as Buffer)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true })
 
       expect(info).toMatchObject({ height, width })
 
@@ -98,11 +115,11 @@ describe('preset layouts', () => {
     }
   })
 
-  it.each(presetVariants)('keeps %s useful with only a title', async variant => {
+  test.each(presetVariants)('keeps %s useful with only a title', async variant => {
     expect(copy(await renderSvg({ title: 'Hello', variant })).join(' ')).toContain('Hello')
   })
 
-  it('scales uniformly and gives other aspect ratios more room', async () => {
+  test('scales uniformly and gives other aspect ratios more room', async () => {
     const square = await renderSvg({ title: 'Square', variant: 'product' }, {}, [1080, 1080])
 
     expect(square).toContain('<g transform="scale(0.9)">')
@@ -112,13 +129,20 @@ describe('preset layouts', () => {
     await expect(renderSvg({ title: 'Banner' }, {}, [1500, 500])).resolves.toContain('<rect width="1890" height="630"')
   })
 
-  it('centers stacked artwork, including the ring around a profile', async () => {
-    for (const [variant, artWidth, bleed] of [['profile', 350, 38], ['product', 390, 0], ['docs', 500, 0]] as const) {
-      for (const size of [[1080, 1080], [1080, 1920]] as const) {
+  test('centers stacked artwork, including the ring around a profile', async () => {
+    for (const [variant, artWidth, bleed] of [
+      ['profile', 350, 38],
+      ['product', 390, 0],
+      ['docs', 500, 0]
+    ] as const) {
+      for (const size of [
+        [1080, 1080],
+        [1080, 1920]
+      ] as const) {
         const { scale, x } = placement(await renderSvg({ ...complete, variant }, {}, size))
 
         // Layout units are 1200 wide at both sizes.
-        expect(x + artWidth * scale / 2).toBeCloseTo(600, 0)
+        expect(x + (artWidth * scale) / 2).toBeCloseTo(600, 0)
 
         expect(x - bleed * scale).toBeGreaterThanOrEqual(72)
 
@@ -130,8 +154,13 @@ describe('preset layouts', () => {
     expect(await renderSvg({ title: 'Ada', variant: 'profile' })).toContain('<g transform="translate(778 156)">')
   })
 
-  it('fills a story with larger copy instead of a gap above it', async () => {
-    const card = { badge: 'New', description: 'A short description.', title: 'Ship the card', variant: 'product' } as const
+  test('fills a story with larger copy instead of a gap above it', async () => {
+    const card = {
+      badge: 'New',
+      description: 'A short description.',
+      title: 'Ship the card',
+      variant: 'product'
+    } as const
     const square = await renderSvg(card, {}, [1080, 1080])
     const story = await renderSvg(card, {}, [1080, 1920])
 
@@ -147,7 +176,7 @@ describe('preset layouts', () => {
     expect(below).toBeLessThan(400)
   })
 
-  it('names the valid choices when a variant, layout, or theme is unknown', async () => {
+  test('names the valid choices when a variant, layout, or theme is unknown', async () => {
     const data = { title: 'Hello', variant: 'billboard' } as unknown as PresetCardData
 
     await expect(renderSvg(data)).rejects.toThrow(/Unknown preset variant "billboard"\. Use article, bento/u)
@@ -157,7 +186,7 @@ describe('preset layouts', () => {
     await expect(renderSvg({ theme: 'neon' as 'paper', title: 'Hello' })).rejects.toThrow('Unknown preset theme "neon"')
   })
 
-  it('shows author and details once, whichever part of the layout owns them', async () => {
+  test('shows author and details once, whichever part of the layout owns them', async () => {
     const article = copy(await renderSvg({ ...complete, variant: 'article' }))
 
     expect(article).toContain('Ada Example')
@@ -173,17 +202,21 @@ describe('preset layouts', () => {
     expect(quote).toContain('Oct 24 · 5 min read')
   })
 
-  it('translates, replaces, and hides badges', async () => {
+  test('translates, replaces, and hides badges', async () => {
     const labels = { docs: 'Référence' }
 
     expect(copy(await renderSvg({ title: 'Guide', variant: 'docs' }, { labels }))).toContain('RÉFÉRENCE')
 
     expect(copy(await renderSvg({ badge: 'API', title: 'Guide', variant: 'docs' }, { labels }))).toContain('API')
 
-    expect(copy(await renderSvg({ badge: '', brand: { name: 'Example' }, title: 'Guide' }))).toEqual(['Guide', 'E', 'Example'])
+    expect(copy(await renderSvg({ badge: '', brand: { name: 'Example' }, title: 'Guide' }))).toEqual([
+      'Guide',
+      'E',
+      'Example'
+    ])
   })
 
-  it('shrinks figures to their column and shows at most four', async () => {
+  test('shrinks figures to their column and shows at most four', async () => {
     const stats = Array.from({ length: 5 }, (_, index) => ({ label: `Label ${index}`, value: `${index},000,000` }))
     const { text, warnings } = await renderWarnings({ stats, title: 'Numbers', variant: 'stats' })
 
@@ -191,31 +224,44 @@ describe('preset layouts', () => {
 
     expect(text).not.toContain('4,000,000')
 
-    expect(warnings).toEqual([{
-      dropped: 1,
-      field: 'stats',
-      layout: 'stats',
-      limit: 4,
-      message: 'card.svg: the stats layout shows up to 4 items from stats, so 1 more was left out.',
-      outputPath: '/tmp/card.svg',
-      type: 'dropped-items'
-    }])
+    expect(warnings).toEqual([
+      {
+        dropped: 1,
+        field: 'stats',
+        layout: 'stats',
+        limit: 4,
+        message: 'card.svg: the stats layout shows up to 4 items from stats, so 1 more was left out.',
+        outputPath: '/tmp/card.svg',
+        type: 'dropped-items'
+      }
+    ])
 
-    expect((await renderWarnings({ stats: stats.slice(0, 4), title: 'Numbers', variant: 'stats' })).warnings).toEqual([])
+    expect((await renderWarnings({ stats: stats.slice(0, 4), title: 'Numbers', variant: 'stats' })).warnings).toEqual(
+      []
+    )
   })
 
-  it('shrinks long figures below the usual sizes before cutting them', async () => {
-    const stats = ['1,234,567,890', '98,765,432,100', '12,345,678,901', '4,321,098,765'].map(value => ({ label: 'Total', value }))
+  test('shrinks long figures below the usual sizes before cutting them', async () => {
+    const stats = ['1,234,567,890', '98,765,432,100', '12,345,678,901', '4,321,098,765'].map(value => ({
+      label: 'Total',
+      value
+    }))
 
-    expect(copy(await renderSvg({ stats, title: 'Numbers', variant: 'stats' })))
-      .toEqual(expect.arrayContaining(stats.map(stat => stat.value)))
+    expect(copy(await renderSvg({ stats, title: 'Numbers', variant: 'stats' }))).toEqual(
+      expect.arrayContaining(stats.map(stat => stat.value))
+    )
 
     // Beside a description, the figure tiles of a landscape bento are at their narrowest.
     const bento = ['16', '$12,345,678.90', '98,765,432,100', '7'].map(value => ({ label: 'Total', value }))
 
-    for (const size of [[1200, 630], [1080, 1080], [1080, 1920]] as const) {
-      expect(copy(await renderSvg({ description: 'Details', stats: bento, title: 'Bento', variant: 'bento' }, {}, size)))
-        .toEqual(expect.arrayContaining(['$12,345,678.90', '98,765,432,100']))
+    for (const size of [
+      [1200, 630],
+      [1080, 1080],
+      [1080, 1920]
+    ] as const) {
+      expect(
+        copy(await renderSvg({ description: 'Details', stats: bento, title: 'Bento', variant: 'bento' }, {}, size))
+      ).toEqual(expect.arrayContaining(['$12,345,678.90', '98,765,432,100']))
     }
 
     const compare = {
@@ -223,15 +269,19 @@ describe('preset layouts', () => {
       before: { label: 'Before', value: '1,234 requests a day' }
     }
 
-    expect(copy(await renderSvg({ compare, title: 'Faster', variant: 'compare' })))
-      .toEqual(expect.arrayContaining(['12,345,678,901 requests a day', '1,234 requests a day']))
+    expect(copy(await renderSvg({ compare, title: 'Faster', variant: 'compare' }))).toEqual(
+      expect.arrayContaining(['12,345,678,901 requests a day', '1,234 requests a day'])
+    )
 
     // A size floor keeps figures readable, so endless values are still shortened.
-    expect(copy(await renderSvg({ stats: [{ label: 'Digits', value: '9'.repeat(200) }], title: 'Numbers', variant: 'stats' })).join(' '))
-      .toContain('…')
+    expect(
+      copy(
+        await renderSvg({ stats: [{ label: 'Digits', value: '9'.repeat(200) }], title: 'Numbers', variant: 'stats' })
+      ).join(' ')
+    ).toContain('…')
   })
 
-  it('draws code in a monospaced face that is embedded only when used', async () => {
+  test('draws code in a monospaced face that is embedded only when used', async () => {
     const code = await renderSvg({ ...complete, variant: 'code' })
 
     expect(code).toContain('font-family="JetBrains Mono Variable"')
@@ -243,7 +293,7 @@ describe('preset layouts', () => {
     await expect(renderSvg({ ...complete, variant: 'docs' })).resolves.not.toContain('JetBrains')
   })
 
-  it('marks long snippets as shortened', async () => {
+  test('marks long snippets as shortened', async () => {
     const content = Array.from({ length: 40 }, (_, index) => `line${index}`).join('\n')
     const text = copy(await renderSvg({ code: content, title: 'Long', variant: 'code' }))
 
@@ -254,52 +304,68 @@ describe('preset layouts', () => {
     expect(text).toContain('…')
   })
 
-  it('selects background patterns per card, config, and variant', async () => {
+  test('selects background patterns per card, config, and variant', async () => {
     await expect(renderSvg({ title: 'Grid', variant: 'docs' })).resolves.toContain('id="texture" width="48"')
 
     await expect(renderSvg({ title: 'Dots', variant: 'docs' }, { pattern: 'dots' })).resolves.toContain('width="30"')
 
-    await expect(renderSvg({ pattern: 'none', title: 'Plain', variant: 'docs' }, { pattern: 'dots' }))
-      .resolves.not.toContain('id="texture"')
+    await expect(
+      renderSvg({ pattern: 'none', title: 'Plain', variant: 'docs' }, { pattern: 'dots' })
+    ).resolves.not.toContain('id="texture"')
   })
 
-  it('tracks local portraits and code fonts as renderer inputs', () => {
+  test('tracks local portraits and code fonts as renderer inputs', () => {
     const renderer = createPresetRenderer({ typography: { code: { file: 'fonts/code.woff2' } } })
 
-    expect(renderer.sourceFiles?.({ author: { avatar: 'ada.png', name: 'Ada' }, title: 'Hello' }))
-      .toEqual(['ada.png', 'fonts/code.woff2'])
+    expect(renderer.sourceFiles?.({ author: { avatar: 'ada.png', name: 'Ada' }, title: 'Hello' })).toEqual([
+      'ada.png',
+      'fonts/code.woff2'
+    ])
   })
 })
 
 describe('feature layouts', () => {
-  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const pixel =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
-  it('lists up to four changes beside the version', async () => {
+  test('lists up to four changes beside the version', async () => {
     const changes = Array.from({ length: 6 }, (_, index) => ({ kind: 'Added', text: `Change ${index}` }))
-    const { text, warnings } = await renderWarnings({ release: { changes, version: '2.0' }, title: 'Release', variant: 'release' })
+    const { text, warnings } = await renderWarnings({
+      release: { changes, version: '2.0' },
+      title: 'Release',
+      variant: 'release'
+    })
 
     expect(text).toEqual(expect.arrayContaining(['2.0', 'Added', 'Change 3']))
 
     expect(text).not.toContain('Change 4')
 
-    expect(warnings).toMatchObject([{
-      dropped: 2,
-      field: 'release.changes',
-      layout: 'release',
-      limit: 4,
-      message: 'card.svg: the release layout shows up to 4 items from release.changes, so 2 more were left out.'
-    }])
+    expect(warnings).toMatchObject([
+      {
+        dropped: 2,
+        field: 'release.changes',
+        layout: 'release',
+        limit: 4,
+        message: 'card.svg: the release layout shows up to 4 items from release.changes, so 2 more were left out.'
+      }
+    ])
   })
 
-  it('shrinks a long version to its column', async () => {
+  test('shrinks a long version to its column', async () => {
     for (const version of ['12.4.1-beta.3', 'v10.0.0-beta.12', '2026.12.16-nightly']) {
-      for (const size of [[1200, 630], [1080, 1080], [1080, 1920]] as const) {
-        expect(copy(await renderSvg({ release: { version }, title: 'Release', variant: 'release' }, {}, size))).toContain(version)
+      for (const size of [
+        [1200, 630],
+        [1080, 1080],
+        [1080, 1920]
+      ] as const) {
+        expect(
+          copy(await renderSvg({ release: { version }, title: 'Release', variant: 'release' }, {}, size))
+        ).toContain(version)
       }
     }
   })
 
-  it('frames a screenshot with an address that can be changed or hidden', async () => {
+  test('frames a screenshot with an address that can be changed or hidden', async () => {
     const brand = { domain: 'example.com', name: 'Example' }
     const card = { image: pixel, title: 'Website', variant: 'screenshot' } as const
     const occurrences = (text: string[]) => text.filter(value => value === 'example.com').length
@@ -311,17 +377,22 @@ describe('feature layouts', () => {
     expect(occurrences(copy(await renderSvg({ ...card, address: '' }, { brand })))).toBe(1)
   })
 
-  it('keeps the blurred screenshot backdrop bright to the edge', async () => {
-    const white = await sharp({ create: { background: '#ffffff', channels: 3, height: 63, width: 120 } }).png().toBuffer()
+  test('keeps the blurred screenshot backdrop bright to the edge', async () => {
+    const white = await sharp({ create: { background: '#ffffff', channels: 3, height: 63, width: 120 } })
+      .png()
+      .toBuffer()
     const image = `data:image/png;base64,${white.toString('base64')}`
     const output = await createPresetRenderer()({ image, title: 'Edge', variant: 'screenshot' }, context('png'))
-    const { data, info } = await sharp(output as Buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const { data, info } = await sharp(output as Buffer)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
     const red = (x: number, y: number) => data[(y * info.width + x) * info.channels] ?? 0
 
     expect(Math.abs(red(1199, 20) - red(1100, 20))).toBeLessThan(12)
   })
 
-  it('draws both compared figures at one size', async () => {
+  test('draws both compared figures at one size', async () => {
     const compare = { after: { label: 'After', value: '9 ms' }, before: { label: 'Before', value: '1,377 ms' } }
     const svg = await renderSvg({ compare, title: 'Faster', variant: 'compare' })
     const size = (value: string) => new RegExp(`font-size="([^"]+)"[^>]*>${value}<`, 'u').exec(svg)?.[1]
@@ -331,12 +402,15 @@ describe('feature layouts', () => {
     expect(size('9 ms')).toBe(size('1,377 ms'))
   })
 
-  it('scales bars from zero and highlights the last one unless told otherwise', async () => {
-    const chart = [{ amount: 50, label: 'A' }, { amount: 100, label: 'B' }, { amount: 0, label: 'C' }]
+  test('scales bars from zero and highlights the last one unless told otherwise', async () => {
+    const chart = [
+      { amount: 50, label: 'A' },
+      { amount: 100, label: 'B' },
+      { amount: 0, label: 'C' }
+    ]
     const pattern = /width="([\d.]+)" height="76" rx="[\d.]+" [^>]*opacity="([\d.]+)"/gu
 
-    const bars = (svg: string) => [...svg.matchAll(pattern)]
-      .map(match => [Number(match[1]), Number(match[2])] as const)
+    const bars = (svg: string) => [...svg.matchAll(pattern)].map(match => [Number(match[1]), Number(match[2])] as const)
 
     const [first, second, third] = bars(await renderSvg({ chart, title: 'Chart', variant: 'chart' }))
 
@@ -346,11 +420,12 @@ describe('feature layouts', () => {
 
     const highlighted = chart.map(item => ({ ...item, highlight: item.label === 'A' }))
 
-    expect(bars(await renderSvg({ chart: highlighted, title: 'Chart', variant: 'chart' })).map(([, opacity]) => opacity))
-      .toEqual([1, 0.32, 0.32])
+    expect(
+      bars(await renderSvg({ chart: highlighted, title: 'Chart', variant: 'chart' })).map(([, opacity]) => opacity)
+    ).toEqual([1, 0.32, 0.32])
   })
 
-  it('warns when a chart has more bars than it can draw', async () => {
+  test('warns when a chart has more bars than it can draw', async () => {
     const chart = Array.from({ length: 6 }, (_, index) => ({ amount: index, label: `Bar ${index}` }))
     const { text, warnings } = await renderWarnings({ chart, title: 'Chart', variant: 'chart' })
 
@@ -358,33 +433,40 @@ describe('feature layouts', () => {
 
     expect(text).not.toContain('Bar 5')
 
-    expect(warnings)
-      .toMatchObject([{ dropped: 1, field: 'chart', layout: 'chart', limit: 5, type: 'dropped-items' }])
+    expect(warnings).toMatchObject([{ dropped: 1, field: 'chart', layout: 'chart', limit: 5, type: 'dropped-items' }])
   })
 
-  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects a chart amount of %s', async amount => {
-    await expect(renderSvg({ chart: [{ amount, label: 'A' }], title: 'Chart', variant: 'chart' }))
-      .rejects.toThrow('Preset chart amounts must be zero or more.')
+  test.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects a chart amount of %s', async amount => {
+    await expect(renderSvg({ chart: [{ amount, label: 'A' }], title: 'Chart', variant: 'chart' })).rejects.toThrow(
+      'Preset chart amounts must be zero or more.'
+    )
   })
 
-  it('arranges bento tiles for whichever data the card has', async () => {
+  test('arranges bento tiles for whichever data the card has', async () => {
     const stats = Array.from({ length: 5 }, (_, index) => ({ label: `Label ${index}`, value: `${index}0` }))
 
-    for (const size of [[1200, 630], [1080, 1080]] as const) {
-      const { text, warnings } = await renderWarnings({ description: 'Details', stats, title: 'Bento', variant: 'bento' }, size)
+    for (const size of [
+      [1200, 630],
+      [1080, 1080]
+    ] as const) {
+      const { text, warnings } = await renderWarnings(
+        { description: 'Details', stats, title: 'Bento', variant: 'bento' },
+        size
+      )
 
       expect(text).toEqual(expect.arrayContaining(['Bento', 'Details', '00', '10', '20', '30']))
 
       expect(text).not.toContain('40')
 
-      expect(warnings)
-        .toMatchObject([{ dropped: 1, field: 'stats', layout: 'bento', limit: 4 }])
+      expect(warnings).toMatchObject([{ dropped: 1, field: 'stats', layout: 'bento', limit: 4 }])
     }
 
-    expect(copy(await renderSvg({ ...complete, variant: 'bento' })).filter(text => text === 'Ada Example')).toHaveLength(1)
+    expect(
+      copy(await renderSvg({ ...complete, variant: 'bento' })).filter(text => text === 'Ada Example')
+    ).toHaveLength(1)
   })
 
-  it('moves the domain away from the beams on a poster', async () => {
+  test('moves the domain away from the beams on a poster', async () => {
     const brand = { domain: 'example.com', name: 'Example' }
     const domain = (svg: string) => Number(/y="([^"]+)"[^>]*>example\.com</u.exec(svg)?.[1])
 
@@ -393,11 +475,13 @@ describe('feature layouts', () => {
     expect(domain(await renderSvg({ pattern: 'beams', title: 'Simple' }, { brand }))).toBeLessThan(120)
   })
 
-  it('shows a badge on figure layouts only when a card sets one', async () => {
+  test('shows a badge on figure layouts only when a card sets one', async () => {
     for (const variant of ['bento', 'chart', 'compare', 'poster'] as const) {
       const plain = copy(await renderSvg({ title: 'Hello', variant }))
 
-      expect(copy(await renderSvg({ badge: 'New', title: 'Hello', variant }))).toEqual(expect.arrayContaining([...plain, 'NEW']))
+      expect(copy(await renderSvg({ badge: 'New', title: 'Hello', variant }))).toEqual(
+        expect.arrayContaining([...plain, 'NEW'])
+      )
 
       expect(plain).not.toContain('NEW')
     }
@@ -405,7 +489,7 @@ describe('feature layouts', () => {
 })
 
 describe('project layouts', () => {
-  it('receives measured drawing tools and the resolved theme', async () => {
+  test('receives measured drawing tools and the resolved theme', async () => {
     interface PricingCard extends PresetCardData {
       price: string
     }
@@ -413,12 +497,21 @@ describe('project layouts', () => {
     const renderer = createPresetRenderer<PricingCard>({
       brand: { name: 'Example' },
       layouts: {
-        pricing: ({ accent, copy: drawCopy, data, height, readableOn: readable, text, width, wrap }) => {
+        pricing: ({ accent, copy: drawCopy, data: card, height, readableOn: readable, text, width, wrap }) => {
           const lines = wrap('One short line that needs two', { maximumLines: 2, maximumWidth: 260, size: 30 })
 
-          return drawCopy({ bottom: height - 100, top: 136, width: 600, x: 72 }) +
-            text(data.price, { align: 'right', color: readable(accent), size: 120, weight: 800, x: width - 72, y: 300 }) +
+          return (
+            drawCopy({ bottom: height - 100, top: 136, width: 600, x: 72 }) +
+            text(card.price, {
+              align: 'right',
+              color: readable(accent),
+              size: 120,
+              weight: 800,
+              x: width - 72,
+              y: 300
+            }) +
             lines.map((line, index) => text(line, { size: 30, x: 800, y: 400 + index * 40 })).join('')
+          )
         }
       },
       theme: 'paper'
@@ -436,7 +529,7 @@ describe('project layouts', () => {
     expect(Buffer.isBuffer(await renderer(data, context('png')))).toBe(true)
   })
 
-  it('can own the complete canvas', async () => {
+  test('can own the complete canvas', async () => {
     const layouts = {
       poster: { footer: false, header: false, render: () => Promise.resolve('<rect id="poster"/>') }
     }
@@ -450,7 +543,7 @@ describe('project layouts', () => {
 })
 
 describe('preset themes', () => {
-  it.each(Object.entries(presetThemes))('keeps %s copy readable', (_name, theme) => {
+  test.each(Object.entries(presetThemes))('keeps %s copy readable', (_name, theme) => {
     for (const color of [theme.foreground, theme.muted]) {
       for (const surface of [theme.background, theme.panel]) {
         expect(contrast(color, surface)).toBeGreaterThanOrEqual(4.5)
@@ -460,7 +553,7 @@ describe('preset themes', () => {
     expect(contrast(theme.accent, readableOn(theme.accent, theme))).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('layers card colors over the configured palette', () => {
+  test('layers card colors over the configured palette', () => {
     expect(resolveTheme('paper', { accent: '#ff0000' })).toEqual({ ...presetThemes.paper, accent: '#ff0000' })
 
     expect(resolveTheme({ accent: '#ff0000' }, 'ocean')).toEqual(presetThemes.ocean)
@@ -470,7 +563,7 @@ describe('preset themes', () => {
 })
 
 describe('hue shifts', () => {
-  it('turns hex colors and leaves grays and other formats alone', () => {
+  test('turns hex colors and leaves grays and other formats alone', () => {
     expect(shiftHue('#ff0000', 120)).toBe('#00ff00')
 
     expect(shiftHue('#f00', -120)).toBe('#0000ff')
@@ -486,57 +579,68 @@ describe('hue shifts', () => {
 describe('copy measurement', () => {
   const font = { measure: (value: string, size: number) => value.length * size }
 
-  it('balances lines without adding one or changing the words', () => {
-    const parameters = { font, fontSize: 1, maximumLines: 3, maximumWidth: 24, value: 'Write it once and ship it anywhere' }
+  test('balances lines without adding one or changing the words', () => {
+    const parameters = {
+      font,
+      fontSize: 1,
+      maximumLines: 3,
+      maximumWidth: 24,
+      value: 'Write it once and ship it anywhere'
+    }
 
     expect(wrapMeasuredText(parameters)).toEqual(['Write it once and ship', 'it anywhere'])
 
     expect(balanceMeasuredText(parameters)).toEqual(['Write it once and', 'ship it anywhere'])
   })
 
-  it('does not mistake folded whitespace for truncated copy', () => {
-    expect(wrapMeasuredText({ font, fontSize: 1, maximumLines: 1, maximumWidth: 40, value: 'Folded\n  YAML   title' }))
-      .toEqual(['Folded YAML title'])
+  test('does not mistake folded whitespace for truncated copy', () => {
+    expect(
+      wrapMeasuredText({ font, fontSize: 1, maximumLines: 1, maximumWidth: 40, value: 'Folded\n  YAML   title' })
+    ).toEqual(['Folded YAML title'])
   })
 })
 
 describe('code snippets', () => {
-  it('removes shared indentation and outer blank lines', () => {
+  test('removes shared indentation and outer blank lines', () => {
     expect(codeLines('\n    if (ready) {\n\tgo()\r\n    }\n\n')).toEqual(['  if (ready) {', 'go()', '  }'])
   })
 
-  it('classifies tokens without treating URLs or private fields as comments', () => {
+  test('classifies tokens without treating URLs or private fields as comments', () => {
     const kinds = (line: string) => tokenizeLine(line).map(({ kind, value }) => [value, kind])
 
-    expect(kinds('const url = \'https://example.com\' // home')).toEqual([
+    expect(kinds("const url = 'https://example.com' // home")).toEqual([
       ['const', 'keyword'],
       ['url', 'plain'],
       ['=', 'punctuation'],
-      ['\'https://example.com\'', 'string'],
+      ["'https://example.com'", 'string'],
       ['// home', 'comment']
     ])
 
-    expect(kinds('this.#count')).toEqual([['this', 'keyword'], ['.#', 'punctuation'], ['count', 'plain']])
+    expect(kinds('this.#count')).toEqual([
+      ['this', 'keyword'],
+      ['.#', 'punctuation'],
+      ['count', 'plain']
+    ])
 
     expect(kinds('# install')).toEqual([['# install', 'comment']])
   })
 })
 
 describe('tight copy', () => {
-  it('marks copy as shortened when a long word was split before the lost text', () => {
+  test('marks copy as shortened when a long word was split before the lost text', () => {
     const font = { measure: (value: string) => value.length }
     const lines = wrapMeasuredText({ font, fontSize: 1, maximumLines: 4, maximumWidth: 2, value: 'aaaaaaaa  aa' })
 
     expect(lines).toEqual(['aa', 'aa', 'aa', 'a…'])
   })
 
-  it('shrinks a range of days instead of cutting it', async () => {
+  test('shrinks a range of days instead of cutting it', async () => {
     const event = { day: '24–26', month: 'Oct' }
 
     expect(copy(await renderSvg({ event, title: 'Summit', variant: 'event' }))).toContain('24–26')
   })
 
-  it('gives up supporting copy before overflowing its region', async () => {
+  test('gives up supporting copy before overflowing its region', async () => {
     const title = 'A long title '.repeat(20)
 
     const layout = (bottom: number): PresetLayout => ({
@@ -545,19 +649,25 @@ describe('tight copy', () => {
       render: ({ copy: draw }) => draw({ bottom, top: 136, width: 1056, x: 72 })
     })
 
-    const svg = await renderSvg({ description: 'gyp', layout: 'tight', title }, {
-      layouts: {
-        tight: layout(360)
+    const svg = await renderSvg(
+      { description: 'gyp', layout: 'tight', title },
+      {
+        layouts: {
+          tight: layout(360)
+        }
       }
-    })
+    )
 
     expect(copy(svg)).toContain('gyp')
 
-    const tight = await renderSvg({ description: 'gyp', layout: 'tight', title }, {
-      layouts: {
-        tight: layout(240)
+    const tight = await renderSvg(
+      { description: 'gyp', layout: 'tight', title },
+      {
+        layouts: {
+          tight: layout(240)
+        }
       }
-    })
+    )
 
     const baselines = [...tight.matchAll(/<text x="[^"]+" y="([^"]+)"/gu)].map(match => Number(match[1]))
 
@@ -566,11 +676,14 @@ describe('tight copy', () => {
     expect(Math.max(...baselines)).toBeLessThan(240)
   })
 
-  it('loads the uppercase initial of the configured brand', async () => {
+  test('loads the uppercase initial of the configured brand', async () => {
     const draw = async (data: PresetCardData, brand: string) => {
       const output = await createPresetRenderer({ brand: { name: brand } })(data, context('png'))
 
-      return sharp(output as Buffer).extract({ height: 90, left: 60, top: 40, width: 70 }).raw().toBuffer()
+      return sharp(output as Buffer)
+        .extract({ height: 90, left: 60, top: 40, width: 70 })
+        .raw()
+        .toBuffer()
     }
 
     const configured = await draw({ title: 'Hello' }, 'при')

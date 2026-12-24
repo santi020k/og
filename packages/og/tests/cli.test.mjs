@@ -9,23 +9,24 @@ import test from 'node:test'
 import { presetVariants } from '../dist/presets.js'
 import packageManifest from '../package.json' with { type: 'json' }
 
-const run = (command, args, cwd) => new Promise((resolve, reject) => {
-  const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
-  let stderr = ''
-  let stdout = ''
+const run = (command, args, cwd) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stderr = ''
+    let stdout = ''
 
-  child.stderr.on('data', chunk => {
-    stderr += chunk
+    child.stderr.on('data', chunk => {
+      stderr += chunk
+    })
+
+    child.stdout.on('data', chunk => {
+      stdout += chunk
+    })
+
+    child.on('error', reject)
+
+    child.on('exit', code => resolve({ code, stderr, stdout }))
   })
-
-  child.stdout.on('data', chunk => {
-    stdout += chunk
-  })
-
-  child.on('error', reject)
-
-  child.on('exit', code => resolve({ code, stderr, stdout }))
-})
 
 test('init creates a complete starter config', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-'))
@@ -54,7 +55,11 @@ test('init writes a working config for every preset and rejects unknown names', 
 
     for (const preset of presetVariants) {
       const config = `${preset}.config.mjs`
-      const created = await run(process.execPath, [cli, 'init', '-c', config, '--preset', preset, '--theme', 'paper'], root)
+      const created = await run(
+        process.execPath,
+        [cli, 'init', '-c', config, '--preset', preset, '--theme', 'paper'],
+        root
+      )
 
       assert.equal(created.code, 0, created.stderr)
 
@@ -113,7 +118,10 @@ test('check reports cards as stale when a module or file loaded by the config ch
   const second = path.join(workspace, 'second')
 
   try {
-    await write(first, 'app/og.config.mjs', `import { readFileSync } from 'node:fs'
+    await write(
+      first,
+      'app/og.config.mjs',
+      `import { readFileSync } from 'node:fs'
 import { draw } from './template.mjs'
 
 const note = readFileSync('note.txt', 'utf8')
@@ -122,14 +130,19 @@ export default {
   cards: [{ data: { title: 'Home' }, output: 'index.svg', route: { pathname: '/' } }],
   renderer: data => draw(data, note),
   routeManifest: { cacheBust: true },
-}\n`)
+}\n`
+    )
 
     // The published manifest holds this run's fingerprints, so reading it must not make cards stale.
-    await write(first, 'app/template.mjs', `import { existsSync } from 'node:fs'
+    await write(
+      first,
+      'app/template.mjs',
+      `import { existsSync } from 'node:fs'
 import { shared } from '../shared/brand.mjs'
 
 export const published = existsSync(new URL('./public/og/manifest.json', import.meta.url))
-export const draw = ({ title }, note) => \`<svg fill="\${shared}">\${title}\${note}</svg>\`\n`)
+export const draw = ({ title }, note) => \`<svg fill="\${shared}">\${title}\${note}</svg>\`\n`
+    )
 
     await write(first, 'shared/brand.mjs', 'export const shared = 1\n')
 
@@ -144,7 +157,10 @@ export const draw = ({ title }, note) => \`<svg fill="\${shared}">\${title}\${no
 
     assert.deepEqual((await command(second, 'check')).stale, [])
 
-    const changes = [['shared/brand.mjs', 'export const shared = 2\n'], ['app/note.txt', 'two']]
+    const changes = [
+      ['shared/brand.mjs', 'export const shared = 2\n'],
+      ['app/note.txt', 'two']
+    ]
 
     for (const [file, contents] of changes) {
       await write(first, file, contents)
@@ -166,16 +182,15 @@ test('loads an explicitly requested config file', async () => {
   try {
     const configPath = path.join(root, 'cards.mjs')
 
-    await writeFile(configPath, `export default {
+    await writeFile(
+      configPath,
+      `export default {
   cards: [{ data: { title: 'Explicit' }, output: 'index.svg' }],
   renderer: data => \`<svg>\${data.title}</svg>\`,
-}\n`)
-
-    const result = await run(
-      process.execPath,
-      [path.resolve('dist/cli.js'), 'generate', '--config', configPath],
-      root
+}\n`
     )
+
+    const result = await run(process.execPath, [path.resolve('dist/cli.js'), 'generate', '--config', configPath], root)
 
     assert.equal(result.code, 0, result.stderr)
 
@@ -189,17 +204,17 @@ test('discovers a package-level config shorthand and compares without writing', 
   const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-package-'))
 
   try {
-    await writeFile(
-      path.join(root, 'package.json'),
-      JSON.stringify({ 'santi-og': { config: 'scripts/cards.mjs' } })
-    )
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({ 'santi-og': { config: 'scripts/cards.mjs' } }))
 
     await mkdir(path.join(root, 'scripts'))
 
-    await writeFile(path.join(root, 'scripts/cards.mjs'), `export default {
+    await writeFile(
+      path.join(root, 'scripts/cards.mjs'),
+      `export default {
   cards: [{ data: { title: 'Package' }, output: 'index.svg' }],
   renderer: data => \`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">\${data.title}</svg>\`,
-}\n`)
+}\n`
+    )
 
     const cli = path.resolve('dist/cli.js')
     const generated = await run(process.execPath, [cli, 'generate'], root)
@@ -263,10 +278,13 @@ test('prints machine-readable generation and migration reports', async () => {
   try {
     const configPath = path.join(root, 'og.config.mjs')
 
-    await writeFile(configPath, `export default {
+    await writeFile(
+      configPath,
+      `export default {
   cards: [{ data: { title: 'Report' }, formats: ['png'], output: 'index.svg' }],
   renderer: (data, context) => context.format === 'svg' ? \`<svg>\${data.title}</svg>\` : Buffer.from(data.title),
-}\n`)
+}\n`
+    )
 
     const cli = path.resolve('dist/cli.js')
     const generated = await run(process.execPath, [cli, 'generate', '--json'], root)
@@ -317,7 +335,9 @@ test('audits a built site with JSON and SARIF output', async () => {
       '<?xml version="1.0"?><urlset><url><loc>https://example.com/</loc></url></urlset>'
     )
 
-    await writeFile(path.join(site, 'index.html'), `<!doctype html>
+    await writeFile(
+      path.join(site, 'index.html'),
+      `<!doctype html>
 <html lang="en"><head>
 <title>Example</title>
 <meta name="description" content="Example description">
@@ -338,30 +358,23 @@ test('audits a built site with JSON and SARIF output', async () => {
 <meta name="twitter:image" content="https://example.com/og/index.svg">
 <meta name="twitter:image:alt" content="Example card">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script>
-</head><body><h1>Example</h1></body></html>`)
+</head><body><h1>Example</h1></body></html>`
+    )
 
-    await writeFile(path.join(root, 'og.audit.config.mjs'), `export default {
+    await writeFile(
+      path.join(root, 'og.audit.config.mjs'),
+      `export default {
   directory: 'dist',
   siteUrl: 'https://example.com',
 }
-`)
+`
+    )
 
     const cli = path.resolve('dist/cli.js')
 
     const json = await run(
       process.execPath,
-      [
-        cli,
-        'audit',
-        '--root',
-        root,
-        '--site',
-        'dist',
-        '--site-url',
-        'https://example.com',
-        '--standards',
-        '--json'
-      ],
+      [cli, 'audit', '--root', root, '--site', 'dist', '--site-url', 'https://example.com', '--standards', '--json'],
       root
     )
 
@@ -387,23 +400,45 @@ test('audits a built site with JSON and SARIF output', async () => {
 
     assert.equal(path.basename(JSON.parse(configured.stdout).directory), 'dist')
 
+    const compact = await run(process.execPath, [cli, 'audit', '--json', '--compact'], root)
+    const report = JSON.parse(compact.stdout)
+
+    assert.equal(compact.code, 0, compact.stderr)
+
+    assert.equal(compact.stdout.trimEnd().split('\n').length, 1)
+
+    assert.equal(report.pages, undefined)
+
+    assert.equal(report.pageCount, JSON.parse(configured.stdout).pages.length)
+
+    assert.deepEqual(report.issues, JSON.parse(configured.stdout).issues)
+
     const launch = await run(process.execPath, [cli, 'audit', '--launch', '--json'], root)
 
     assert.equal(launch.code, 0, launch.stderr || launch.stdout)
 
-    await writeFile(path.join(site, 'robots.txt'), 'User-agent: *\nDisallow: /\nSitemap: https://example.com/sitemap.xml\n')
+    await writeFile(
+      path.join(site, 'robots.txt'),
+      'User-agent: *\nDisallow: /\nSitemap: https://example.com/sitemap.xml\n'
+    )
 
     const blocked = await run(process.execPath, [cli, 'audit', '--standards', '--launch', '--sarif'], root)
 
     assert.equal(blocked.code, 1, blocked.stderr)
 
-    assert.equal(JSON.parse(blocked.stdout).runs[0].results.filter(item => item.ruleId === 'robots-blocked-route').length, 1)
+    assert.equal(
+      JSON.parse(blocked.stdout).runs[0].results.filter(item => item.ruleId === 'robots-blocked-route').length,
+      1
+    )
 
-    await writeFile(path.join(root, 'og.audit.config.mjs'), `export default {
+    await writeFile(
+      path.join(root, 'og.audit.config.mjs'),
+      `export default {
       directory: 'dist',
       launch: { requiredRoutes: ['/missing/'] },
       siteUrl: 'https://example.com',
-    }`)
+    }`
+    )
 
     const required = await run(process.execPath, [cli, 'audit', '--launch', '--json'], root)
 
@@ -426,14 +461,20 @@ test('returns the original warning severity and a failing CI status on request',
   const cli = path.resolve('dist/cli.js')
 
   try {
-    await writeFile(path.join(root, 'index.html'), `<html lang="en"><head>
+    await writeFile(
+      path.join(root, 'index.html'),
+      `<html lang="en"><head>
       <title>Private</title><meta name="robots" content="noindex"><meta name="description" content="Hidden">
-      </head><body><h1>Private</h1></body></html>`)
+      </head><body><h1>Private</h1></body></html>`
+    )
 
-    await writeFile(path.join(root, 'og.audit.config.mjs'), `export default {
+    await writeFile(
+      path.join(root, 'og.audit.config.mjs'),
+      `export default {
       directory: '.',
       rules: [({ page }) => [{ code: 'test', file: page.file, route: page.route, severity: 'warning', message: 'Review.' }]]
-    }`)
+    }`
+    )
 
     const ordinary = await run(process.execPath, [cli, 'audit', '--json'], root)
     const strict = await run(process.execPath, [cli, 'audit', '--fail-on-warnings', '--json'], root)
@@ -452,7 +493,9 @@ test('inspects localhost metadata with machine-readable output', async () => {
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'content-type': 'text/html' })
 
-    response.end('<!doctype html><html lang="en"><head><title>Local project</title></head><body><h1>Local</h1></body></html>')
+    response.end(
+      '<!doctype html><html lang="en"><head><title>Local project</title></head><body><h1>Local</h1></body></html>'
+    )
   })
 
   await new Promise((resolve, reject) => {
@@ -485,8 +528,36 @@ test('inspects localhost metadata with machine-readable output', async () => {
     assert.equal(inspection.finalUrl, `http://127.0.0.1:${address.port}/`)
 
     assert.ok(inspection.summary.error > 0)
+
+    const compact = await run(
+      process.execPath,
+      [path.resolve('dist/cli.js'), 'inspect', `http://127.0.0.1:${address.port}`, '--json', '--compact'],
+      process.cwd()
+    )
+
+    const brief = JSON.parse(compact.stdout)
+
+    assert.equal(compact.code, 1, compact.stderr)
+
+    assert.equal(compact.stdout.trimEnd().split('\n').length, 1)
+
+    assert.equal(brief.command, 'inspect')
+
+    assert.equal(brief.metadata, undefined)
+
+    assert.ok(brief.checks.length > 0 && brief.checks.every(item => item.status !== 'pass'))
+
+    assert.deepEqual(brief.summary, inspection.summary)
+
+    const misplaced = await run(
+      process.execPath,
+      [path.resolve('dist/cli.js'), 'inspect', `http://127.0.0.1:${address.port}`, '--compact'],
+      process.cwd()
+    )
+
+    assert.match(misplaced.stderr, /--compact requires --json/u)
   } finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+    await new Promise((resolve, reject) => server.close(error => (error ? reject(error) : resolve())))
   }
 })
 
@@ -550,13 +621,15 @@ test('inspects every page in a sitemap and fails on titles that pages share', as
     }
 
     if (request.url === '/sitemap.xml') {
-      response.writeHead(200, { 'content-type': 'application/xml' })
+      response
+        .writeHead(200, { 'content-type': 'application/xml' })
         .end(`<urlset><url><loc>${origin}/</loc></url><url><loc>${origin}/about/</loc></url></urlset>`)
 
       return
     }
 
-    response.writeHead(200, { 'content-type': 'text/html' })
+    response
+      .writeHead(200, { 'content-type': 'text/html' })
       .end('<!doctype html><html lang="en"><head><title>Same title</title></head><body><h1>Page</h1></body></html>')
   })
 
@@ -574,7 +647,10 @@ test('inspects every page in a sitemap and fails on titles that pages share', as
 
     assert.equal(inspection.scope, 'site')
 
-    assert.deepEqual(inspection.pages.map(page => page.finalUrl), [url, `${url}about/`])
+    assert.deepEqual(
+      inspection.pages.map(page => page.finalUrl),
+      [url, `${url}about/`]
+    )
 
     assert.ok(inspection.checks.some(item => item.code === 'duplicate-title' && item.status === 'error'))
 
@@ -603,7 +679,10 @@ test('diff compares two builds and fails on metadata regressions', async () => {
     </head><body></body></html>`
 
   try {
-    for (const [name, image] of [['base', '/og/index.png'], ['head', '']]) {
+    for (const [name, image] of [
+      ['base', '/og/index.png'],
+      ['head', '']
+    ]) {
       await mkdir(path.join(root, name, 'drafts'), { recursive: true })
 
       await writeFile(path.join(root, name, 'index.html'), html('Home', image))
@@ -619,7 +698,11 @@ test('diff compares two builds and fails on metadata regressions', async () => {
 
     assert.match(text.stdout, /Compared 1 and 1 page\(s\): 1 error\(s\), 0 warning\(s\), 0 other change\(s\)/u)
 
-    const markdown = await run(process.execPath, [cli, 'diff', 'base', 'head', '--markdown', '--exclude', 'drafts/**'], root)
+    const markdown = await run(
+      process.execPath,
+      [cli, 'diff', 'base', 'head', '--markdown', '--exclude', 'drafts/**'],
+      root
+    )
 
     assert.match(markdown.stdout, /^<!-- santi-og-diff -->\n### Metadata changes/u)
 
@@ -649,15 +732,29 @@ test('previews and applies workspace upgrades while preserving pnpm policy and Y
   const root = await mkdtemp(path.join(tmpdir(), 'santi-og-cli-upgrade-'))
 
   try {
-    await writeFile(path.join(root, 'package.json'), `${JSON.stringify({
-      devDependencies: { '@santi020k/og': 'catalog:' }
-    }, null, 2)}\n`)
+    await writeFile(
+      path.join(root, 'package.json'),
+      `${JSON.stringify(
+        {
+          devDependencies: { '@santi020k/og': 'catalog:' }
+        },
+        null,
+        2
+      )}\n`
+    )
 
     await mkdir(path.join(root, 'apps', 'docs'), { recursive: true })
 
-    await writeFile(path.join(root, 'apps', 'docs', 'package.json'), `${JSON.stringify({
-      devDependencies: { '@santi020k/og': '0.3.0' }
-    }, null, 2)}\n`)
+    await writeFile(
+      path.join(root, 'apps', 'docs', 'package.json'),
+      `${JSON.stringify(
+        {
+          devDependencies: { '@santi020k/og': '0.3.0' }
+        },
+        null,
+        2
+      )}\n`
+    )
 
     const workspace = `# Keep the current release policy.
 packages:
@@ -699,7 +796,7 @@ overrides:
 
     const expected = workspace
       .replace('0.3.0  # Default', '0.4.0  # Default')
-      .replace('\'0.3.0\'', '\'0.4.0\'')
+      .replace("'0.3.0'", "'0.4.0'")
       .replace('*shared', '"0.4.0"')
 
     assert.equal(await readFile(workspacePath, 'utf8'), expected)
@@ -708,12 +805,10 @@ overrides:
 
     assert.match(await readFile(nested, 'utf8'), /"@santi020k\/og": "0\.4\.0"/)
 
-    assert.deepEqual(JSON.parse(result.stdout).changes.map(change => change.file), [
-      'apps/docs/package.json',
-      'pnpm-workspace.yaml',
-      'pnpm-workspace.yaml',
-      'pnpm-workspace.yaml'
-    ])
+    assert.deepEqual(
+      JSON.parse(result.stdout).changes.map(change => change.file),
+      ['apps/docs/package.json', 'pnpm-workspace.yaml', 'pnpm-workspace.yaml', 'pnpm-workspace.yaml']
+    )
   } finally {
     await rm(root, { force: true, recursive: true })
   }
@@ -766,11 +861,7 @@ catalogs:
 
     await writeFile(workspacePath, workspace)
 
-    const result = await run(
-      process.execPath,
-      [path.resolve('dist/cli.js'), 'upgrade', '--json'],
-      root
-    )
+    const result = await run(process.execPath, [path.resolve('dist/cli.js'), 'upgrade', '--json'], root)
 
     assert.equal(result.code, 0, result.stderr)
 

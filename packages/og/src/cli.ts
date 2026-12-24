@@ -12,15 +12,10 @@ import { compare } from './compare.js'
 import { fileExists } from './files.js'
 import { generate } from './generate.js'
 import { inspectSite, inspectUrl, type SiteInspection, type UrlInspection } from './inspect.js'
+import { compactAuditReport, compactSiteInspection, compactUrlInspection, formatJson } from './json-report.js'
 import { type PresetThemeName, presetThemes } from './preset-themes.js'
 import { type PresetVariant, presetVariants } from './preset-types.js'
-import {
-  auditProject,
-  CONFIG_NAMES,
-  findConfig,
-  loadConfig,
-  type ProjectAuditOptions
-} from './project.js'
+import { auditProject, CONFIG_NAMES, findConfig, loadConfig, type ProjectAuditOptions } from './project.js'
 import { createMigrationReport } from './report.js'
 import { upgradeProject } from './upgrade.js'
 import { GENERATOR_VERSION } from './version.js'
@@ -37,7 +32,7 @@ Usage:
   santi-og check [options]
   santi-og compare [options]
   santi-og audit [--site <directory>] [options]
-  santi-og inspect <url...> [--sitemap] [--json | --open]
+  santi-og inspect <url...> [--sitemap] [--json [--compact] | --open]
   santi-og diff <base> <head> [--json | --markdown]
   santi-og init [options]
   santi-og migrate --report [options]
@@ -52,6 +47,8 @@ Options:
   --clean               Remove outputs for cards deleted from the config
   --silent              Hide per-file progress
   --json                Print a machine-readable JSON result
+  --compact             With audit or inspect --json: print one line with every finding, but no
+                        per-page metadata and no passing checks
   --open                Open an interactive local inspection report
   --sitemap             Inspect every page in the site's sitemap and compare them
   --limit <n>           Most pages inspected with --sitemap or several URLs (default: 50)
@@ -91,15 +88,15 @@ const parseConcurrency = (value: string | undefined): number | 'auto' | undefine
 
 /** Example data for presets that draw more than a title and description. */
 const starterFields: Partial<Record<PresetVariant, string>> = {
-  bento: '      stats: [{ label: \'Pages\', value: \'128\' }, { label: \'Themes\', value: \'7\' }],\n',
-  chart: '      chart: [{ amount: 48, label: \'Before\' }, { amount: 12, label: \'After\' }],\n',
-  code: '      code: { content: \'pnpm add my-project\', filename: \'Terminal\' },\n',
-  compare: '      compare: { after: { label: \'After\', value: \'12 s\' }, before: { label: \'Before\', value: \'48 s\' } },\n',
-  event: '      event: { day: \'24\', location: \'Online\', month: \'Oct\', time: \'18:00 UTC\' },\n',
-  profile: '      author: { name: \'Your name\' },\n',
-  quote: '      author: { name: \'Your name\', role: \'Maintainer\' },\n',
-  release: '      release: { changes: [{ kind: \'Added\', text: \'Social cards\' }], version: \'1.0\' },\n',
-  stats: '      stats: [{ label: \'Pages\', value: \'128\' }, { label: \'Cached\', value: \'99%\' }],\n'
+  bento: "      stats: [{ label: 'Pages', value: '128' }, { label: 'Themes', value: '7' }],\n",
+  chart: "      chart: [{ amount: 48, label: 'Before' }, { amount: 12, label: 'After' }],\n",
+  code: "      code: { content: 'pnpm add my-project', filename: 'Terminal' },\n",
+  compare: "      compare: { after: { label: 'After', value: '12 s' }, before: { label: 'Before', value: '48 s' } },\n",
+  event: "      event: { day: '24', location: 'Online', month: 'Oct', time: '18:00 UTC' },\n",
+  profile: "      author: { name: 'Your name' },\n",
+  quote: "      author: { name: 'Your name', role: 'Maintainer' },\n",
+  release: "      release: { changes: [{ kind: 'Added', text: 'Social cards' }], version: '1.0' },\n",
+  stats: "      stats: [{ label: 'Pages', value: '128' }, { label: 'Cached', value: '99%' }],\n"
 }
 
 const initialConfig = (variant: PresetVariant, theme: PresetThemeName): string => `\
@@ -129,9 +126,7 @@ export default definePresetConfig({
 })
 `
 
-const isPreset = (value: string): value is PresetVariant => (
-  presetVariants.some(variant => variant === value)
-)
+const isPreset = (value: string): value is PresetVariant => (presetVariants as readonly string[]).includes(value)
 
 const isTheme = (value: string): value is PresetThemeName => Object.hasOwn(presetThemes, value)
 
@@ -175,10 +170,7 @@ const reportCheck = (stale: readonly string[], total: number): void => {
   process.stdout.write(`All ${total} OG image(s) are current.\n`)
 }
 
-const executeGeneration = async (
-  command: string,
-  commandOptions: GenerationCommandOptions
-): Promise<void> => {
+const executeGeneration = async (command: string, commandOptions: GenerationCommandOptions): Promise<void> => {
   const configPath = await findConfig(commandOptions.config)
   const configContents = await readFile(configPath, 'utf8')
   const loaded = await loadConfig(configPath)
@@ -197,11 +189,13 @@ const executeGeneration = async (
       ...(concurrency === undefined ? {} : { concurrency })
     })
 
-    const exceedsThreshold = threshold !== undefined && comparisons.some(comparison => (
-      comparison.status !== 'identical' && (
-        comparison.pixelDifference === undefined || comparison.pixelDifference.ratio > threshold
+    const exceedsThreshold =
+      threshold !== undefined &&
+      comparisons.some(
+        comparison =>
+          comparison.status !== 'identical' &&
+          (comparison.pixelDifference === undefined || comparison.pixelDifference.ratio > threshold)
       )
-    ))
 
     if (commandOptions.json) {
       process.stdout.write(`${JSON.stringify({ command, comparisons, version: VERSION }, null, 2)}\n`)
@@ -215,9 +209,9 @@ const executeGeneration = async (
       const actual = `${comparison.actual.width ?? '?'}x${comparison.actual.height ?? '?'} ${comparison.actual.format ?? 'unknown'} ${comparison.actual.bytes} B`
       const expected = comparison.expected ? `, previous ${comparison.expected.bytes} B` : ''
 
-      const pixels = comparison.pixelDifference ?
-        `, pixels ${comparison.pixelDifference.different}/${comparison.pixelDifference.total} (${(comparison.pixelDifference.ratio * 100).toFixed(4)}%)` :
-        ''
+      const pixels = comparison.pixelDifference
+        ? `, pixels ${comparison.pixelDifference.different}/${comparison.pixelDifference.total} (${(comparison.pixelDifference.ratio * 100).toFixed(4)}%)`
+        : ''
 
       process.stdout.write(`  ${comparison.status.padEnd(9)} ${comparison.output}: ${actual}${expected}${pixels}\n`)
     }
@@ -233,13 +227,13 @@ const executeGeneration = async (
     configFingerprint: configContents,
     ...(concurrency === undefined ? {} : { concurrency }),
     ...(commandOptions.force === undefined ? {} : { force: commandOptions.force }),
-    ...(commandOptions.silent || commandOptions.json ?
-      {} :
-      {
-        onEvent: event => {
-          process.stdout.write(`  ${event.type.padEnd(5)} ${event.output}\n`)
-        }
-      })
+    ...(commandOptions.silent || commandOptions.json
+      ? {}
+      : {
+          onEvent: event => {
+            process.stdout.write(`  ${event.type.padEnd(5)} ${event.output}\n`)
+          }
+        })
   })
 
   if (command === 'check') {
@@ -261,7 +255,7 @@ const executeGeneration = async (
   } else {
     process.stdout.write(
       `Generated ${result.generated.length}, skipped ${result.skipped.length}, cleaned ${result.cleaned.length} ` +
-      `in ${Math.round(result.elapsedMilliseconds)}ms (generator ${result.version}${result.cacheKey ? `, ${result.cacheKey}` : ''}).\n`
+        `in ${Math.round(result.elapsedMilliseconds)}ms (generator ${result.version}${result.cacheKey ? `, ${result.cacheKey}` : ''}).\n`
     )
   }
 }
@@ -282,11 +276,11 @@ const executeMigrationReport = async (requestedConfig: string | undefined, json:
 
   process.stdout.write(`  ${report.logicalCards} logical card(s), ${report.physicalOutputs} physical output(s)\n`)
 
-  const renderer = report.customRenderer ? 'custom renderer' : report.cacheKey ?? 'preset renderer'
+  const renderer = report.customRenderer ? 'custom renderer' : (report.cacheKey ?? 'preset renderer')
 
   process.stdout.write(`  ${report.configLines} config line(s), ${renderer}\n`)
 
-  report.recommendations.forEach(recommendation => process.stdout.write(`  - ${recommendation}\n`))
+  for (const recommendation of report.recommendations) process.stdout.write(`  - ${recommendation}\n`)
 }
 
 const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], json: boolean): Promise<void> => {
@@ -308,16 +302,21 @@ const executeUpgrade = async (options: Parameters<typeof upgradeProject>[0], jso
 
   process.stdout.write(`${action} @santi020k/og to ${result.version} for ${result.packageManager}.\n`)
 
-  result.changes.forEach(change => process.stdout.write(`  ${change.file}: ${change.from} -> ${change.to}\n`))
+  for (const change of result.changes) process.stdout.write(`  ${change.file}: ${change.from} -> ${change.to}\n`)
 
   if (!result.dryRun) process.stdout.write(`Run ${result.packageManager} install to refresh the lockfile.\n`)
 }
 
-const executeAudit = async (options: ProjectAuditOptions & {
-  json: boolean
-  sarif: boolean
-}): Promise<void> => {
+const executeAudit = async (
+  options: ProjectAuditOptions & {
+    compact: boolean
+    json: boolean
+    sarif: boolean
+  }
+): Promise<void> => {
   if (options.json && options.sarif) throw new Error('Use either --json or --sarif, not both.')
+
+  if (options.compact && !options.json) throw new Error('--compact requires --json.')
 
   const { maxImageBytes } = options
 
@@ -330,7 +329,11 @@ const executeAudit = async (options: ProjectAuditOptions & {
   if (options.sarif) {
     process.stdout.write(`${JSON.stringify(auditToSarif(result), null, 2)}\n`)
   } else if (options.json) {
-    process.stdout.write(`${JSON.stringify({ command: 'audit', ...result }, null, 2)}\n`)
+    const report = options.compact
+      ? { command: 'audit', ...compactAuditReport(result) }
+      : { command: 'audit', ...result }
+
+    process.stdout.write(formatJson(report, options.compact))
   } else {
     for (const item of result.issues) {
       process.stdout.write(`  ${item.severity.padEnd(7)} ${item.route} [${item.code}] ${item.message}\n`)
@@ -342,7 +345,9 @@ const executeAudit = async (options: ProjectAuditOptions & {
       process.stdout.write('Root causes:\n')
 
       for (const summary of summaries) {
-        process.stdout.write(`  ${summary.severity.padEnd(7)} [${summary.code}] ${summary.count} finding(s) across ${summary.routes.length} route(s)\n`)
+        process.stdout.write(
+          `  ${summary.severity.padEnd(7)} [${summary.code}] ${summary.count} finding(s) across ${summary.routes.length} route(s)\n`
+        )
       }
     }
 
@@ -354,19 +359,26 @@ const executeAudit = async (options: ProjectAuditOptions & {
   if (!result.passed) process.exitCode = 1
 }
 
-const escapeHtml = (value: string): string => value
-  .replaceAll('&', '&amp;')
-  .replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;')
-  .replaceAll('"', '&quot;')
-  .replaceAll('\'', '&#39;')
+const escapeHtml = (value: string): string =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 
 const inspectionReportHtml = (result: UrlInspection): string => {
-  const checks = result.checks.map(item => `<li class="${item.status}">
+  const checks = result.checks
+    .map(
+      item => `<li class="${item.status}">
     <span>${escapeHtml(item.status)}</span><div><strong>${escapeHtml(item.label)}</strong><p>${escapeHtml(item.message)}</p></div>
-  </li>`).join('')
+  </li>`
+    )
+    .join('')
 
-  const image = result.image ? `<img src="${escapeHtml(result.image.url)}" alt="${escapeHtml(result.metadata.openGraph['og:image:alt'] ?? 'Inspected social image')}" referrerpolicy="no-referrer">` : ''
+  const image = result.image
+    ? `<img src="${escapeHtml(result.image.url)}" alt="${escapeHtml(result.metadata.openGraph['og:image:alt'] ?? 'Inspected social image')}" referrerpolicy="no-referrer">`
+    : ''
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Metadata inspection — ${escapeHtml(result.finalUrl)}</title><style>
@@ -402,12 +414,15 @@ const serveInspectionReport = async (result: UrlInspection): Promise<void> => {
       return
     }
 
-    response.writeHead(200, {
-      'cache-control': 'no-store',
-      'content-security-policy': 'default-src \'none\'; img-src http: https:; style-src \'unsafe-inline\'; base-uri \'none\'; frame-ancestors \'none\'',
-      'content-type': 'text/html; charset=utf-8',
-      'referrer-policy': 'no-referrer'
-    }).end(html)
+    response
+      .writeHead(200, {
+        'cache-control': 'no-store',
+        'content-security-policy':
+          "default-src 'none'; img-src http: https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        'content-type': 'text/html; charset=utf-8',
+        'referrer-policy': 'no-referrer'
+      })
+      .end(html)
   })
 
   await new Promise<void>((resolve, reject) => {
@@ -436,7 +451,7 @@ const reportInspection = (result: UrlInspection): void => {
 
   process.stdout.write(
     `Score ${result.score}/100: ${result.summary.pass} passed, ${result.summary.warning} warning(s), ${result.summary.error} error(s) ` +
-    `in ${result.elapsedMilliseconds}ms.\n`
+      `in ${result.elapsedMilliseconds}ms.\n`
   )
 }
 
@@ -459,20 +474,29 @@ const reportSiteInspection = (result: SiteInspection): void => {
 
   process.stdout.write(
     `Inspected ${result.pages.length} page(s), lowest score ${result.score}/100: ` +
-    `${result.summary.warning} warning(s), ${result.summary.error} error(s).\n`
+      `${result.summary.warning} warning(s), ${result.summary.error} error(s).\n`
   )
 }
 
 const executeInspect = async (
   urls: readonly string[],
-  options: { failOnWarnings: boolean, json: boolean, limit: string | undefined, open: boolean, sitemap: boolean }
+  options: {
+    compact: boolean
+    failOnWarnings: boolean
+    json: boolean
+    limit: string | undefined
+    open: boolean
+    sitemap: boolean
+  }
 ): Promise<void> => {
-  const { failOnWarnings, json, open } = options
+  const { compact, failOnWarnings, json, open } = options
   const [url] = urls
 
   if (!url) throw new Error('The inspect command requires a URL.')
 
   if (json && open) throw new Error('Use either --json or --open, not both.')
+
+  if (compact && !json) throw new Error('--compact requires --json.')
 
   if (options.sitemap || urls.length > 1) {
     if (open) throw new Error('--open inspects one page. Remove --sitemap or the other URLs.')
@@ -483,8 +507,11 @@ const executeInspect = async (
     })
 
     // A site report and a page report have different shapes, which scope tells apart.
-    if (json) process.stdout.write(`${JSON.stringify({ command: 'inspect', scope: 'site', ...site }, null, 2)}\n`)
-    else reportSiteInspection(site)
+    if (json) {
+      const report = compact ? compactSiteInspection(site) : site
+
+      process.stdout.write(formatJson({ command: 'inspect', scope: 'site', ...report }, compact))
+    } else reportSiteInspection(site)
 
     if (site.summary.error > 0 || (failOnWarnings && site.summary.warning > 0)) process.exitCode = 1
 
@@ -495,8 +522,11 @@ const executeInspect = async (
 
   const result = await inspectUrl(url)
 
-  if (json) process.stdout.write(`${JSON.stringify({ command: 'inspect', scope: 'page', ...result }, null, 2)}\n`)
-  else reportInspection(result)
+  if (json) {
+    const report = compact ? compactUrlInspection(result) : result
+
+    process.stdout.write(formatJson({ command: 'inspect', scope: 'page', ...report }, compact))
+  } else reportInspection(result)
 
   if (result.summary.error > 0 || (failOnWarnings && result.summary.warning > 0)) process.exitCode = 1
 
@@ -509,27 +539,27 @@ const reportBuildDiff = (diff: BuildDiff): void => {
   for (const change of diff.changes) {
     const values = [change.before && `was ${change.before}`, change.after && `now ${change.after}`].filter(Boolean)
 
-    const detail = values.length && change.field !== 'schemaTypes' && change.field !== 'alternates' ?
-      ` (${values.join(', ')})` :
-      ''
+    const detail =
+      values.length && change.field !== 'schemaTypes' && change.field !== 'alternates' ? ` (${values.join(', ')})` : ''
 
     process.stdout.write(`${change.severity.padEnd(7)} ${change.route}  ${change.message}${detail}\n`)
   }
 
   process.stdout.write(
     `Compared ${String(diff.pages.base)} and ${String(diff.pages.head)} page(s): ${String(error)} error(s), ` +
-    `${String(warning)} warning(s), ${String(info)} other change(s). ` +
-    `${String(diff.added.length)} added, ${String(diff.removed.length)} removed.\n`
+      `${String(warning)} warning(s), ${String(info)} other change(s). ` +
+      `${String(diff.added.length)} added, ${String(diff.removed.length)} removed.\n`
   )
 }
 
 const executeDiff = async (
   directories: readonly string[],
-  options: { exclude: readonly string[], failOnWarnings: boolean, json: boolean, markdown: boolean }
+  options: { exclude: readonly string[]; failOnWarnings: boolean; json: boolean; markdown: boolean }
 ): Promise<void> => {
   const [base, head, extra] = directories
 
-  if (!base || !head || extra) throw new Error('The diff command compares two build directories: santi-og diff <base> <head>.')
+  if (!base || !head || extra)
+    throw new Error('The diff command compares two build directories: santi-og diff <base> <head>.')
 
   if (options.json && options.markdown) throw new Error('Use either --json or --markdown, not both.')
 
@@ -548,6 +578,7 @@ const run = async (): Promise<void> => {
     options: {
       'allow-new-release': { type: 'boolean' },
       clean: { type: 'boolean' },
+      compact: { type: 'boolean' },
       concurrency: { type: 'string' },
       config: { short: 'c', type: 'string' },
       'dry-run': { type: 'boolean' },
@@ -612,7 +643,8 @@ const run = async (): Promise<void> => {
   }
 
   for (const option of ['preset', 'theme'] as const) {
-    if (parsed.values[option] !== undefined && command !== 'init') throw new Error(`--${option} requires the init command.`)
+    if (parsed.values[option] !== undefined && command !== 'init')
+      throw new Error(`--${option} requires the init command.`)
   }
 
   if (failOnWarnings && !['audit', 'diff', 'inspect'].includes(command)) {
@@ -631,6 +663,7 @@ const run = async (): Promise<void> => {
 
   if (command === 'audit') {
     await executeAudit({
+      compact: parsed.values.compact ?? false,
       config: parsed.values.config,
       directory: parsed.values.site,
       failOnWarnings,
@@ -638,7 +671,9 @@ const run = async (): Promise<void> => {
       launch: parsed.values.launch ?? false,
       llms: parsed.values.llms ?? false,
       manifest: parsed.values.manifest,
-      ...(parsed.values['max-image-bytes'] === undefined ? {} : { maxImageBytes: Number(parsed.values['max-image-bytes']) }),
+      ...(parsed.values['max-image-bytes'] === undefined
+        ? {}
+        : { maxImageBytes: Number(parsed.values['max-image-bytes']) }),
       requireUniqueImages: parsed.values['unique-images'] ?? false,
       root: parsed.values.root,
       sarif: parsed.values.sarif ?? false,
@@ -670,6 +705,7 @@ const run = async (): Promise<void> => {
 
   if (command === 'inspect') {
     await executeInspect(parsed.positionals.slice(1), {
+      compact: parsed.values.compact ?? false,
       failOnWarnings,
       json: parsed.values.json ?? false,
       limit: parsed.values.limit,
@@ -681,12 +717,15 @@ const run = async (): Promise<void> => {
   }
 
   if (command === 'upgrade') {
-    await executeUpgrade({
-      allowNewRelease: parsed.values['allow-new-release'] ?? false,
-      dryRun: parsed.values['dry-run'] ?? false,
-      ...(parsed.values.root ? { root: parsed.values.root } : {}),
-      version: parsed.values.to ?? VERSION
-    }, parsed.values.json ?? false)
+    await executeUpgrade(
+      {
+        allowNewRelease: parsed.values['allow-new-release'] ?? false,
+        dryRun: parsed.values['dry-run'] ?? false,
+        ...(parsed.values.root ? { root: parsed.values.root } : {}),
+        version: parsed.values.to ?? VERSION
+      },
+      parsed.values.json ?? false
+    )
 
     return
   }

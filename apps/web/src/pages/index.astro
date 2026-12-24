@@ -4,8 +4,6 @@ import Icon from '@santi020k/lumen-astro/components/Icon'
 import InstallCommand from '@santi020k/lumen-astro/components/InstallCommand'
 import ScrollReveal from '@santi020k/lumen-astro/components/ScrollReveal'
 import Stat from '@santi020k/lumen-astro/components/Stat'
-
-import BaseLayout from '../layouts/BaseLayout.astro'
 import { presetExamples } from '../../presets.mjs'
 import { pages } from '../../site.mjs'
 import PresetGallery from '../components/PresetGallery.astro'
@@ -13,6 +11,7 @@ import SiteFooter from '../components/SiteFooter.astro'
 import SiteHeader from '../components/SiteHeader.astro'
 import SizeGallery from '../components/SizeGallery.astro'
 import ThemeGallery from '../components/ThemeGallery.astro'
+import BaseLayout from '../layouts/BaseLayout.astro'
 
 const description = pages.home.description
 
@@ -38,9 +37,21 @@ const features = [
 ] as const
 
 const steps = [
-  ['01', 'Describe the page', 'Provide a title, description, badge, route, and optional image—or collect them from Astro content.'],
-  ['02', 'Choose the visual', 'Use a built-in preset, customize its brand and theme, or bring a Sharp or Satori renderer.'],
-  ['03', 'Generate with confidence', 'Build in parallel, skip unchanged cards, and verify committed output without mutating CI.']
+  [
+    '01',
+    'Describe the page',
+    'Provide a title, description, badge, route, and optional image—or collect them from Astro content.'
+  ],
+  [
+    '02',
+    'Choose the visual',
+    'Use a built-in preset, customize its brand and theme, or bring a Sharp or Satori renderer.'
+  ],
+  [
+    '03',
+    'Generate with confidence',
+    'Build in parallel, skip unchanged cards, and verify committed output without mutating CI.'
+  ]
 ]
 ---
 

@@ -29,13 +29,22 @@ const sizeCards = sizeExamples.map(({ data, height, output, width }) => ({ data,
 
 export default definePresetConfig({
   routeManifest: { file: 'public/og/manifest.json', publicPath: '/og', cacheBust: true },
-  cards: [...Object.values(pages).map(page => site.card(page, {
-    data: definition => ({
-      title: definition.title, description: page.cardDescription, variant: page.variant,
-      badge: page.pathname === '/' ? 'Open Graph' : page.title,
-      ...(page.variant === 'product' ? productImage : {})
-    })
-  })), ...galleryCards, ...themeCards, ...sizeCards],
+  cards: [
+    ...Object.values(pages).map(page =>
+      site.card(page, {
+        data: definition => ({
+          title: definition.title,
+          description: page.cardDescription,
+          variant: page.variant,
+          badge: page.pathname === '/' ? 'Open Graph' : page.title,
+          ...(page.variant === 'product' ? productImage : {})
+        })
+      })
+    ),
+    ...galleryCards,
+    ...themeCards,
+    ...sizeCards
+  ],
   cache: { sources: ['presets.mjs', 'public/icon.svg'] },
   clean: true,
   icons: {

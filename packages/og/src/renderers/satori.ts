@@ -12,18 +12,14 @@ import type { SharpRendererOptions } from './sharp.js'
 
 type SatoriNode = Parameters<typeof satori>[0]
 
-const isHtmlNode = (value: unknown): value is SatoriNode => (
+const isHtmlNode = (value: unknown): value is SatoriNode =>
   typeof value === 'object' && value !== null && 'type' in value && 'props' in value
-)
 
 // satori-html copies a plain string one character at a time, which takes seconds with embedded images.
 const asTemplate = (value: string): TemplateStringsArray => Object.assign([value], { raw: [value] })
 
 /** Typed wrapper around satori-html whose upstream VNode type is structurally accepted by Satori. */
-export const html = (
-  templates: string | TemplateStringsArray,
-  ...expressions: unknown[]
-): SatoriNode => {
+export const html = (templates: string | TemplateStringsArray, ...expressions: unknown[]): SatoriNode => {
   const template = typeof templates === 'string' && !expressions.length ? asTemplate(templates) : templates
   const node: unknown = createHtml(template, ...expressions)
 
@@ -43,7 +39,8 @@ export interface SatoriRendererOptions<T> {
   template: (data: T, context: OgRenderContext) => Promise<SatoriNode> | SatoriNode
 }
 
-export const createSatoriRenderer = <T>(options: SatoriRendererOptions<T>): OgRenderer<T> => (
+export const createSatoriRenderer =
+  <T>(options: SatoriRendererOptions<T>): OgRenderer<T> =>
   async (data, context) => {
     const svg = await satori(await options.template(data, context), {
       ...options.satori,
@@ -78,12 +75,9 @@ export const createSatoriRenderer = <T>(options: SatoriRendererOptions<T>): OgRe
         return image.webp(options.sharp?.webp).toBuffer()
     }
   }
-)
 
 /** Create workers directly from a module exporting SatoriRendererOptions. */
-export const createSatoriWorkerRenderer = <T = unknown>(
-  options: WorkerRendererOptions
-): OgWorkerRenderer<T> => ({
+export const createSatoriWorkerRenderer = <T = unknown>(options: WorkerRendererOptions): OgWorkerRenderer<T> => ({
   exportName: options.exportName ?? 'default',
   factoryModule: fileURLToPath(new URL('./satori-worker-factory.js', import.meta.url)),
   kind: 'worker',

@@ -5,17 +5,13 @@ import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 
 import sharp from 'sharp'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it as test } from 'vitest'
 
 import * as legacyAstro from '../src/astro.js'
 import { defineConfig } from '../src/config.js'
 import { collectContentCards, readContent } from '../src/content.js'
 import { generate } from '../src/generate.js'
-import {
-  createPresetRenderer,
-  definePresetConfig,
-  type PresetCardData
-} from '../src/presets.js'
+import { createPresetRenderer, definePresetConfig, type PresetCardData } from '../src/presets.js'
 import { createMigrationReport } from '../src/report.js'
 import { createFontLoader, wrapMeasuredText } from '../src/typography.js'
 
@@ -30,14 +26,18 @@ const createRoot = async (): Promise<string> => {
 }
 
 afterEach(async () => {
-  await Promise.all(directories.splice(0).map(directory => rm(directory, {
-    force: true,
-    recursive: true
-  })))
+  await Promise.all(
+    directories.splice(0).map(directory =>
+      rm(directory, {
+        force: true,
+        recursive: true
+      })
+    )
+  )
 })
 
 describe('preset renderer', () => {
-  it('renders up to four cards at a time by default without changing the output', async () => {
+  test('renders up to four cards at a time by default without changing the output', async () => {
     const root = await createRoot()
     let active = 0
     let peak = 0
@@ -61,9 +61,10 @@ describe('preset renderer', () => {
       root
     })
 
-    const read = () => Promise.all(config.cards instanceof Array ?
-      config.cards.map(card => readFile(path.join(root, 'public/og', card.output))) :
-      [])
+    const read = () =>
+      Promise.all(
+        Array.isArray(config.cards) ? config.cards.map(card => readFile(path.join(root, 'public/og', card.output))) : []
+      )
 
     const result = await generate(config)
     const together = await read()
@@ -83,7 +84,7 @@ describe('preset renderer', () => {
     expect(await read()).toEqual(together)
   })
 
-  it('renders neutral layouts in every supported raster workflow', async () => {
+  test('renders neutral layouts in every supported raster workflow', async () => {
     const renderer = createPresetRenderer({
       brand: { domain: 'example.com', name: 'Example' },
       theme: { accent: '#ff3366' },
@@ -112,7 +113,7 @@ describe('preset renderer', () => {
     })
   })
 
-  it.each(['simple', 'article', 'code', 'docs', 'product', 'profile'] as const)(
+  test.each(['simple', 'article', 'code', 'docs', 'product', 'profile'] as const)(
     'scales the complete %s layout to smaller output dimensions deterministically',
     async variant => {
       const renderer = createPresetRenderer({ brand: { domain: 'example.com', name: 'Example' } })
@@ -147,19 +148,24 @@ describe('preset renderer', () => {
     }
   )
 
-  it('keeps three title lines and two description lines above the footer', async () => {
+  test('keeps three title lines and two description lines above the footer', async () => {
     const renderer = createPresetRenderer()
 
-    const output = await renderer({
-      description: 'Thoughtful previews deserve enough space for the full story, with readable copy and a comfortable rhythm even when the title takes three lines.',
-      title: 'Thoughtful design makes room for people, their ideas, and the stories they want to share with the world.'
-    }, {
-      format: 'svg',
-      height: 630,
-      outputPath: '/tmp/long-copy.svg',
-      root: '/tmp',
-      width: 1200
-    })
+    const output = await renderer(
+      {
+        description:
+          'Thoughtful previews deserve enough space for the full story, with readable copy and a comfortable rhythm even when the title takes three lines.',
+        title:
+          'Thoughtful design makes room for people, their ideas, and the stories they want to share with the world.'
+      },
+      {
+        format: 'svg',
+        height: 630,
+        outputPath: '/tmp/long-copy.svg',
+        root: '/tmp',
+        width: 1200
+      }
+    )
 
     if (typeof output !== 'string') throw new Error('Expected SVG output.')
 
@@ -183,7 +189,7 @@ describe('preset renderer', () => {
     expect(description.y - description.size).toBeGreaterThan(lastTitle.y + lastTitle.size * 0.2)
   })
 
-  it('bounds long header and badge copy instead of overflowing its allocated space', async () => {
+  test('bounds long header and badge copy instead of overflowing its allocated space', async () => {
     const renderer = createPresetRenderer({
       brand: {
         domain: 'a-very-long-domain-name-for-an-example-organization.example.com',
@@ -192,28 +198,32 @@ describe('preset renderer', () => {
       variant: 'docs'
     })
 
-    const output = await renderer({
-      badge: 'An exceptionally long category label that should stay within the content column',
-      title: 'Readable at every length'
-    }, {
-      format: 'svg',
-      height: 630,
-      outputPath: '/tmp/long-header.svg',
-      root: '/tmp',
-      width: 1200
-    })
+    const output = await renderer(
+      {
+        badge: 'An exceptionally long category label that should stay within the content column',
+        title: 'Readable at every length'
+      },
+      {
+        format: 'svg',
+        height: 630,
+        outputPath: '/tmp/long-header.svg',
+        root: '/tmp',
+        width: 1200
+      }
+    )
 
     if (typeof output !== 'string') throw new Error('Expected SVG output.')
 
-    const text = [...output.matchAll(/<text [^>]+>([^<]*)<\/text>/gu)]
-      .map(match => match[1] ?? '')
+    const text = [...output.matchAll(/<text [^>]+>([^<]*)<\/text>/gu)].map(match => match[1] ?? '')
 
     expect(text.filter(value => value.endsWith('…'))).toHaveLength(3)
 
-    expect(text).not.toContain('An exceptionally long category label that should stay within the content column'.toUpperCase())
+    expect(text).not.toContain(
+      'An exceptionally long category label that should stay within the content column'.toUpperCase()
+    )
   })
 
-  it('uses the configured foreground and panel in light-theme decorations', async () => {
+  test('uses the configured foreground and panel in light-theme decorations', async () => {
     const renderer = createPresetRenderer({
       theme: {
         accent: '#6d28d9',
@@ -225,13 +235,16 @@ describe('preset renderer', () => {
     })
 
     for (const variant of ['article', 'docs', 'product'] as const) {
-      const output = await renderer({ title: 'A lighter point of view', variant }, {
-        format: 'svg',
-        height: 630,
-        outputPath: '/tmp/light-preset.svg',
-        root: '/tmp',
-        width: 1200
-      })
+      const output = await renderer(
+        { title: 'A lighter point of view', variant },
+        {
+          format: 'svg',
+          height: 630,
+          outputPath: '/tmp/light-preset.svg',
+          root: '/tmp',
+          width: 1200
+        }
+      )
 
       expect(output).toContain('fill="#eceae5"')
 
@@ -241,7 +254,7 @@ describe('preset renderer', () => {
     }
   })
 
-  it('defines a complete config without a consumer-owned renderer', async () => {
+  test('defines a complete config without a consumer-owned renderer', async () => {
     const root = await createRoot()
 
     const config = definePresetConfig({
@@ -252,47 +265,50 @@ describe('preset renderer', () => {
 
     await generate(config)
 
-    await expect(readFile(path.join(root, 'public/og/index.svg'), 'utf8'))
-      .resolves.toContain('Hello')
+    await expect(readFile(path.join(root, 'public/og/index.svg'), 'utf8')).resolves.toContain('Hello')
   })
 
-  it('supports a typed trusted decoration slot without replacing the preset renderer', async () => {
+  test('supports a typed trusted decoration slot without replacing the preset renderer', async () => {
     interface DecoratedCard extends PresetCardData {
       metric: number
     }
 
     const renderer = createPresetRenderer<DecoratedCard>({
-      decoration: (data, _context, decoration) => (
-        `<g data-accent="${decoration.accent}"><text>${data.metric}</text></g>`
-      ),
+      decoration: (data, _context, decoration) =>
+        `<g data-accent="${decoration.accent}"><text>${data.metric}</text></g>`,
       theme: { accent: '#ff3366' }
     })
 
-    const output = await renderer({ metric: 42, title: 'Typed decoration' }, {
-      format: 'svg',
-      height: 630,
-      outputPath: '/tmp/decorated.svg',
-      root: '/tmp',
-      width: 1200
-    })
+    const output = await renderer(
+      { metric: 42, title: 'Typed decoration' },
+      {
+        format: 'svg',
+        height: 630,
+        outputPath: '/tmp/decorated.svg',
+        root: '/tmp',
+        width: 1200
+      }
+    )
 
     expect(output).toContain('<g data-accent="#ff3366"><text>42</text></g>')
   })
 
-  it('keeps custom decoration coordinates in the requested output dimensions', async () => {
+  test('keeps custom decoration coordinates in the requested output dimensions', async () => {
     const renderer = createPresetRenderer({
-      decoration: (_data, context) => (
+      decoration: (_data, context) =>
         `<rect x="${context.width - 50}" y="${context.height - 50}" width="20" height="20" fill="#ef4444"/>`
-      )
     })
 
-    const output = await renderer({ title: 'Custom visual coordinates' }, {
-      format: 'png',
-      height: 315,
-      outputPath: '/tmp/custom-size.png',
-      root: '/tmp',
-      width: 600
-    })
+    const output = await renderer(
+      { title: 'Custom visual coordinates' },
+      {
+        format: 'png',
+        height: 315,
+        outputPath: '/tmp/custom-size.png',
+        root: '/tmp',
+        width: 600
+      }
+    )
 
     const pixel = await sharp(output as Buffer)
       .extract({ height: 1, left: 560, top: 275, width: 1 })
@@ -303,50 +319,58 @@ describe('preset renderer', () => {
     expect([...pixel]).toEqual([239, 68, 68])
   })
 
-  it('presents logos without requiring consumer-side raster preprocessing', async () => {
+  test('presents logos without requiring consumer-side raster preprocessing', async () => {
     const renderer = createPresetRenderer({
       imagePresentation: { background: '#111827', fit: 'contain', padding: 48 }
     })
 
-    const output = await renderer({
-      image: 'data:image/svg+xml;base64,PHN2Zy8+',
-      imagePresentation: { background: '#f8fafc', padding: 64 },
-      title: 'Logo card',
-      variant: 'product'
-    }, {
-      format: 'svg',
-      height: 630,
-      outputPath: '/tmp/logo-card.svg',
-      root: '/tmp',
-      width: 1200
-    })
+    const output = await renderer(
+      {
+        image: 'data:image/svg+xml;base64,PHN2Zy8+',
+        imagePresentation: { background: '#f8fafc', padding: 64 },
+        title: 'Logo card',
+        variant: 'product'
+      },
+      {
+        format: 'svg',
+        height: 630,
+        outputPath: '/tmp/logo-card.svg',
+        root: '/tmp',
+        width: 1200
+      }
+    )
 
     expect(output).toContain('<rect x="778" y="156" width="350" height="352" rx="40" fill="#f8fafc"/>')
 
     expect(output).toContain('x="842" y="220" width="222" height="224" preserveAspectRatio="xMidYMid meet"')
   })
 
-  it('normalizes WebP logos so the raster renderer preserves visible pixels', async () => {
+  test('normalizes WebP logos so the raster renderer preserves visible pixels', async () => {
     const root = await createRoot()
     const logoPath = path.join(root, 'wide-logo.webp')
 
     await sharp({
       create: { background: '#ef4444', channels: 4, height: 40, width: 120 }
-    }).webp({ lossless: true }).toFile(logoPath)
+    })
+      .webp({ lossless: true })
+      .toFile(logoPath)
 
     const renderer = createPresetRenderer()
 
-    const output = await renderer({
-      image: logoPath,
-      imagePresentation: { background: '#f8fafc', fit: 'contain', padding: 50 },
-      title: 'WebP logo'
-    }, {
-      format: 'png',
-      height: 630,
-      outputPath: path.join(root, 'logo-card.png'),
-      root,
-      width: 1200
-    })
+    const output = await renderer(
+      {
+        image: logoPath,
+        imagePresentation: { background: '#f8fafc', fit: 'contain', padding: 50 },
+        title: 'WebP logo'
+      },
+      {
+        format: 'png',
+        height: 630,
+        outputPath: path.join(root, 'logo-card.png'),
+        root,
+        width: 1200
+      }
+    )
 
     const pixel = await sharp(output as Buffer)
       .extract({ height: 1, left: 952, top: 331, width: 1 })
@@ -357,23 +381,28 @@ describe('preset renderer', () => {
     expect([...pixel]).toEqual([239, 68, 68])
   })
 
-  it('normalizes WebP brand marks before embedding them in the header', async () => {
+  test('normalizes WebP brand marks before embedding them in the header', async () => {
     const root = await createRoot()
     const logoPath = path.join(root, 'brand.webp')
 
     await sharp({
       create: { background: '#ef4444', channels: 4, height: 32, width: 32 }
-    }).webp({ lossless: true }).toFile(logoPath)
+    })
+      .webp({ lossless: true })
+      .toFile(logoPath)
 
     const renderer = createPresetRenderer({ brand: { logo: logoPath, name: 'Example' } })
 
-    const output = await renderer({ title: 'Visible brand mark' }, {
-      format: 'png',
-      height: 630,
-      outputPath: path.join(root, 'brand.png'),
-      root,
-      width: 1200
-    })
+    const output = await renderer(
+      { title: 'Visible brand mark' },
+      {
+        format: 'png',
+        height: 630,
+        outputPath: path.join(root, 'brand.png'),
+        root,
+        width: 1200
+      }
+    )
 
     const pixel = await sharp(output as Buffer)
       .extract({ height: 1, left: 88, top: 86, width: 1 })
@@ -384,7 +413,7 @@ describe('preset renderer', () => {
     expect([...pixel]).toEqual([239, 68, 68])
   })
 
-  it('keeps cover cropping as the default and rejects invalid image padding', async () => {
+  test('keeps cover cropping as the default and rejects invalid image padding', async () => {
     const context = {
       format: 'svg' as const,
       height: 630,
@@ -395,26 +424,36 @@ describe('preset renderer', () => {
 
     const renderer = createPresetRenderer()
 
-    const output = await renderer({
-      image: 'data:image/png;base64,Y292ZXI=',
-      title: 'Cover card'
-    }, context)
+    const output = await renderer(
+      {
+        image: 'data:image/png;base64,Y292ZXI=',
+        title: 'Cover card'
+      },
+      context
+    )
 
     expect(output).toContain('x="778" y="156" width="350" height="352" preserveAspectRatio="xMidYMid slice"')
 
-    await expect(renderer({
-      image: 'data:image/png;base64,Y292ZXI=',
-      imagePresentation: { padding: 175 },
-      title: 'Invalid padding'
-    }, context)).rejects.toThrow('padding must be between 0 and 174 pixels')
+    await expect(
+      renderer(
+        {
+          image: 'data:image/png;base64,Y292ZXI=',
+          imagePresentation: { padding: 175 },
+          title: 'Invalid padding'
+        },
+        context
+      )
+    ).rejects.toThrow('padding must be between 0 and 174 pixels')
   })
 
-  it('downloads pinned remote images once into a verified content-addressed cache', async () => {
+  test('downloads pinned remote images once into a verified content-addressed cache', async () => {
     const root = await createRoot()
 
     const image = await sharp({
       create: { background: '#ff3366', channels: 3, height: 32, width: 32 }
-    }).png().toBuffer()
+    })
+      .png()
+      .toBuffer()
 
     const wrongType = Buffer.from('not an image')
     const sha256 = createHash('sha256').update(image).digest('hex')
@@ -470,17 +509,21 @@ describe('preset renderer', () => {
 
       await expect(readFile(path.join(root, '.cache/remote', `${sha256}.png`))).resolves.toEqual(image)
 
-      await expect(renderer({ image: url, title: 'Unpinned image' }, context))
-        .rejects.toThrow('must use a pinned')
+      await expect(renderer({ image: url, title: 'Unpinned image' }, context)).rejects.toThrow('must use a pinned')
 
-      await expect(renderer({
-        image: {
-          sha256: createHash('sha256').update(wrongType).digest('hex'),
-          type: 'image/png',
-          url: `http://127.0.0.1:${address.port}/wrong`
-        },
-        title: 'Wrong type'
-      }, context)).rejects.toThrow('type mismatch')
+      await expect(
+        renderer(
+          {
+            image: {
+              sha256: createHash('sha256').update(wrongType).digest('hex'),
+              type: 'image/png',
+              url: `http://127.0.0.1:${address.port}/wrong`
+            },
+            title: 'Wrong type'
+          },
+          context
+        )
+      ).rejects.toThrow('type mismatch')
     } finally {
       await new Promise<void>((resolve, reject) => {
         server.close(error => {
@@ -491,7 +534,7 @@ describe('preset renderer', () => {
     }
   })
 
-  it('reports preset usage independently from public cache keys', async () => {
+  test('reports preset usage independently from public cache keys', async () => {
     const root = await createRoot()
     const cards = [{ data: { title: 'Hello' }, output: 'index.svg' }] as const
     const preset = definePresetConfig({ cache: false, cards, root })
@@ -508,26 +551,31 @@ describe('preset renderer', () => {
       configPath: path.join(root, 'og.config.mjs')
     }
 
-    await expect(createMigrationReport({ ...parameters, config: preset }))
-      .resolves.toMatchObject({ customRenderer: false })
+    await expect(createMigrationReport({ ...parameters, config: preset })).resolves.toMatchObject({
+      customRenderer: false
+    })
 
-    await expect(createMigrationReport({ ...parameters, config: custom }))
-      .resolves.toMatchObject({ customRenderer: true })
+    await expect(createMigrationReport({ ...parameters, config: custom })).resolves.toMatchObject({
+      customRenderer: true
+    })
   })
 
-  it('embeds deterministic typography and safely wraps long unbroken titles', async () => {
+  test('embeds deterministic typography and safely wraps long unbroken titles', async () => {
     const warnings: string[] = []
     const renderer = createPresetRenderer({ onWarning: ({ type }) => warnings.push(type), variant: 'product' })
 
-    const output = await renderer({
-      title: 'InternationalizationSupercalifragilisticEmojiFamily👨‍👩‍👧‍👦WithoutWhitespace'
-    }, {
-      format: 'svg',
-      height: 630,
-      outputPath: '/tmp/card.svg',
-      root: '/tmp',
-      width: 1200
-    })
+    const output = await renderer(
+      {
+        title: 'InternationalizationSupercalifragilisticEmojiFamily👨‍👩‍👧‍👦WithoutWhitespace'
+      },
+      {
+        format: 'svg',
+        height: 630,
+        outputPath: '/tmp/card.svg',
+        root: '/tmp',
+        width: 1200
+      }
+    )
 
     expect(output).toEqual(expect.any(String))
 
@@ -541,18 +589,21 @@ describe('preset renderer', () => {
     expect(warnings).toEqual(['missing-glyphs'])
   })
 
-  it('keeps long titles out of the visual column', async () => {
+  test('keeps long titles out of the visual column', async () => {
     const renderer = createPresetRenderer({ variant: 'docs' })
 
-    const output = await renderer({
-      title: 'Write it once. Ship it in any framework.'
-    }, {
-      format: 'svg',
-      height: 630,
-      outputPath: '/tmp/long-title.svg',
-      root: '/tmp',
-      width: 1200
-    })
+    const output = await renderer(
+      {
+        title: 'Write it once. Ship it in any framework.'
+      },
+      {
+        format: 'svg',
+        height: 630,
+        outputPath: '/tmp/long-title.svg',
+        root: '/tmp',
+        width: 1200
+      }
+    )
 
     if (typeof output !== 'string') throw new Error('Expected SVG output.')
 
@@ -564,7 +615,7 @@ describe('preset renderer', () => {
     for (const line of lines) expect(72 + font.measure(line[2] ?? '', Number(line[1]))).toBeLessThan(752)
   })
 
-  it('keeps joined emoji graphemes intact while splitting long tokens', () => {
+  test('keeps joined emoji graphemes intact while splitting long tokens', () => {
     const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
     const family = '👨‍👩‍👧‍👦'
 
@@ -585,7 +636,7 @@ describe('preset renderer', () => {
 })
 
 describe('framework-neutral content helpers', () => {
-  it('keeps the deprecated Astro entry point as aliases until 3.0', () => {
+  test('keeps the deprecated Astro entry point as aliases until 3.0', () => {
     // Compared by export name, so the test itself does not call deprecated code.
     expect(Object.fromEntries(Object.entries(legacyAstro))).toEqual({
       collectAstroContentCards: collectContentCards,
@@ -593,25 +644,31 @@ describe('framework-neutral content helpers', () => {
     })
   })
 
-  it('reads nested Markdown and maps frontmatter to preset cards', async () => {
+  test('reads nested Markdown and maps frontmatter to preset cards', async () => {
     const root = await createRoot()
     const content = path.join(root, 'src/content/blog')
 
     await mkdir(path.join(content, 'hello'), { recursive: true })
 
-    await writeFile(path.join(content, 'hello/index.md'), `---
+    await writeFile(
+      path.join(content, 'hello/index.md'),
+      `---
 title: Hello world
 description: A nested article.
 type: Guide
 ---
 Body
-`)
+`
+    )
 
-    await writeFile(path.join(content, 'draft.md'), `---
+    await writeFile(
+      path.join(content, 'draft.md'),
+      `---
 title: Hidden
 draft: true
 ---
-`)
+`
+    )
 
     const entries = await readContent({ directory: 'src/content/blog', root })
 
@@ -636,21 +693,24 @@ draft: true
     })
   })
 
-  it('preserves pinned remote cover descriptors from frontmatter', async () => {
+  test('preserves pinned remote cover descriptors from frontmatter', async () => {
     const root = await createRoot()
     const content = path.join(root, 'content')
     const sha256 = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 
     await mkdir(content)
 
-    await writeFile(path.join(content, 'remote.md'), `---
+    await writeFile(
+      path.join(content, 'remote.md'),
+      `---
 title: Remote cover
 cover:
   url: https://cdn.example.com/cover.png
   type: image/png
   sha256: ${sha256}
 ---
-`)
+`
+    )
 
     const cards = await collectContentCards({
       coverFields: ['cover'],
@@ -666,17 +726,20 @@ cover:
     })
   })
 
-  it('supports custom data, output, and source mapping', async () => {
+  test('supports custom data, output, and source mapping', async () => {
     const root = await createRoot()
     const content = path.join(root, 'content')
 
     await mkdir(content)
 
-    await writeFile(path.join(content, 'page.mdx'), `---
+    await writeFile(
+      path.join(content, 'page.mdx'),
+      `---
 title: Custom
 cover: public/cover.png
 ---
-`)
+`
+    )
 
     const cards = await collectContentCards({
       directory: 'content',
@@ -696,7 +759,7 @@ cover: public/cover.png
     expect(cards[0]?.sources).toHaveLength(2)
   })
 
-  it('filters before parsing, applies draft and cover fallbacks, and aggregates derived cards', async () => {
+  test('filters before parsing, applies draft and cover fallbacks, and aggregates derived cards', async () => {
     const root = await createRoot()
     const content = path.join(root, 'content')
 
@@ -704,27 +767,35 @@ cover: public/cover.png
 
     await mkdir(path.join(content, 'private'), { recursive: true })
 
-    await writeFile(path.join(content, 'en/guide.md'), `---
+    await writeFile(
+      path.join(content, 'en/guide.md'),
+      `---
 title: Included
 hero: public/guide.png
 status: hidden
 ---
-`)
+`
+    )
 
-    await writeFile(path.join(content, 'private/secret.md'), `---
+    await writeFile(
+      path.join(content, 'private/secret.md'),
+      `---
 title: Secret
 ---
-`)
+`
+    )
 
     await mkdir(path.join(root, 'public'), { recursive: true })
 
     await writeFile(path.join(root, 'public/guide.png'), '')
 
     const cards = await collectContentCards({
-      aggregate: (entries, mapped) => [{
-        data: { title: `${mapped.length} of ${entries.length} entries`, variant: 'simple' },
-        output: 'summary.webp'
-      }],
+      aggregate: (entries, mapped) => [
+        {
+          data: { title: `${mapped.length} of ${entries.length} entries`, variant: 'simple' },
+          output: 'summary.webp'
+        }
+      ],
       coverFields: ['hero'],
       directory: 'content',
       draft: entry => entry.frontmatter.status === 'draft',
@@ -734,10 +805,12 @@ title: Secret
       root
     })
 
-    expect(cards).toEqual([{
-      data: { title: '0 of 1 entries', variant: 'simple' },
-      output: 'summary.webp'
-    }])
+    expect(cards).toEqual([
+      {
+        data: { title: '0 of 1 entries', variant: 'simple' },
+        output: 'summary.webp'
+      }
+    ])
 
     const included = await collectContentCards({
       coverFields: ['hero'],

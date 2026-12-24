@@ -27,9 +27,12 @@ const save = async (file: string, contents: Buffer | string) => {
 
 const savePage = (tags: string, file = 'index.html') => save(file, `<html lang="en"><head>${tags}</head></html>`)
 
-const png = (size: number) => sharp({
-  create: { background: '#000000', channels: 3, height: size, width: size }
-}).png().toBuffer()
+const png = (size: number) =>
+  sharp({
+    create: { background: '#000000', channels: 3, height: size, width: size }
+  })
+    .png()
+    .toBuffer()
 
 const ico = (image: Buffer, ...sizes: number[]) => {
   const header = Buffer.alloc(6 + sizes.length * 16)
@@ -81,18 +84,24 @@ describe('browser metadata audits', () => {
     const issues = await audit()
 
     expect(issues.map(item => item.code)).toEqual([
-      'missing-charset', 'missing-viewport', 'missing-favicon', 'missing-apple-touch-icon', 'missing-theme-color'
+      'missing-charset',
+      'missing-viewport',
+      'missing-favicon',
+      'missing-apple-touch-icon',
+      'missing-theme-color'
     ])
 
     expect(issues.every(item => item.severity === 'warning')).toBe(true)
 
-    expect(await audit({
-      requireAppleIcon: false,
-      requireFavicon: false,
-      requireManifest: true,
-      requireThemeColor: false,
-      severity: 'error'
-    })).toMatchObject([
+    expect(
+      await audit({
+        requireAppleIcon: false,
+        requireFavicon: false,
+        requireManifest: true,
+        requireThemeColor: false,
+        severity: 'error'
+      })
+    ).toMatchObject([
       { code: 'missing-charset', severity: 'error' },
       { code: 'missing-viewport', severity: 'error' },
       { code: 'missing-web-manifest', severity: 'error' }
@@ -100,7 +109,9 @@ describe('browser metadata audits', () => {
   })
 
   test('accepts the default favicon.ico, legacy charset and shortcut icons', async () => {
-    await savePage(complete.replace('<meta charset="utf-8">', '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">'))
+    await savePage(
+      complete.replace('<meta charset="utf-8">', '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">')
+    )
 
     await save('favicon.ico', ico(await png(32), 32))
 
@@ -139,7 +150,8 @@ describe('browser metadata audits', () => {
       <link rel="icon" href="/icon.ico" sizes="16x16 32x32">`)
 
     expect((await audit()).map(item => [item.code, item.severity])).toEqual([
-      ['icon-size-mismatch', 'warning'], ['icon-size-mismatch', 'warning']
+      ['icon-size-mismatch', 'warning'],
+      ['icon-size-mismatch', 'warning']
     ])
   })
 
@@ -203,10 +215,13 @@ describe('browser metadata audits', () => {
 
     await save('icon.png', await png(192))
 
-    await save('site.webmanifest', JSON.stringify({
-      icons: [{ purpose: 'maskable', sizes: '192x192', src: 'icon.png' }],
-      theme_color: 'nope'
-    }))
+    await save(
+      'site.webmanifest',
+      JSON.stringify({
+        icons: [{ purpose: 'maskable', sizes: '192x192', src: 'icon.png' }],
+        theme_color: 'nope'
+      })
+    )
 
     expect(await codes()).toEqual(['invalid-web-manifest-color'])
 
@@ -218,9 +233,15 @@ describe('browser metadata audits', () => {
 
     await save('icon.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"/>')
 
-    await save('site.webmanifest', JSON.stringify({
-      display: 'standalone', icons: [{ sizes: 'any', src: 'icon.svg' }], short_name: 'App', start_url: '/'
-    }))
+    await save(
+      'site.webmanifest',
+      JSON.stringify({
+        display: 'standalone',
+        icons: [{ sizes: 'any', src: 'icon.svg' }],
+        short_name: 'App',
+        start_url: '/'
+      })
+    )
 
     expect(await codes({ requireInstallable: true })).toEqual([])
   })
@@ -250,9 +271,12 @@ describe('browser metadata audits', () => {
 
     await save('app/icon.png', await png(192))
 
-    await save('app/site.webmanifest', JSON.stringify({
-      icons: [{ sizes: '192x192', src: 'icon.png' }, { sizes: '512x512', src: 'icon.png' }, { src: '/icon.png' }]
-    }))
+    await save(
+      'app/site.webmanifest',
+      JSON.stringify({
+        icons: [{ sizes: '192x192', src: 'icon.png' }, { sizes: '512x512', src: 'icon.png' }, { src: '/icon.png' }]
+      })
+    )
 
     expect(await codes({ requireManifest: true })).toEqual(['icon-size-mismatch', 'missing-icon-file'])
 

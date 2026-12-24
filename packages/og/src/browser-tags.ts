@@ -27,7 +27,7 @@ export interface SiteBrowserOptions {
   /** Link the generated site.webmanifest, or another manifest URL. */
   manifest?: boolean | string
   /** One browser color, or one for each system theme. */
-  themeColor?: string | Readonly<{ dark: string, light: string }>
+  themeColor?: string | Readonly<{ dark: string; light: string }>
 }
 
 export interface ResolvedBrowserTags {
@@ -35,7 +35,7 @@ export interface ResolvedBrowserTags {
   colorScheme?: SiteColorScheme
   icons: readonly SiteIcon[]
   manifest?: string
-  themeColors: readonly Readonly<{ color: string, media?: string }>[]
+  themeColors: readonly Readonly<{ color: string; media?: string }>[]
 }
 
 const publicFolder = (value = '/'): string => {
@@ -59,28 +59,29 @@ export const resolveBrowserTags = (options: SiteBrowserOptions): ResolvedBrowser
   // Custom lists describe the whole set, so do not mix them with files that may not exist.
   const generated = Boolean(options.icons) && !custom.icon && !custom.apple
 
-  const themeColors = typeof themeColor === 'object' ?
-    [
-      { color: themeColor.light, media: '(prefers-color-scheme: light)' },
-      { color: themeColor.dark, media: '(prefers-color-scheme: dark)' }
-    ] :
-    [...(themeColor === undefined ? [] : [{ color: themeColor }])]
+  const themeColors =
+    typeof themeColor === 'object'
+      ? [
+          { color: themeColor.light, media: '(prefers-color-scheme: light)' },
+          { color: themeColor.dark, media: '(prefers-color-scheme: dark)' }
+        ]
+      : [...(themeColor === undefined ? [] : [{ color: themeColor }])]
 
   for (const { color } of themeColors) {
     if (!isCssColor(color)) throw new Error(`themeColor must be a CSS color: ${color}`)
   }
 
   return {
-    appleIcons: generated ?
-      [{ href: `${folder}apple-touch-icon.png`, sizes: '180x180' }] :
-      assertIcons(custom.apple ?? []),
+    appleIcons: generated
+      ? [{ href: `${folder}apple-touch-icon.png`, sizes: '180x180' }]
+      : assertIcons(custom.apple ?? []),
     ...(colorScheme ? { colorScheme } : {}),
-    icons: generated ?
-      [
-        { href: `${folder}favicon.ico`, sizes: '16x16 32x32 48x48' },
-        { href: `${folder}favicon.svg`, sizes: 'any', type: 'image/svg+xml' }
-      ] :
-      assertIcons(custom.icon ?? []),
+    icons: generated
+      ? [
+          { href: `${folder}favicon.ico`, sizes: '16x16 32x32 48x48' },
+          { href: `${folder}favicon.svg`, sizes: 'any', type: 'image/svg+xml' }
+        ]
+      : assertIcons(custom.icon ?? []),
     ...(manifest ? { manifest } : {}),
     themeColors
   }

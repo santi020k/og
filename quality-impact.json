@@ -10,55 +10,39 @@
     "pnpm-workspace.yaml",
     "turbo.json"
   ],
-  "ignored_inputs": [],
+  "ignored_inputs": [
+    ".git-blame-ignore-revs",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "improvement.md",
+    "improvements.md"
+  ],
   "nodes": {
     "package": {
-      "inputs": [
-        "packages/og/"
-      ],
+      "inputs": ["packages/og/"],
       "command": "pnpm",
-      "args": [
-        "--filter",
-        "@santi020k/og",
-        "run",
-        "validate"
-      ]
+      "args": ["--filter", "@santi020k/og", "run", "validate"]
     },
     "website": {
-      "inputs": [
-        "apps/web/"
-      ],
-      "depends_on": [
-        "package"
-      ],
+      "inputs": ["apps/web/"],
+      "depends_on": ["package"],
       "command": "pnpm",
-      "args": [
-        "--filter",
-        "@santi020k/og-web",
-        "run",
-        "validate"
-      ]
+      "args": ["--filter", "@santi020k/og-web", "run", "validate"]
     },
     "consumers": {
       "inputs": [],
-      "depends_on": [
-        "package"
-      ],
+      "depends_on": ["package"],
       "command": "pnpm",
-      "args": [
-        "run",
-        "test:consumers"
-      ]
+      "args": ["run", "test:consumers"]
     },
     "security": {
       "inputs": [],
       "always": true,
       "command": "pnpm",
-      "args": [
-        "audit",
-        "--audit-level",
-        "moderate"
-      ]
+      "args": ["audit", "--audit-level", "moderate"]
     }
   }
 }

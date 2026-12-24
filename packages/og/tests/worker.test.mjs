@@ -53,7 +53,9 @@ test('Satori worker helper loads renderer options without a wrapper entry module
   const optionsPath = path.join(root, 'satori-options.mjs')
 
   try {
-    await writeFile(optionsPath, `export default {
+    await writeFile(
+      optionsPath,
+      `export default {
   satori: { fonts: [] },
   template: () => ({
     type: 'div',
@@ -62,7 +64,8 @@ test('Satori worker helper loads renderer options without a wrapper entry module
       style: { display: 'flex', height: '100%', width: '100%' },
     },
   }),
-}\n`)
+}\n`
+    )
 
     const result = await generate({
       cards: [{ data: { title: 'Worker' }, output: 'worker.svg' }],
@@ -85,8 +88,10 @@ test('worker caches survive relocation and still track transitive helper changes
   try {
     await writeFile(path.join(original, 'helper.mjs'), 'export const suffix = "!"')
 
-    await writeFile(path.join(original, 'renderer.mjs'),
-      'import { suffix } from "./helper.mjs"; export default data => `<svg>${data.title}${suffix}</svg>`')
+    await writeFile(
+      path.join(original, 'renderer.mjs'),
+      'import { suffix } from "./helper.mjs"; export default data => `<svg>${data.title}${suffix}</svg>`'
+    )
 
     const config = root => ({
       cards: [{ data: { title: 'Worker' }, output: 'index.svg' }],
@@ -121,7 +126,9 @@ test('worker tracing skips directories and keeps tracking files beside them', as
     await writeFile(path.join(root, 'label.txt'), 'One')
 
     // The directory URL is a base for other files, and "./helper" names both a directory and a module.
-    await writeFile(path.join(root, 'scripts', 'renderer.mjs'), `import { readFile } from 'node:fs/promises'
+    await writeFile(
+      path.join(root, 'scripts', 'renderer.mjs'),
+      `import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 const root = new URL('../', import.meta.url)
 const require = createRequire(import.meta.url)
@@ -129,7 +136,8 @@ const { suffix } = require('./helper.mjs')
 const label = await readFile(new URL('../label.txt', import.meta.url), 'utf8')
 export const load = () => import('./helper')
 export default data => \`<svg>\${data.title}\${label}\${suffix}\${root.pathname.endsWith('/')}</svg>\`
-`)
+`
+    )
 
     const config = {
       cards: [{ data: { title: 'Card' }, output: 'index.svg' }],

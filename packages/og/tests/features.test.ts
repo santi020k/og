@@ -7,11 +7,7 @@ import { describe, expect, test } from 'vitest'
 
 import { auditSite, auditToSarif } from '../src/audit.js'
 import { standardAuditRules } from '../src/audit-rules.js'
-import {
-  collectContentCards,
-  getFrontmatterValue,
-  groupArchive,
-  paginateArchive } from '../src/content.js'
+import { collectContentCards, getFrontmatterValue, groupArchive, paginateArchive } from '../src/content.js'
 import type { PresetCardData } from '../src/presets.js'
 import { createRouteManifest, getRouteManifestImage } from '../src/route-manifest.js'
 import {
@@ -21,7 +17,8 @@ import {
   defineSchemaRecipe,
   extendSchema,
   personSchema,
-  serializeJsonLd } from '../src/schema.js'
+  serializeJsonLd
+} from '../src/schema.js'
 import { defineSite } from '../src/site.js'
 
 describe('defineSite', () => {
@@ -67,16 +64,18 @@ describe('JSON-LD recipes', () => {
       url: 'https://example.com/article/'
     })
 
-    const faqRecipe = defineSchemaRecipe((questions: readonly { answer: string, question: string }[]) => (
+    const faqRecipe = defineSchemaRecipe((questions: readonly { answer: string; question: string }[]) =>
       defineSchema({
         '@type': 'FAQPage',
-        mainEntity: questions.map(item => defineSchema({
-          '@type': 'Question',
-          acceptedAnswer: defineSchema({ '@type': 'Answer', text: item.answer }),
-          name: item.question
-        }))
+        mainEntity: questions.map(item =>
+          defineSchema({
+            '@type': 'Question',
+            acceptedAnswer: defineSchema({ '@type': 'Answer', text: item.answer }),
+            name: item.question
+          })
+        )
       })
-    ))
+    )
 
     const extended = extendSchema(article, {
       accessibilityFeature: ['alternativeText', 'readingOrder']
@@ -111,7 +110,9 @@ describe('content archive recipes', () => {
 
     await writeFile(cover, 'cover')
 
-    await writeFile(post, `---
+    await writeFile(
+      post,
+      `---
 title: One post
 description: Useful content
 tags: [TypeScript, Testing]
@@ -119,7 +120,8 @@ coverImage:
   src: ./cover.png
 ---
 Body
-`)
+`
+    )
 
     const cards = await collectContentCards({
       archives: [
@@ -137,7 +139,7 @@ Body
       coverFields: ['coverImage.src'],
       directory: 'content',
       resolveCover: true,
-      route: entry => `/articles/${entry.slug}/`,
+      route: card => `/articles/${card.slug}/`,
       root
     })
 
@@ -160,10 +162,12 @@ Body
 
 describe('route manifests and built-site audits', () => {
   test.each(['/docs', '/docs/', 'docs?preview=1', '/docs/#intro'])('rejects ambiguous route %s', pathname => {
-    expect(() => createRouteManifest([
-      { data: {}, output: 'first.webp', route: { pathname: '/docs' } },
-      { data: {}, output: 'second.webp', route: { pathname } }
-    ])).toThrow(`Duplicate OG route: ${pathname}`)
+    expect(() =>
+      createRouteManifest([
+        { data: {}, output: 'first.webp', route: { pathname: '/docs' } },
+        { data: {}, output: 'second.webp', route: { pathname } }
+      ])
+    ).toThrow(`Duplicate OG route: ${pathname}`)
   })
 
   test('preserves published keys and finds common route forms without scanning the manifest', () => {
@@ -219,31 +223,44 @@ describe('route manifests and built-site audits', () => {
 
     await mkdir(path.join(dist, 'old'), { recursive: true })
 
-    await writeFile(path.join(dist, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="theme-color" content="#000"><link rel="icon" href="data:,"><link rel="apple-touch-icon" href="data:,">${site.html(page)}<link rel="alternate" hreflang="en" href="https://example.com/"><link rel="alternate" hreflang="x-default" href="https://example.com/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script></head><body><h1>Example</h1></body></html>`)
+    await writeFile(
+      path.join(dist, 'index.html'),
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="theme-color" content="#000"><link rel="icon" href="data:,"><link rel="apple-touch-icon" href="data:,">${site.html(page)}<link rel="alternate" hreflang="en" href="https://example.com/"><link rel="alternate" hreflang="x-default" href="https://example.com/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script></head><body><h1>Example</h1></body></html>`
+    )
 
-    await writeFile(path.join(dist, 'old', 'index.html'), '<!doctype html><title>Redirecting</title><meta http-equiv="refresh" content="0;url=/"><meta name="robots" content="noindex"><link rel="canonical" href="https://example.com/">')
+    await writeFile(
+      path.join(dist, 'old', 'index.html'),
+      '<!doctype html><title>Redirecting</title><meta http-equiv="refresh" content="0;url=/"><meta name="robots" content="noindex"><link rel="canonical" href="https://example.com/">'
+    )
 
-    await writeFile(path.join(dist, 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n')
+    await writeFile(
+      path.join(dist, 'robots.txt'),
+      'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n'
+    )
 
-    await writeFile(path.join(dist, 'sitemap.xml'), '<?xml version="1.0"?><urlset><url><loc>https://example.com/</loc></url></urlset>')
+    await writeFile(
+      path.join(dist, 'sitemap.xml'),
+      '<?xml version="1.0"?><urlset><url><loc>https://example.com/</loc></url></urlset>'
+    )
 
     await sharp({
       create: { background: '#000000', channels: 3, height: 630, width: 1200 }
-    }).png().toFile(path.join(imageDirectory, 'index.png'))
+    })
+      .png()
+      .toFile(path.join(imageDirectory, 'index.png'))
 
-    expect(manifest.routes['/']?.images.map(image => image.url)).toEqual([
-      '/og/index.png',
-      '/og/index.svg'
-    ])
+    expect(manifest.routes['/']?.images.map(image => image.url)).toEqual(['/og/index.png', '/og/index.svg'])
 
     expect(getRouteManifestImage(manifest, '/?preview=1')?.url).toBe('/og/index.png')
 
     expect(getRouteManifestImage(manifest, '/', { format: 'svg' })?.url).toBe('/og/index.svg')
 
-    expect(() => createRouteManifest([cardWithFormats], {
-      outputDirectory: 'public/og',
-      routeManifest: { cacheBust: true }
-    })).toThrow('Missing content fingerprint for cache-busted OG image: index.png')
+    expect(() =>
+      createRouteManifest([cardWithFormats], {
+        outputDirectory: 'public/og',
+        routeManifest: { cacheBust: true }
+      })
+    ).toThrow('Missing content fingerprint for cache-busted OG image: index.png')
 
     const result = await auditSite({
       directory: 'dist',
@@ -251,9 +268,7 @@ describe('route manifests and built-site audits', () => {
       root,
       ...standardAuditRules({
         alternates: {
-          expectedHrefs: page => page.route === '/' ?
-            ['https://example.com/', 'https://example.com/'] :
-            [],
+          expectedHrefs: audited => (audited.route === '/' ? ['https://example.com/', 'https://example.com/'] : []),
           requireLinks: true,
           requireXDefault: true
         },

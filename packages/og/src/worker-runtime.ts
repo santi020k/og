@@ -12,9 +12,12 @@ if (!port) throw new Error('The OG worker runtime must run inside a worker threa
 const runtimeValue = toUnknown(workerData)
 
 if (
-  typeof runtimeValue !== 'object' || runtimeValue === null ||
-  !('module' in runtimeValue) || typeof runtimeValue.module !== 'string' ||
-  !('exportName' in runtimeValue) || typeof runtimeValue.exportName !== 'string'
+  typeof runtimeValue !== 'object' ||
+  runtimeValue === null ||
+  !('module' in runtimeValue) ||
+  typeof runtimeValue.module !== 'string' ||
+  !('exportName' in runtimeValue) ||
+  typeof runtimeValue.exportName !== 'string'
 ) {
   throw new TypeError('OG worker runtime received invalid initialization data.')
 }
@@ -45,9 +48,7 @@ const namespace = imported as Record<string, unknown>
 let candidate = namespace[runtime.exportName]
 const isRenderer = (value: unknown): value is OgRenderer => typeof value === 'function'
 
-const isRendererFactory = (value: unknown): value is ((options: unknown) => unknown) => (
-  typeof value === 'function'
-)
+const isRendererFactory = (value: unknown): value is (options: unknown) => unknown => typeof value === 'function'
 
 const exportLabel = runtime.exportName === 'default' ? 'default export' : `export named "${runtime.exportName}"`
 
@@ -56,9 +57,9 @@ if (!(runtime.exportName in namespace)) {
   const exportNames = Object.keys(namespace)
   const available = exportNames.length > 0 ? `Its exports are: ${exportNames.join(', ')}.` : 'It has no exports.'
 
-  const hint = runtime.factoryModule ?
-    'Export the renderer options as default, or set exportName to the export that holds them.' :
-    'Export the renderer as default, or set exportName to the export that holds it.'
+  const hint = runtime.factoryModule
+    ? 'Export the renderer options as default, or set exportName to the export that holds them.'
+    : 'Export the renderer as default, or set exportName to the export that holds it.'
 
   throw new TypeError(`Worker renderer module ${runtime.module} has no ${exportLabel}. ${available} ${hint}`)
 }

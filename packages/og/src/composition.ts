@@ -1,12 +1,7 @@
 import path from 'node:path'
 
 import { type PathCardOptions, pathnameOutput } from './route-output.js'
-import type {
-  OgCard,
-  OgFormat,
-  OgOutputTarget,
-  OgRenderer
-} from './types.js'
+import type { OgCard, OgFormat, OgOutputTarget, OgRenderer } from './types.js'
 
 export interface LegacyCardSpec<T> {
   aliases?: readonly (string | OgOutputTarget)[]
@@ -44,29 +39,30 @@ export const createCards = <T, TData>(
   items: readonly T[],
   mapper: (item: T, index: number) => TData,
   options: CreateCardsOptions<T, TData>
-): OgCard<TData>[] => items.map((item, index) => {
-  const data = mapper(item, index)
-  const aliases = options.aliases?.(item, data, index)
-  const formatAliases = options.formatAliases?.(item, data, index)
-  const sources = options.sources?.(item, data, index)
-  const route = options.route?.(item, data, index)
+): OgCard<TData>[] =>
+  items.map((item, index) => {
+    const data = mapper(item, index)
+    const aliases = options.aliases?.(item, data, index)
+    const formatAliases = options.formatAliases?.(item, data, index)
+    const sources = options.sources?.(item, data, index)
+    const route = options.route?.(item, data, index)
 
-  return {
-    data,
-    output: options.output(item, data, index),
-    ...(aliases ? { aliases } : {}),
-    ...(options.formats ? { formats: options.formats } : {}),
-    ...(formatAliases ? { formatAliases } : {}),
-    ...(options.height === undefined ? {} : { height: options.height }),
-    ...(options.outputDirectory ? { outputDirectory: options.outputDirectory } : {}),
-    ...(route ? { route } : {}),
-    ...(sources ? { sources } : {}),
-    ...(options.width === undefined ? {} : { width: options.width })
-  }
-})
+    return {
+      data,
+      output: options.output(item, data, index),
+      ...(aliases ? { aliases } : {}),
+      ...(options.formats ? { formats: options.formats } : {}),
+      ...(formatAliases ? { formatAliases } : {}),
+      ...(options.height === undefined ? {} : { height: options.height }),
+      ...(options.outputDirectory ? { outputDirectory: options.outputDirectory } : {}),
+      ...(route ? { route } : {}),
+      ...(sources ? { sources } : {}),
+      ...(options.width === undefined ? {} : { width: options.width })
+    }
+  })
 
 /** Convert the common legacy `{ outFile, props }` shape into cards. */
-export const fromLegacyCards = <T>(specs: readonly LegacyCardSpec<T>[]): OgCard<T>[] => (
+export const fromLegacyCards = <T>(specs: readonly LegacyCardSpec<T>[]): OgCard<T>[] =>
   specs.map(spec => ({
     data: spec.props,
     output: spec.outFile,
@@ -75,21 +71,18 @@ export const fromLegacyCards = <T>(specs: readonly LegacyCardSpec<T>[]): OgCard<
     ...(spec.sources ? { sources: spec.sources } : {}),
     ...(spec.width === undefined ? {} : { width: spec.width })
   }))
-)
 
 /** Create cards from URL-oriented page definitions without repeating output mapping. */
-export const createPathCards = <T>(
-  specs: readonly PathCardSpec<T>[],
-  options: PathCardOptions = {}
-): OgCard<T>[] => specs.map(spec => ({
-  data: spec.data,
-  output: pathnameOutput(spec.pathname, options),
-  route: { pathname: spec.pathname, ...spec.route },
-  ...(spec.aliases ? { aliases: spec.aliases } : {}),
-  ...(spec.height === undefined ? {} : { height: spec.height }),
-  ...(spec.sources ? { sources: spec.sources } : {}),
-  ...(spec.width === undefined ? {} : { width: spec.width })
-}))
+export const createPathCards = <T>(specs: readonly PathCardSpec<T>[], options: PathCardOptions = {}): OgCard<T>[] =>
+  specs.map(spec => ({
+    data: spec.data,
+    output: pathnameOutput(spec.pathname, options),
+    route: { pathname: spec.pathname, ...spec.route },
+    ...(spec.aliases ? { aliases: spec.aliases } : {}),
+    ...(spec.height === undefined ? {} : { height: spec.height }),
+    ...(spec.sources ? { sources: spec.sources } : {}),
+    ...(spec.width === undefined ? {} : { width: spec.width })
+  }))
 
 /** Derive a portable card output from a path inside outputDirectory. */
 export const relativeOutput = (outputDirectory: string, outFile: string): string => {

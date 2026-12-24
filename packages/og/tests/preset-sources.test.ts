@@ -20,7 +20,9 @@ afterEach(async () => {
 })
 
 const writeImage = async (file: string, background: string): Promise<void> => {
-  await sharp({ create: { background, channels: 3, height: 16, width: 16 } }).png().toFile(path.resolve(root, file))
+  await sharp({ create: { background, channels: 3, height: 16, width: 16 } })
+    .png()
+    .toFile(path.resolve(root, file))
 }
 
 const manifest = path.join('public', 'og', 'manifest.json')
@@ -193,10 +195,11 @@ describe('preset source fingerprints', () => {
   })
 
   test('keeps the pinned URL diagnostic and reports missing files with the affected output', async () => {
-    const config = (image: string) => definePresetConfig({
-      cards: [{ data: { image, title: 'Card' }, output: 'index.svg' }],
-      root
-    })
+    const config = (image: string) =>
+      definePresetConfig({
+        cards: [{ data: { image, title: 'Card' }, output: 'index.svg' }],
+        root
+      })
 
     await expect(generate(config('https://example.com/cover.png'))).rejects.toThrow('must use a pinned')
 
@@ -204,9 +207,9 @@ describe('preset source fingerprints', () => {
   })
 
   test('regenerates cards when preset options change without a config file', async () => {
-    const stale = async (preset: PresetConfig['preset']) => (
-      await generate(definePresetConfig({ ...shared, ...(preset ? { preset } : {}) }), { check: true })
-    ).stale
+    const stale = async (options: PresetConfig['preset']) =>
+      (await generate(definePresetConfig({ ...shared, ...(options ? { preset: options } : {}) }), { check: true }))
+        .stale
 
     const shared = { cards: [{ data: { layout: 'plain', title: 'Home' }, output: 'home.svg' }], root }
     const layout = ({ text }: PresetLayoutContext) => text('One', { size: 40, x: 72, y: 300 })
@@ -225,9 +228,11 @@ describe('preset source fingerprints', () => {
 
     expect(await stale({ ...preset, brand: { ...preset.brand, name: 'Renamed' } })).toEqual(['home.svg'])
 
-    expect(await stale({
-      ...preset,
-      layouts: { plain: ({ text }) => text('Two', { size: 40, x: 72, y: 300 }) }
-    })).toEqual(['home.svg'])
+    expect(
+      await stale({
+        ...preset,
+        layouts: { plain: ({ text }) => text('Two', { size: 40, x: 72, y: 300 }) }
+      })
+    ).toEqual(['home.svg'])
   })
 })

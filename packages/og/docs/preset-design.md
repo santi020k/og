@@ -6,24 +6,24 @@ and assets stay in your config.
 
 ## Choose a preset
 
-| Variant | Composition | Useful for |
-| --- | --- | --- |
-| `simple` | Large type over concentric rings | Home pages, announcements, general pages |
-| `article` | A layered editorial page | Posts, release notes, essays |
-| `docs` | A documentation window | Guides, API references, component pages |
-| `product` | Stacked tiles, or your image | Tools, launches, landing pages |
-| `cover` | Your image edge to edge, with a scrim under the copy | Photography, travel, features |
-| `code` | A highlighted snippet in a window | Quick starts, API changes, tutorials |
-| `stats` | One to four large figures | Benchmarks, reports, milestones |
-| `quote` | A pull quote with its author | Testimonials, interviews, talks |
-| `profile` | A round portrait, or initials | Authors, speakers, team pages |
-| `event` | A calendar page | Meetups, webinars, release dates |
-| `release` | A version number beside up to four changes | Changelogs, version announcements |
-| `screenshot` | Your image in a tilted browser window, over a blurred copy of itself | Websites, apps, dashboards |
-| `compare` | Two figures side by side, the second on the accent color | Before and after, plans, migrations |
-| `chart` | Up to five horizontal bars | Reports, surveys, benchmarks |
-| `bento` | A title tile with smaller tiles for figures and the description | Feature summaries, overviews |
-| `poster` | One large title over light beams | Campaigns, talks, landing pages |
+| Variant      | Composition                                                          | Useful for                               |
+| ------------ | -------------------------------------------------------------------- | ---------------------------------------- |
+| `simple`     | Large type over concentric rings                                     | Home pages, announcements, general pages |
+| `article`    | A layered editorial page                                             | Posts, release notes, essays             |
+| `docs`       | A documentation window                                               | Guides, API references, component pages  |
+| `product`    | Stacked tiles, or your image                                         | Tools, launches, landing pages           |
+| `cover`      | Your image edge to edge, with a scrim under the copy                 | Photography, travel, features            |
+| `code`       | A highlighted snippet in a window                                    | Quick starts, API changes, tutorials     |
+| `stats`      | One to four large figures                                            | Benchmarks, reports, milestones          |
+| `quote`      | A pull quote with its author                                         | Testimonials, interviews, talks          |
+| `profile`    | A round portrait, or initials                                        | Authors, speakers, team pages            |
+| `event`      | A calendar page                                                      | Meetups, webinars, release dates         |
+| `release`    | A version number beside up to four changes                           | Changelogs, version announcements        |
+| `screenshot` | Your image in a tilted browser window, over a blurred copy of itself | Websites, apps, dashboards               |
+| `compare`    | Two figures side by side, the second on the accent color             | Before and after, plans, migrations      |
+| `chart`      | Up to five horizontal bars                                           | Reports, surveys, benchmarks             |
+| `bento`      | A title tile with smaller tiles for figures and the description      | Feature summaries, overviews             |
+| `poster`     | One large title over light beams                                     | Campaigns, talks, landing pages          |
 
 Set `preset.variant` for the whole site and `data.variant` on single cards. To try one in a new
 project, run `santi-og init --preset code --theme ocean`.
@@ -32,22 +32,22 @@ project, run `santi-og init --preset code --theme ocean`.
 
 Every preset requires a `title`. These fields are optional:
 
-| Field | Effect |
-| --- | --- |
-| `description` | Up to two lines under the title, or one on `stats`, `compare`, `chart`, and a `release` with changes. `quote` does not show it. |
-| `badge` | Category above the title. It defaults to the preset's label. An empty string hides it. `compare`, `chart`, `bento`, and `poster` have no default. |
-| `author` | `name`, with optional `role` and `avatar`. Appears in the footer, or as the credit on `quote`. |
-| `meta` | Short footer details, such as `['Oct 24, 2026', '6 min read']`. |
-| `image` | Replaces the artwork. Fills the canvas on `cover`, the portrait on `profile`, and the window on `screenshot`. `quote`, `stats`, `release`, `compare`, `chart`, `bento`, and `poster` do not use it. |
-| `code` | A string, or `{ content, filename }`, for `code`. |
-| `stats` | Up to four `{ value, label }` pairs for `stats` and `bento`. |
-| `event` | `{ day, month, time, location }` for `event`. |
-| `release` | `{ version, changes }` for `release`. Each change has a `text` and an optional `kind`, such as `Added`. |
-| `compare` | `{ before, after }` for `compare`. Each side has a `label`, a `value`, and an optional `note`. |
-| `chart` | Up to five `{ label, amount }` bars for `chart`. `value` replaces the printed amount, and `highlight` picks the accented bars. The last bar is accented by default. |
-| `address` | Text in the `screenshot` window's bar. It defaults to the domain. An empty string hides it. |
-| `theme`, `accent`, `pattern` | Design overrides for this card. |
-| `layout` | Name of a [project layout](#add-your-own-layout). |
+| Field                        | Effect                                                                                                                                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description`                | Up to two lines under the title, or one on `stats`, `compare`, `chart`, and a `release` with changes. `quote` does not show it.                                                                     |
+| `badge`                      | Category above the title. It defaults to the preset's label. An empty string hides it. `compare`, `chart`, `bento`, and `poster` have no default.                                                   |
+| `author`                     | `name`, with optional `role` and `avatar`. Appears in the footer, or as the credit on `quote`.                                                                                                      |
+| `meta`                       | Short footer details, such as `['Oct 24, 2026', '6 min read']`.                                                                                                                                     |
+| `image`                      | Replaces the artwork. Fills the canvas on `cover`, the portrait on `profile`, and the window on `screenshot`. `quote`, `stats`, `release`, `compare`, `chart`, `bento`, and `poster` do not use it. |
+| `code`                       | A string, or `{ content, filename }`, for `code`.                                                                                                                                                   |
+| `stats`                      | Up to four `{ value, label }` pairs for `stats` and `bento`.                                                                                                                                        |
+| `event`                      | `{ day, month, time, location }` for `event`.                                                                                                                                                       |
+| `release`                    | `{ version, changes }` for `release`. Each change has a `text` and an optional `kind`, such as `Added`.                                                                                             |
+| `compare`                    | `{ before, after }` for `compare`. Each side has a `label`, a `value`, and an optional `note`.                                                                                                      |
+| `chart`                      | Up to five `{ label, amount }` bars for `chart`. `value` replaces the printed amount, and `highlight` picks the accented bars. The last bar is accented by default.                                 |
+| `address`                    | Text in the `screenshot` window's bar. It defaults to the domain. An empty string hides it.                                                                                                         |
+| `theme`, `accent`, `pattern` | Design overrides for this card.                                                                                                                                                                     |
+| `layout`                     | Name of a [project layout](#add-your-own-layout).                                                                                                                                                   |
 
 ```js
 import { definePresetConfig } from '@santi020k/og/presets'
@@ -60,22 +60,22 @@ export default definePresetConfig({
         variant: 'article',
         title: 'What changed in version two',
         author: { name: 'Ada Example', avatar: 'public/ada.jpg' },
-        meta: ['Oct 24, 2026', '6 min read'],
-      },
+        meta: ['Oct 24, 2026', '6 min read']
+      }
     },
     {
       output: 'workshop.webp',
       data: {
         variant: 'event',
         title: 'Build-time images, live workshop',
-        event: { day: '24', month: 'Oct', time: '18:00 CET', location: 'Madrid' },
-      },
-    },
+        event: { day: '24', month: 'Oct', time: '18:00 CET', location: 'Madrid' }
+      }
+    }
   ],
   preset: {
     brand: { name: 'Example studio', domain: 'example.com', logo: 'public/brand.webp' },
-    theme: 'paper',
-  },
+    theme: 'paper'
+  }
 })
 ```
 
@@ -145,32 +145,39 @@ Return an SVG fragment:
 
 ```js
 export default definePresetConfig({
-  cards: [{
-    output: 'pricing.webp',
-    data: { layout: 'pricing', title: 'Simple pricing', price: '€29' },
-  }],
+  cards: [
+    {
+      output: 'pricing.webp',
+      data: { layout: 'pricing', title: 'Simple pricing', price: '€29' }
+    }
+  ],
   preset: {
     brand: { name: 'Example' },
     layouts: {
       pricing: ({ accent, copy, data, height, text, width }) =>
         copy({ x: 72, width: 600, top: 136, bottom: height - 98 }) +
         text(data.price, {
-          x: width - 72, y: 360, size: 150, weight: 800, align: 'right', color: accent,
-        }),
-    },
-  },
+          x: width - 72,
+          y: 360,
+          size: 150,
+          weight: 800,
+          align: 'right',
+          color: accent
+        })
+    }
+  }
 })
 ```
 
-| Tool | Purpose |
-| --- | --- |
-| `width`, `height` | Canvas in layout units: 1200 × 630 at the default shape |
-| `copy(region)` | Draw the badge, title, and description, sized to fit a region |
-| `text(value, options)` | Draw one line. Set `code: true` for the monospaced face |
-| `wrap(value, options)` | Split copy into measured lines. Set `balance: true` to even them out |
-| `theme`, `accent`, `readableOn(color)` | Resolved colors, and a readable text color for a surface |
-| `data`, `image`, `format` | Card data, its embedded image, and the output format |
-| `escape(value)` | Escape a value you place in the SVG yourself |
+| Tool                                   | Purpose                                                              |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `width`, `height`                      | Canvas in layout units: 1200 × 630 at the default shape              |
+| `copy(region)`                         | Draw the badge, title, and description, sized to fit a region        |
+| `text(value, options)`                 | Draw one line. Set `code: true` for the monospaced face              |
+| `wrap(value, options)`                 | Split copy into measured lines. Set `balance: true` to even them out |
+| `theme`, `accent`, `readableOn(color)` | Resolved colors, and a readable text color for a surface             |
+| `data`, `image`, `format`              | Card data, its embedded image, and the output format                 |
+| `escape(value)`                        | Escape a value you place in the SVG yourself                         |
 
 `text` already escapes its value. Return anything else from card data through `escape`, because the
 fragment is trusted.
@@ -265,8 +272,8 @@ definePresetConfig({
   preset: {
     onWarning: warning => {
       throw new Error(warning.message)
-    },
-  },
+    }
+  }
 })
 ```
 

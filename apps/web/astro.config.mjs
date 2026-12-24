@@ -19,15 +19,16 @@ const checkerApiDev = () => ({
         method: incoming.method
       })
       const checker = await server.ssrLoadModule('/functions/api/check.ts')
-      const response = incoming.method === 'POST'
-        ? await checker.onRequestPost({
-            env: { TURNSTILE_SECRET_KEY: turnstileTestSecret },
-            request
-          })
-        : checker.onRequest()
+      const response =
+        incoming.method === 'POST'
+          ? await checker.onRequestPost({
+              env: { TURNSTILE_SECRET_KEY: turnstileTestSecret },
+              request
+            })
+          : checker.onRequest()
 
       outgoing.statusCode = response.status
-      response.headers.forEach((value, name) => outgoing.setHeader(name, value))
+      for (const [name, value] of response.headers) outgoing.setHeader(name, value)
       outgoing.end(Buffer.from(await response.arrayBuffer()))
     })
   },

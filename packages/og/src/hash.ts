@@ -63,19 +63,15 @@ const sourceIdentity = (sourcePath: string, root: string): string => {
   const outsideRoot = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
 
   // Files outside the chosen identity root retain their absolute identity.
-  return outsideRoot ?
-    `external:${sourcePath.split(path.sep).join('/')}` :
-    `project:${relative.split(path.sep).join('/')}`
+  return outsideRoot
+    ? `external:${sourcePath.split(path.sep).join('/')}`
+    : `project:${relative.split(path.sep).join('/')}`
 }
 
-export const hashBuffer = (value: Buffer | string | Uint8Array): string => (
+export const hashBuffer = (value: Buffer | string | Uint8Array): string =>
   createHash('sha256').update(value).digest('hex')
-)
 
-export type Fingerprint = (
-  values: readonly unknown[],
-  sourcePaths: readonly string[]
-) => Promise<string>
+export type Fingerprint = (values: readonly unknown[], sourcePaths: readonly string[]) => Promise<string>
 
 /** Share in-flight reads and retain only their digests for the duration of one generation. */
 export const createFingerprint = (root: string, sourceRoot: string): Fingerprint => {
@@ -104,7 +100,11 @@ export const createFingerprint = (root: string, sourceRoot: string): Fingerprint
         digests.set(sourcePath, digest)
       }
 
-      hash.update(identity).update('\0').update(await digest).update('\0')
+      hash
+        .update(identity)
+        .update('\0')
+        .update(await digest)
+        .update('\0')
     }
 
     return hash.digest('hex')

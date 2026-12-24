@@ -9,17 +9,35 @@ import { fileURLToPath } from 'node:url'
 import { classifyPaths, gitEnvironment, planScope } from '../scripts/ci-scope.mjs'
 
 test('only website changes use the web task graph', () => {
-  for (const paths of [['apps/web/src/pages/docs.astro'], ['apps/web/tests/navigation.spec.ts'], ['apps/web/functions/api/inspect.ts']]) {
+  for (const paths of [
+    ['apps/web/src/pages/docs.astro'],
+    ['apps/web/tests/navigation.spec.ts'],
+    ['apps/web/functions/api/inspect.ts']
+  ]) {
     assert.deepEqual(classifyPaths(paths), { mode: 'affected', web: true, package: false })
   }
 
-  for (const paths of [[], ['packages/og/src/index.ts'], ['apps/web/package.json'], ['apps/web/astro.config.mjs'], ['scripts/check.mjs'], ['unknown.txt'], ['pnpm-lock.yaml'], ['.changeset/config.json']]) {
+  for (const paths of [
+    [],
+    ['packages/og/src/index.ts'],
+    ['apps/web/package.json'],
+    ['apps/web/astro.config.mjs'],
+    ['scripts/check.mjs'],
+    ['unknown.txt'],
+    ['pnpm-lock.yaml'],
+    ['.changeset/config.json']
+  ]) {
     assert.deepEqual(classifyPaths(paths), { mode: 'full', web: true, package: true })
   }
 })
 
 test('release, push, dispatch and uncertain history retain full validation', () => {
-  for (const env of [{ GITHUB_HEAD_REF: 'release/v1.2.0' }, { GITHUB_HEAD_REF: 'changeset-release/main' }, { GITHUB_EVENT_NAME: 'push' }, { GITHUB_EVENT_NAME: 'workflow_dispatch' }]) {
+  for (const env of [
+    { GITHUB_HEAD_REF: 'release/v1.2.0' },
+    { GITHUB_HEAD_REF: 'changeset-release/main' },
+    { GITHUB_EVENT_NAME: 'push' },
+    { GITHUB_EVENT_NAME: 'workflow_dispatch' }
+  ]) {
     assert.equal(planScope({ base: 'HEAD', env }).mode, 'full')
   }
 
@@ -107,7 +125,19 @@ test('web validation tracks package build inputs in its task cache', () => {
   const git = (...args) => execFileSync('git', args, { cwd, env, stdio: 'pipe' })
 
   try {
-    for (const path of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'apps/web/package.json', 'packages/og/package.json', 'packages/og/src/version.ts', '.github/workflows/ci.yml', '.github/workflows/release.yml', 'cspell.config.yaml', 'quality-impact.json']) {
+    for (const path of [
+      'package.json',
+      'pnpm-lock.yaml',
+      'pnpm-workspace.yaml',
+      'turbo.json',
+      'apps/web/package.json',
+      'packages/og/package.json',
+      'packages/og/src/version.ts',
+      '.github/workflows/ci.yml',
+      '.github/workflows/release.yml',
+      'tilde.toml',
+      'quality-impact.json'
+    ]) {
       mkdirSync(join(cwd, path, '..'), { recursive: true })
 
       writeFileSync(join(cwd, path), readFileSync(join(root, path)))
@@ -123,23 +153,34 @@ test('web validation tracks package build inputs in its task cache', () => {
 
     git('commit', '-qm', 'fixture')
 
-    const graph = (runtime = 'node22-pnpm12-linux-x64') => JSON.parse(execFileSync(join(root, 'node_modules/.bin/turbo'), ['run', 'ci:web', 'validate', 'test', '--dry=json'], {
-      cwd, env: { ...env, QUALITY_TASK_RUNTIME: runtime }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
-    }))
+    const graph = (runtime = 'node22-pnpm12-linux-x64') =>
+      JSON.parse(
+        execFileSync(join(root, 'node_modules/.bin/turbo'), ['run', 'ci:web', 'validate', 'test', '--dry=json'], {
+          cwd,
+          env: { ...env, QUALITY_TASK_RUNTIME: runtime },
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe']
+        })
+      )
 
     const websiteTask = result => result.tasks.find(task => task.taskId === '@santi020k/og-web#ci:web')
     const before = websiteTask(graph())
 
     assert.deepEqual(before.dependencies, ['@santi020k/og#build'])
 
-    writeFileSync(join(cwd, 'packages/og/src/version.ts'), 'export const GENERATOR_VERSION = \'changed\';\n')
+    writeFileSync(join(cwd, 'packages/og/src/version.ts'), "export const GENERATOR_VERSION = 'changed';\n")
 
     assert.notEqual(websiteTask(graph()).hash, before.hash)
 
     const identities = result => new Map(result.tasks.map(task => [task.taskId, task.hash]))
     let previous = identities(graph())
 
-    for (const path of ['.github/workflows/ci.yml', '.github/workflows/release.yml', 'cspell.config.yaml', 'quality-impact.json']) {
+    for (const path of [
+      '.github/workflows/ci.yml',
+      '.github/workflows/release.yml',
+      'tilde.toml',
+      'quality-impact.json'
+    ]) {
       writeFileSync(join(cwd, path), `${readFileSync(join(cwd, path), 'utf8')}\n`)
 
       const changed = identities(graph())

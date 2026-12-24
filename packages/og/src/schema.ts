@@ -110,9 +110,7 @@ export interface FaqQuestion {
 
 const schemaContext = 'https://schema.org'
 
-const urlString = (value: string | URL | undefined): string | undefined => (
-  value instanceof URL ? value.href : value
-)
+const urlString = (value: string | URL | undefined): string | undefined => (value instanceof URL ? value.href : value)
 
 const dateString = (value: Date | string): string => {
   const date = value instanceof Date ? value : new Date(value)
@@ -122,13 +120,11 @@ const dateString = (value: Date | string): string => {
   return date.toISOString()
 }
 
-const imageValue = (
-  value: ArticleSchemaInput['image']
-): JsonLdValue | undefined => {
+const imageValue = (value: ArticleSchemaInput['image']): JsonLdValue | undefined => {
   if (value === undefined) return undefined
 
   const values: readonly (JsonLdNode | string | URL)[] = Array.isArray(value) ? value : [value]
-  const mapped: readonly (JsonLdNode | string)[] = values.map(image => image instanceof URL ? image.href : image)
+  const mapped: readonly (JsonLdNode | string)[] = values.map(image => (image instanceof URL ? image.href : image))
 
   return Array.isArray(value) ? mapped : mapped[0]
 }
@@ -150,55 +146,46 @@ export const extendSchema = <TNode extends JsonLdNode, TExtension extends JsonLd
   ...(typeof extension === 'function' ? extension(node) : extension)
 })
 
-export const personSchema = (
-  input: ThingSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'Person',
-  ...(input.id ? { '@id': input.id } : {}),
-  name: input.name,
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...extension
-})
+export const personSchema = (input: ThingSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'Person',
+    ...(input.id ? { '@id': input.id } : {}),
+    name: input.name,
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...extension
+  })
 
-export const organizationSchema = (
-  input: ThingSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'Organization',
-  ...(input.id ? { '@id': input.id } : {}),
-  name: input.name,
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...extension
-})
+export const organizationSchema = (input: ThingSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'Organization',
+    ...(input.id ? { '@id': input.id } : {}),
+    name: input.name,
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...extension
+  })
 
-export const webSiteSchema = (
-  input: WebSiteSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'WebSite',
-  ...(input.id ? { '@id': input.id } : {}),
-  name: input.name,
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...(input.description ? { description: input.description } : {}),
-  ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
-  ...(input.publisher ? { publisher: input.publisher } : {}),
-  ...(input.searchAction ?
-    {
-      potentialAction: defineSchema({
-        '@type': 'SearchAction',
-        'query-input': input.searchAction.queryInput ?? 'required name=search_term_string',
-        target: input.searchAction.target
-      })
-    } :
-    {}),
-  ...extension
-})
+export const webSiteSchema = (input: WebSiteSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'WebSite',
+    ...(input.id ? { '@id': input.id } : {}),
+    name: input.name,
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
+    ...(input.publisher ? { publisher: input.publisher } : {}),
+    ...(input.searchAction
+      ? {
+          potentialAction: defineSchema({
+            '@type': 'SearchAction',
+            'query-input': input.searchAction.queryInput ?? 'required name=search_term_string',
+            target: input.searchAction.target
+          })
+        }
+      : {}),
+    ...extension
+  })
 
-export const articleSchema = (
-  input: ArticleSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => {
+export const articleSchema = (input: ArticleSchemaInput, extension: JsonLdExtension = {}): JsonLdNode => {
   const image = imageValue(input.image)
 
   return defineSchema({
@@ -222,140 +209,134 @@ export const articleSchema = (
 export const softwareApplicationSchema = (
   input: SoftwareApplicationSchemaInput,
   extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'SoftwareApplication',
-  ...(input.id ? { '@id': input.id } : {}),
-  name: input.name,
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...(input.applicationCategory ? { applicationCategory: input.applicationCategory } : {}),
-  ...(input.author ? { author: input.author } : {}),
-  ...(input.description ? { description: input.description } : {}),
-  ...(input.downloadUrl ? { downloadUrl: urlString(input.downloadUrl) } : {}),
-  ...(input.isAccessibleForFree === undefined ? {} : { isAccessibleForFree: input.isAccessibleForFree }),
-  ...(input.offers ? { offers: input.offers } : {}),
-  ...(input.operatingSystem ? { operatingSystem: input.operatingSystem } : {}),
-  ...(input.softwareVersion ? { softwareVersion: input.softwareVersion } : {}),
-  ...extension
-})
+): JsonLdNode =>
+  defineSchema({
+    '@type': 'SoftwareApplication',
+    ...(input.id ? { '@id': input.id } : {}),
+    name: input.name,
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...(input.applicationCategory ? { applicationCategory: input.applicationCategory } : {}),
+    ...(input.author ? { author: input.author } : {}),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.downloadUrl ? { downloadUrl: urlString(input.downloadUrl) } : {}),
+    ...(input.isAccessibleForFree === undefined ? {} : { isAccessibleForFree: input.isAccessibleForFree }),
+    ...(input.offers ? { offers: input.offers } : {}),
+    ...(input.operatingSystem ? { operatingSystem: input.operatingSystem } : {}),
+    ...(input.softwareVersion ? { softwareVersion: input.softwareVersion } : {}),
+    ...extension
+  })
 
-export const imageObjectSchema = (
-  input: ImageObjectSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'ImageObject',
-  ...(input.id ? { '@id': input.id } : {}),
-  url: urlString(input.url),
-  ...(input.contentUrl ? { contentUrl: urlString(input.contentUrl) } : {}),
-  ...(input.caption ? { caption: input.caption } : {}),
-  ...(input.height === undefined ? {} : { height: input.height }),
-  ...(input.width === undefined ? {} : { width: input.width }),
-  ...extension
-})
+export const imageObjectSchema = (input: ImageObjectSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'ImageObject',
+    ...(input.id ? { '@id': input.id } : {}),
+    url: urlString(input.url),
+    ...(input.contentUrl ? { contentUrl: urlString(input.contentUrl) } : {}),
+    ...(input.caption ? { caption: input.caption } : {}),
+    ...(input.height === undefined ? {} : { height: input.height }),
+    ...(input.width === undefined ? {} : { width: input.width }),
+    ...extension
+  })
 
-export const offerSchema = (
-  input: OfferSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'Offer',
-  ...(input.id ? { '@id': input.id } : {}),
-  ...(input.availability ? { availability: urlString(input.availability) } : {}),
-  ...(input.currency ? { priceCurrency: input.currency } : {}),
-  ...(input.price === undefined ? {} : { price: input.price }),
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...extension
-})
+export const offerSchema = (input: OfferSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'Offer',
+    ...(input.id ? { '@id': input.id } : {}),
+    ...(input.availability ? { availability: urlString(input.availability) } : {}),
+    ...(input.currency ? { priceCurrency: input.currency } : {}),
+    ...(input.price === undefined ? {} : { price: input.price }),
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...extension
+  })
 
-export const webPageSchema = (
-  input: WebPageSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': input.type ?? 'WebPage',
-  ...(input.id ? { '@id': input.id } : {}),
-  name: input.name,
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...(input.description ? { description: input.description } : {}),
-  ...(input.image ? { image: input.image instanceof URL ? input.image.href : input.image } : {}),
-  ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
-  ...(input.isPartOf ? { isPartOf: input.isPartOf } : {}),
-  ...extension
-})
+export const webPageSchema = (input: WebPageSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': input.type ?? 'WebPage',
+    ...(input.id ? { '@id': input.id } : {}),
+    name: input.name,
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.image ? { image: input.image instanceof URL ? input.image.href : input.image } : {}),
+    ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
+    ...(input.isPartOf ? { isPartOf: input.isPartOf } : {}),
+    ...extension
+  })
 
-export const eventSchema = (
-  input: EventSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'Event',
-  ...(input.id ? { '@id': input.id } : {}),
-  name: input.name,
-  startDate: dateString(input.startDate),
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...(input.description ? { description: input.description } : {}),
-  ...(input.endDate ? { endDate: dateString(input.endDate) } : {}),
-  ...(input.eventStatus ? { eventStatus: urlString(input.eventStatus) } : {}),
-  ...(input.image ? { image: input.image instanceof URL ? input.image.href : input.image } : {}),
-  ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
-  ...(input.location ? { location: input.location } : {}),
-  ...(input.organizer ? { organizer: input.organizer } : {}),
-  ...extension
-})
+export const eventSchema = (input: EventSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'Event',
+    ...(input.id ? { '@id': input.id } : {}),
+    name: input.name,
+    startDate: dateString(input.startDate),
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.endDate ? { endDate: dateString(input.endDate) } : {}),
+    ...(input.eventStatus ? { eventStatus: urlString(input.eventStatus) } : {}),
+    ...(input.image ? { image: input.image instanceof URL ? input.image.href : input.image } : {}),
+    ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
+    ...(input.location ? { location: input.location } : {}),
+    ...(input.organizer ? { organizer: input.organizer } : {}),
+    ...extension
+  })
 
-export const faqSchema = (
-  questions: readonly FaqQuestion[],
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'FAQPage',
-  mainEntity: questions.map(question => defineSchema({
-    '@type': 'Question',
-    acceptedAnswer: defineSchema({
-      '@type': 'Answer',
-      text: question.answer
-    }),
-    name: question.question
-  })),
-  ...extension
-})
-
-export const breadcrumbSchema = (
-  items: readonly BreadcrumbItem[],
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'BreadcrumbList',
-  itemListElement: items.map((item, index) => defineSchema({
-    '@type': 'ListItem',
-    item: urlString(item.url),
-    name: item.name,
-    position: index + 1
-  })),
-  ...extension
-})
-
-export const collectionSchema = (
-  input: CollectionSchemaInput,
-  extension: JsonLdExtension = {}
-): JsonLdNode => defineSchema({
-  '@type': 'CollectionPage',
-  ...(input.id ? { '@id': input.id } : {}),
-  name: input.name,
-  ...(input.url ? { url: urlString(input.url) } : {}),
-  ...(input.description ? { description: input.description } : {}),
-  ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
-  mainEntity: defineSchema({
-    '@type': 'ItemList',
-    itemListElement: input.items.map((item, index) => defineSchema({
-      '@type': 'ListItem',
-      item: '@type' in item ?
-        item :
-        defineSchema({
-          '@type': 'Thing',
-          ...(item.id ? { '@id': item.id } : {}),
-          name: item.name,
-          ...(item.url ? { url: urlString(item.url) } : {})
+export const faqSchema = (questions: readonly FaqQuestion[], extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'FAQPage',
+    mainEntity: questions.map(question =>
+      defineSchema({
+        '@type': 'Question',
+        acceptedAnswer: defineSchema({
+          '@type': 'Answer',
+          text: question.answer
         }),
-      position: index + 1
-    }))
-  }),
-  ...extension
-})
+        name: question.question
+      })
+    ),
+    ...extension
+  })
+
+export const breadcrumbSchema = (items: readonly BreadcrumbItem[], extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) =>
+      defineSchema({
+        '@type': 'ListItem',
+        item: urlString(item.url),
+        name: item.name,
+        position: index + 1
+      })
+    ),
+    ...extension
+  })
+
+export const collectionSchema = (input: CollectionSchemaInput, extension: JsonLdExtension = {}): JsonLdNode =>
+  defineSchema({
+    '@type': 'CollectionPage',
+    ...(input.id ? { '@id': input.id } : {}),
+    name: input.name,
+    ...(input.url ? { url: urlString(input.url) } : {}),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
+    mainEntity: defineSchema({
+      '@type': 'ItemList',
+      itemListElement: input.items.map((item, index) =>
+        defineSchema({
+          '@type': 'ListItem',
+          item:
+            '@type' in item
+              ? item
+              : defineSchema({
+                  '@type': 'Thing',
+                  ...(item.id ? { '@id': item.id } : {}),
+                  name: item.name,
+                  ...(item.url ? { url: urlString(item.url) } : {})
+                }),
+          position: index + 1
+        })
+      )
+    }),
+    ...extension
+  })
 
 /** Compose independent recipes into a single graph, preserving cross-node @id references. */
 export const composeJsonLd = (
@@ -366,10 +347,9 @@ export const composeJsonLd = (
 })
 
 /** Escape JSON-LD for safe embedding in an HTML script element. */
-export const serializeJsonLd = (value: JsonLdDocument | JsonLdNode): string => JSON.stringify(
-  '@context' in value ? value : { '@context': schemaContext, ...value }
-)
-  .replaceAll('<', '\\u003c')
-  .replaceAll('>', '\\u003e')
-  .replaceAll('\u2028', '\\u2028')
-  .replaceAll('\u2029', '\\u2029')
+export const serializeJsonLd = (value: JsonLdDocument | JsonLdNode): string =>
+  JSON.stringify('@context' in value ? value : { '@context': schemaContext, ...value })
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029')

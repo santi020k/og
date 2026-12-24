@@ -71,7 +71,9 @@ export const resolveTheme = (...inputs: readonly (PresetThemeInput | undefined)[
   for (const input of inputs) {
     if (typeof input === 'string') {
       if (!isThemeName(input)) {
-        throw new Error(`Unknown preset theme "${String(input)}". Use ${Object.keys(presetThemes).join(', ')}, or pass colors.`)
+        throw new Error(
+          `Unknown preset theme "${String(input)}". Use ${Object.keys(presetThemes).join(', ')}, or pass colors.`
+        )
       }
 
       theme = presetThemes[input]
@@ -114,12 +116,16 @@ export const shiftHue = (color: string, degrees: number): string => {
 
   const hue = (sector * 60 + degrees + 720) % 360
 
-  return `#${[5, 3, 1].map(offset => {
-    const position = (offset + hue / 60) % 6
-    const channel = high - range * Math.max(0, Math.min(position, 4 - position, 1))
+  return `#${[5, 3, 1]
+    .map(offset => {
+      const position = (offset + hue / 60) % 6
+      const channel = high - range * Math.max(0, Math.min(position, 4 - position, 1))
 
-    return Math.round(channel * 255).toString(16).padStart(2, '0')
-  }).join('')}`
+      return Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')}`
 }
 
 const luminance = (color: string): number | undefined => {
@@ -127,9 +133,9 @@ const luminance = (color: string): number | undefined => {
 
   if (!channels) return undefined
 
-  const [red = 0, green = 0, blue = 0] = channels.map(channel => (
+  const [red = 0, green = 0, blue = 0] = channels.map(channel =>
     channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-  ))
+  )
 
   return red * 0.2126 + green * 0.7152 + blue * 0.0722
 }

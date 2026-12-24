@@ -8,12 +8,7 @@ import { type BrowserMetadata, browserMetadata } from './browser-metadata.js'
 import { blocksIndexing, canonicals, meta, type ParsedHtml, parseHtml, refreshRedirect, robotsContent } from './html.js'
 import { characterCount, metadataProblems, metadataUrl } from './metadata-checks.js'
 import { assertPublicInspectionUrl } from './public-url.js'
-import {
-  getRouteManifestRoute,
-  normalizePathname,
-  type OgRouteManifest,
-  parseRouteManifest
-} from './route-manifest.js'
+import { getRouteManifestRoute, normalizePathname, type OgRouteManifest, parseRouteManifest } from './route-manifest.js'
 
 export type AuditSeverity = 'error' | 'warning'
 
@@ -61,9 +56,7 @@ export interface AuditSiteRuleContext {
   siteUrl?: URL
 }
 
-export type AuditSiteRule = (
-  context: AuditSiteRuleContext
-) => readonly AuditIssue[] | Promise<readonly AuditIssue[]>
+export type AuditSiteRule = (context: AuditSiteRuleContext) => readonly AuditIssue[] | Promise<readonly AuditIssue[]>
 
 export interface LaunchAuditOptions {
   /** Exact canonical destinations for syndicated pages, keyed by the built route. */
@@ -195,16 +188,57 @@ const requiredMetadata = (page: AuditedPage, parsed: ParsedHtml, launch: boolean
   return issues
 }
 
-const launchMetadata = (page: AuditedPage, parsed: ParsedHtml, options: LaunchAuditOptions): AuditIssue[] => {
-  const issues = metadataProblems(parsed, 'launch').map(problem => (
-    issue(page, problem.code, problem.message, problem.severity)
-  ))
+/** Check that an indexable page's canonical URL is valid and names the page itself on the production origin. */
+const canonicalIssues = (
+  page: AuditedPage,
+  canonical: string,
+  route: string,
+  launch: LaunchAuditOptions | undefined,
+  siteUrl: URL | undefined
+): AuditIssue[] => {
+  const canonicalUrl = launch ? metadataUrl(canonical, true) : URL.parse(canonical, siteUrl?.href)
 
-  for (const [field, limit] of [['title', options.maxTitleLength ?? 60], ['description', options.maxDescriptionLength ?? 160]] as const) {
+  if (!canonicalUrl) return [issue(page, 'invalid-canonical', 'Use a valid canonical URL for the published page.')]
+
+  if (launch && canonicalUrl.hash) {
+    return [issue(page, 'invalid-canonical', 'Remove the fragment from the canonical URL.')]
+  }
+
+  if (siteUrl && canonicalUrl.origin !== siteUrl.origin) {
+    const external = launch?.externalCanonicals?.[route]
+
+    return launch && (!external || canonicalUrl.href !== metadataUrl(external, true)?.href)
+      ? [issue(page, 'canonical-origin-mismatch', `Expected a canonical URL on ${siteUrl.origin}.`)]
+      : []
+  }
+
+  if (normalizeRoute(canonicalUrl.pathname) !== normalizeRoute(route)) {
+    return [issue(page, 'canonical-route-mismatch', `Canonical path ${canonicalUrl.pathname} does not match ${route}.`)]
+  }
+
+  return []
+}
+
+const launchMetadata = (page: AuditedPage, parsed: ParsedHtml, options: LaunchAuditOptions): AuditIssue[] => {
+  const issues = metadataProblems(parsed, 'launch').map(problem =>
+    issue(page, problem.code, problem.message, problem.severity)
+  )
+
+  for (const [field, limit] of [
+    ['title', options.maxTitleLength ?? 60],
+    ['description', options.maxDescriptionLength ?? 160]
+  ] as const) {
     const length = characterCount(page[field] ?? '')
 
     if (length > limit) {
-      issues.push(issue(page, `long-${field}`, `The ${field} has ${length} characters, above the ${limit} character target.`, 'warning'))
+      issues.push(
+        issue(
+          page,
+          `long-${field}`,
+          `The ${field} has ${length} characters, above the ${limit} character target.`,
+          'warning'
+        )
+      )
     }
   }
 
@@ -221,8 +255,10 @@ const imageMismatch = (image: string, expected: URL, route: string, siteUrl: URL
   // Without a site URL, an origin is only comparable when the page and manifest both name one.
   const bothAbsolute = [actual, expected].every(url => url.origin !== localBase)
 
-  return actual.pathname + actual.search !== expected.pathname + expected.search ||
+  return (
+    actual.pathname + actual.search !== expected.pathname + expected.search ||
     (bothAbsolute && actual.origin !== expected.origin)
+  )
 }
 
 const auditManifest = (
@@ -230,7 +266,7 @@ const auditManifest = (
   file: string,
   siteUrl: URL | undefined,
   cardPages: readonly AuditedPage[],
-  launch: false | LaunchAuditOptions | undefined
+  launch: LaunchAuditOptions | undefined
 ): AuditIssue[] => {
   const issues: AuditIssue[] = []
   const routes = new Set(cardPages.map(page => normalizePathname(page.route)))
@@ -256,10 +292,12 @@ const auditManifest = (
       continue
     }
 
-    if (launch && launch.matchManifestMetadata) {
+    if (launch?.matchManifestMetadata) {
       for (const field of ['title', 'description'] as const) {
         if (manifestRoute[field] && page[field] !== manifestRoute[field]) {
-          issues.push(issue(page, `route-card-${field}-mismatch`, `The final ${field} differs from the OG route manifest.`))
+          issues.push(
+            issue(page, `route-card-${field}-mismatch`, `The final ${field} differs from the OG route manifest.`)
+          )
         }
       }
     }
@@ -280,11 +318,13 @@ const auditManifest = (
       if (!expectedImage) {
         issues.push(issue(page, 'invalid-route-image', 'The primary image URL in the manifest is invalid.'))
       } else if (imageMismatch(page.image, expectedImage, page.route, siteUrl)) {
-        issues.push(issue(
-          page,
-          'route-card-image-mismatch',
-          `Page social image ${page.image} does not match route manifest image ${siteUrl ? expectedImage.href : manifestImage}.`
-        ))
+        issues.push(
+          issue(
+            page,
+            'route-card-image-mismatch',
+            `Page social image ${page.image} does not match route manifest image ${siteUrl ? expectedImage.href : manifestImage}.`
+          )
+        )
       }
     }
   }
@@ -292,12 +332,19 @@ const auditManifest = (
   return issues
 }
 
+/** `launch: true` turns on the launch checks with their defaults. */
+const launchOptions = (launch: SiteAuditOptions['launch']): LaunchAuditOptions | undefined => {
+  if (launch === true) return {}
+
+  return launch === false ? undefined : launch
+}
+
 /** Audit built HTML, local social images, canonical consistency, and route-manifest coverage. */
 export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditResult> => {
   const root = path.resolve(options.root ?? process.cwd())
   const directory = path.resolve(root, options.directory)
   const siteUrl = options.siteUrl ? new URL(options.siteUrl) : undefined
-  const launch = options.launch === true ? {} : options.launch
+  const launch = launchOptions(options.launch)
 
   if (launch) {
     if (!siteUrl) throw new Error('Launch audits require a production siteUrl. Set siteUrl or pass --site-url.')
@@ -330,7 +377,13 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
   const auditImages = createImageAuditor(directory, siteUrl, options)
 
   if (!files.length) {
-    issues.push(issue({ file: directory, route: '/' }, 'no-html-pages', 'No HTML pages found. Check the build directory and exclusions.'))
+    issues.push(
+      issue(
+        { file: directory, route: '/' },
+        'no-html-pages',
+        'No HTML pages found. Check the build directory and exclusions.'
+      )
+    )
   }
 
   for (const file of files) {
@@ -347,12 +400,14 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
     const alternates = parsed.links.flatMap(link => {
       const relationships = link.rel?.toLowerCase().split(/\s+/u) ?? []
 
-      return relationships.includes('alternate') && link.href && link.hreflang ?
-        [{
-          href: link.href,
-          language: link.hreflang
-        }] :
-        []
+      return relationships.includes('alternate') && link.href && link.hreflang
+        ? [
+            {
+              href: link.href,
+              language: link.hreflang
+            }
+          ]
+        : []
     })
 
     const page: AuditedPage = {
@@ -377,49 +432,33 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
     if (page.indexable) {
       if (launch) issues.push(...launchMetadata(page, parsed, launch))
 
-      if (page.canonical) {
-        const canonicalUrl = launch ? metadataUrl(page.canonical, true) : URL.parse(page.canonical, siteUrl?.href)
-
-        if (!canonicalUrl) {
-          issues.push(issue(page, 'invalid-canonical', 'Use a valid canonical URL for the published page.'))
-        } else if (launch && canonicalUrl.hash) {
-          issues.push(issue(page, 'invalid-canonical', 'Remove the fragment from the canonical URL.'))
-        } else if (siteUrl && canonicalUrl.origin !== siteUrl.origin) {
-          const external = launch && launch.externalCanonicals?.[route]
-
-          if (launch && (!external || canonicalUrl.href !== metadataUrl(external, true)?.href)) {
-            issues.push(issue(page, 'canonical-origin-mismatch', `Expected a canonical URL on ${siteUrl.origin}.`))
-          }
-        } else if (normalizeRoute(canonicalUrl.pathname) !== normalizeRoute(route)) {
-          issues.push(issue(page, 'canonical-route-mismatch', `Canonical path ${canonicalUrl.pathname} does not match ${route}.`))
-        }
-      }
+      if (page.canonical) issues.push(...canonicalIssues(page, page.canonical, route, launch, siteUrl))
     }
 
-    const trackedNoindex = !page.indexable && options.allowNoindexCards && !page.redirect &&
-      manifest && getRouteManifestRoute(manifest, route)
+    const trackedNoindex =
+      !page.indexable &&
+      options.allowNoindexCards &&
+      !page.redirect &&
+      manifest &&
+      getRouteManifestRoute(manifest, route)
 
     if (page.indexable || trackedNoindex) {
       cardPages.push(page)
 
       if (!page.indexable && !page.image) issues.push(issue(page, 'missing-og-image', 'Missing og:image metadata.'))
 
-      issues.push(...await auditImages(page, key => meta(parsed, key)))
+      issues.push(...(await auditImages(page, key => meta(parsed, key))))
     }
 
     for (const rule of options.rules ?? []) {
-      issues.push(...await rule({ directory, page, ...(siteUrl ? { siteUrl } : {}) }))
+      issues.push(...(await rule({ directory, page, ...(siteUrl ? { siteUrl } : {}) })))
     }
   }
 
   const indexable = pages.filter(page => page.indexable)
   const publicRoutes = new Set(indexable.map(page => normalizeRoute(page.route)))
 
-  const duplicateIssues = (
-    field: 'description' | 'title',
-    enabled: boolean,
-    code: string
-  ): void => {
+  const duplicateIssues = (field: 'description' | 'title', enabled: boolean, code: string): void => {
     if (!enabled) return
 
     const values = new Map<string, AuditedPage[]>()
@@ -451,13 +490,25 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
     duplicateIssues('description', launch.requireUniqueDescriptions ?? true, 'duplicate-description')
 
     if (pages.length && !publicRoutes.size) {
-      issues.push(issue({ file: directory, route: '/' }, 'no-indexable-pages', 'Every audited page redirects or blocks indexing. Check robots metadata.'))
+      issues.push(
+        issue(
+          { file: directory, route: '/' },
+          'no-indexable-pages',
+          'Every audited page redirects or blocks indexing. Check robots metadata.'
+        )
+      )
     }
 
     for (const route of launch.requiredRoutes ?? []) {
       if (publicRoutes.has(normalizeRoute(route))) continue
 
-      issues.push(issue({ file: directory, route }, 'missing-indexable-route', 'Required route is missing, excluded, redirecting or marked noindex.'))
+      issues.push(
+        issue(
+          { file: directory, route },
+          'missing-indexable-route',
+          'Required route is missing, excluded, redirecting or marked noindex.'
+        )
+      )
     }
   }
 
@@ -470,12 +521,14 @@ export const auditSite = async (options: SiteAuditOptions): Promise<SiteAuditRes
   const rules = launch ? withStandardRules(configured) : configured
 
   for (const rule of rules) {
-    issues.push(...await rule({
-      directory,
-      ...(launch ? { launch: true } : {}),
-      pages,
-      ...(siteUrl ? { siteUrl } : {})
-    }))
+    issues.push(
+      ...(await rule({
+        directory,
+        ...(launch ? { launch: true } : {}),
+        pages,
+        ...(siteUrl ? { siteUrl } : {})
+      }))
+    )
   }
 
   const errors = issues.filter(item => item.severity === 'error').length
@@ -494,28 +547,28 @@ export interface SarifLog {
 /** Convert audit findings to SARIF for GitHub code scanning and other CI consumers. */
 export const auditToSarif = (result: SiteAuditResult): SarifLog => ({
   $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
-  runs: [{
-    results: result.issues.map(item => ({
-      level: item.severity,
-      locations: [{ physicalLocation: { artifactLocation: { uri: item.file } } }],
-      message: { text: `${item.route}: ${item.message}` },
-      ruleId: item.code
-    })),
-    tool: {
-      driver: {
-        name: '@santi020k/og',
-        rules: [...new Set(result.issues.map(item => item.code))].map(id => ({ id }))
+  runs: [
+    {
+      results: result.issues.map(item => ({
+        level: item.severity,
+        locations: [{ physicalLocation: { artifactLocation: { uri: item.file } } }],
+        message: { text: `${item.route}: ${item.message}` },
+        ruleId: item.code
+      })),
+      tool: {
+        driver: {
+          name: '@santi020k/og',
+          rules: [...new Set(result.issues.map(item => item.code))].map(id => ({ id }))
+        }
       }
     }
-  }],
+  ],
   version: '2.1.0'
 })
 
 /** Group repeated findings into a compact root-cause summary for CI and human reports. */
-export const summarizeAuditIssues = (
-  issues: readonly AuditIssue[]
-): AuditIssueSummary[] => {
-  const summaries = new Map<string, { code: string, count: number, routes: Set<string>, severity: AuditSeverity }>()
+export const summarizeAuditIssues = (issues: readonly AuditIssue[]): AuditIssueSummary[] => {
+  const summaries = new Map<string, { code: string; count: number; routes: Set<string>; severity: AuditSeverity }>()
 
   for (const item of issues) {
     const key = `${item.severity}:${item.code}`
@@ -558,7 +611,7 @@ export {
   type BuildDiffMarkdownOptions,
   type BuildDiffOptions,
   type BuildDiffSeverity,
-  buildDiffToMarkdown,
   type BuildPageSnapshot,
+  buildDiffToMarkdown,
   diffBuilds
 } from './build-diff.js'

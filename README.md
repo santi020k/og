@@ -1,13 +1,11 @@
-<p align="center">
+<h1 align="center">
   <a href="https://og.santi020k.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/readme-dark.svg">
-      <img src="apps/web/public/readme-light.svg" alt="@santi020k/og — Open Graph images from your content" width="1200" height="360">
+      <img src="apps/web/public/readme-light.svg" alt="@santi020k/og — Open Graph images from your content" width="1200">
     </picture>
   </a>
-</p>
-
-<h1 align="center">@santi020k/og</h1>
+</h1>
 
 <p align="center">Generate deterministic social cards with a preset or your own renderer.</p>
 
@@ -84,12 +82,12 @@ pnpm exec santi-og inspect https://example.com --sitemap --fail-on-warnings
 
 ## Visual examples
 
-| Article | Code |
-| --- | --- |
-| ![Article preset](apps/web/public/og/presets/article.webp) | ![Code preset](apps/web/public/og/presets/code.webp) |
-| **Cover** | **Stats** |
-| ![Cover preset](apps/web/public/og/presets/cover.webp) | ![Stats preset](apps/web/public/og/presets/stats.webp) |
-| **Release** | **Poster** |
+| Article                                                    | Code                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------- |
+| ![Article preset](apps/web/public/og/presets/article.webp) | ![Code preset](apps/web/public/og/presets/code.webp)     |
+| **Cover**                                                  | **Stats**                                                |
+| ![Cover preset](apps/web/public/og/presets/cover.webp)     | ![Stats preset](apps/web/public/og/presets/stats.webp)   |
+| **Release**                                                | **Poster**                                               |
 | ![Release preset](apps/web/public/og/presets/release.webp) | ![Poster preset](apps/web/public/og/presets/poster.webp) |
 
 See every preset, theme, and size rendered with real package output in the
@@ -100,10 +98,10 @@ assets, worker threads, caching, cleanup, and migration guidance.
 
 ## Workspace
 
-| Workspace | Purpose | Destination |
-| --- | --- | --- |
+| Workspace                    | Purpose                                                     | Destination                                                                                 |
+| ---------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | [`packages/og`](packages/og) | Publishable generator, CLI, renderers, and programmatic API | [npm](https://www.npmjs.com/package/@santi020k/og) · [Package guide](packages/og/README.md) |
-| [`apps/web`](apps/web) | Astro website, branding, metadata, and social card | [Website](https://og.santi020k.com) |
+| [`apps/web`](apps/web)       | Astro website, branding, metadata, and social card          | [Website](https://og.santi020k.com)                                                         |
 
 ## Development
 
@@ -144,10 +142,11 @@ consumer homepage and fails unless each site scores exactly 100. Static consumer
 `santi-og audit` against their final HTML, images, route manifest, sitemap, robots policy, and
 redirects before deployment.
 
-Package releases are automatic. To release, change the version in `packages/og/package.json` and
-merge it into `main`. Once CI passes on that merge commit, the **Release** workflow publishes the
-version if npm does not have it yet. Prerelease versions go to the `next` dist-tag. Commits that
-keep the version release nothing. Publishing uses npm trusted publishing through GitHub OIDC,
+Package releases start from change files. A pull request that changes the package for its users adds
+one with `quality release add patch|minor|major --message "..."`. `quality release version` turns the
+pending files into the next version, the changelog entry and the regenerated cards. Once that version
+is on `main` and CI passes, the **Release** workflow publishes it if npm does not have it yet.
+Prerelease versions go to the `next` dist-tag. Commits that keep the version release nothing. Publishing uses npm trusted publishing through GitHub OIDC,
 without an npm token. Configure the package publisher for owner `santi020k`, repository `og`,
 workflow `release.yml`, and environment `release`, with direct publishing allowed. The workflow
 publishes with npm provenance, verifies the registry result, and then rebuilds
@@ -156,12 +155,12 @@ the [release acceptance checklist](packages/og/docs/release-acceptance.md) for t
 
 ## Find your next step
 
-| Resource | Use it for |
-| --- | --- |
-| [`@santi020k/og`](packages/og/README.md) | Focused installation and usage reference. |
-| [Stability contract](packages/og/STABILITY.md) | Compatibility and release expectations. |
-| [Contributing](CONTRIBUTING.md) | Contributor setup and validation workflow. |
-| [Security policy](SECURITY.md) | Private vulnerability reporting and support boundaries. |
+| Resource                                       | Use it for                                              |
+| ---------------------------------------------- | ------------------------------------------------------- |
+| [`@santi020k/og`](packages/og/README.md)       | Focused installation and usage reference.               |
+| [Stability contract](packages/og/STABILITY.md) | Compatibility and release expectations.                 |
+| [Contributing](CONTRIBUTING.md)                | Contributor setup and validation workflow.              |
+| [Security policy](SECURITY.md)                 | Private vulnerability reporting and support boundaries. |
 
 ## License
 

@@ -18,9 +18,8 @@ interface ArtContext {
   theme: PresetTheme
 }
 
-const bar = (x: number, y: number, width: number, height: number, fill: string, opacity: number): string => (
+const bar = (x: number, y: number, width: number, height: number, fill: string, opacity: number): string =>
   `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${height / 2}" fill="${fill}" opacity="${opacity}"/>`
-)
 
 const colors = ({ accent, theme }: ArtContext) => ({
   background: escapeXml(theme.background),
@@ -29,9 +28,8 @@ const colors = ({ accent, theme }: ArtContext) => ({
   panel: escapeXml(theme.panel)
 })
 
-const shadow = (x: number, y: number, width: number, height: number, radius: number): string => (
+const shadow = (x: number, y: number, width: number, height: number, radius: number): string =>
   `<rect x="${x}" y="${y + 18}" width="${width}" height="${height}" rx="${radius}" fill="#000000" opacity="0.3" filter="url(#soft)"/>`
-)
 
 /** A layered page with a landscape lead image. */
 export const articleArt = (context: ArtContext): PresetArt => {
@@ -70,13 +68,15 @@ export const articleArt = (context: ArtContext): PresetArt => {
 export const docsArt = (context: ArtContext): PresetArt => {
   const { background, color, foreground, panel } = colors(context)
 
-  const navigation = [70, 92, 58, 84, 66, 78, 50].map((width, index) => {
-    const y = 84 + index * 34
+  const navigation = [70, 92, 58, 84, 66, 78, 50]
+    .map((width, index) => {
+      const y = 84 + index * 34
 
-    return index === 1 ?
-      `<rect x="16" y="${y - 12}" width="126" height="30" rx="8" fill="${color}" opacity="0.2"/>${bar(28, y - 2, width, 10, color, 1)}` :
-      bar(28, y - 2, width, 10, foreground, 0.26)
-  }).join('')
+      return index === 1
+        ? `<rect x="16" y="${y - 12}" width="126" height="30" rx="8" fill="${color}" opacity="0.2"/>${bar(28, y - 2, width, 10, color, 1)}`
+        : bar(28, y - 2, width, 10, foreground, 0.26)
+    })
+    .join('')
 
   return {
     height: 400,
@@ -108,23 +108,25 @@ export const productArt = (context: ArtContext): PresetArt => {
   const ink = escapeXml(readableOn(context.accent, context.theme))
 
   const tile = (y: number, fill: string, content = '') => {
-    const face = (offset: number, attributes: string) => (
+    const face = (offset: number, attributes: string) =>
       `<rect x="-104" y="-104" width="208" height="208" rx="40" transform="matrix(0.866 0.5 -0.866 0.5 195 ${y + offset})" ${attributes}/>`
-    )
 
-    const sides = (color: string) => [15, 10, 5].map(offset => face(offset, `fill="${color}"`)).join('')
+    const sides = (sideColor: string) => [15, 10, 5].map(offset => face(offset, `fill="${sideColor}"`)).join('')
 
     // Blur and shade whole groups, so tilted edges are never clipped and overlaps do not accumulate.
-    return `<g filter="url(#soft)" opacity="0.3">${face(30, 'fill="#000000"')}</g>` +
+    return (
+      `<g filter="url(#soft)" opacity="0.3">${face(30, 'fill="#000000"')}</g>` +
       `${sides(panel)}${sides(fill)}<g opacity="0.24">${sides('#000000')}</g>` +
       face(0, `fill="${panel}"`) +
       face(0, `fill="${fill}" stroke="${foreground}" stroke-opacity="0.2" stroke-width="1.5"`) +
       `<g transform="matrix(0.866 0.5 -0.866 0.5 195 ${y})">${content}</g>`
+    )
   }
 
   return {
     height: 392,
-    svg: tile(272, panel) +
+    svg:
+      tile(272, panel) +
       tile(193, panel, `<rect x="-104" y="-104" width="208" height="208" rx="40" fill="${color}" opacity="0.28"/>`) +
       tile(
         114,
@@ -143,22 +145,40 @@ export const eventArt = (context: ArtContext, event: PresetCardData['event']): P
   const fullDay = event?.day.trim().replaceAll(/\s+/gu, ' ') ?? ''
   const dayWidth = canvas.measure(fullDay, { size: 168, weight: 800 })
   // Ranges such as "24–26" need a smaller face than a single day. Shorten only what would be unreadable.
-  const daySize = Math.max(40, Math.min(168, Math.floor(168 * 256 / Math.max(dayWidth, 1))))
+  const daySize = Math.max(40, Math.min(168, Math.floor((168 * 256) / Math.max(dayWidth, 1))))
   const day = canvas.line(fullDay, { maximumWidth: 260, size: daySize, weight: 800 })
 
-  const details = event ?
-    canvas.text(canvas.line(event.month.toUpperCase(), { ...month, maximumWidth: 260 }), {
-      ...month, align: 'center', color: readableOn(context.accent, theme), x: 177, y: 68
-    }) +
-    canvas.text(day, { align: 'center', letterSpacing: -daySize * 0.03, size: daySize, weight: 800, x: 175, y: 212 + daySize * 0.36 - (event.time ? 18 : 0) }) +
-    (event.time ?
-      canvas.text(canvas.line(event.time, { maximumWidth: 260, size: 26, weight: 600 }), {
-        align: 'center', color: theme.muted, size: 26, weight: 600, x: 175, y: 314
-      }) :
-      '') :
-    Array.from({ length: 20 }, (_, index) => (
-      `<rect x="${48 + index % 5 * 54}" y="${126 + Math.floor(index / 5) * 52}" width="38" height="36" rx="10" fill="${index === 12 ? color : foreground}" opacity="${index === 12 ? 1 : 0.16}"/>`
-    )).join('')
+  const details = event
+    ? canvas.text(canvas.line(event.month.toUpperCase(), { ...month, maximumWidth: 260 }), {
+        ...month,
+        align: 'center',
+        color: readableOn(context.accent, theme),
+        x: 177,
+        y: 68
+      }) +
+      canvas.text(day, {
+        align: 'center',
+        letterSpacing: -daySize * 0.03,
+        size: daySize,
+        weight: 800,
+        x: 175,
+        y: 212 + daySize * 0.36 - (event.time ? 18 : 0)
+      }) +
+      (event.time
+        ? canvas.text(canvas.line(event.time, { maximumWidth: 260, size: 26, weight: 600 }), {
+            align: 'center',
+            color: theme.muted,
+            size: 26,
+            weight: 600,
+            x: 175,
+            y: 314
+          })
+        : '')
+    : Array.from(
+        { length: 20 },
+        (_, index) =>
+          `<rect x="${48 + (index % 5) * 54}" y="${126 + Math.floor(index / 5) * 52}" width="38" height="36" rx="10" fill="${index === 12 ? color : foreground}" opacity="${index === 12 ? 1 : 0.16}"/>`
+      ).join('')
 
   return {
     // The tilted cards reach a few units past the box.
@@ -176,32 +196,36 @@ export const eventArt = (context: ArtContext, event: PresetCardData['event']): P
   }
 }
 
-export const initials = (name: string): string => name
-  .trim()
-  .split(/\s+/u)
-  .slice(0, 2)
-  .map(word => Array.from(word)[0] ?? '')
-  .join('')
-  .toUpperCase()
+export const initials = (name: string): string =>
+  name
+    .trim()
+    .split(/\s+/u)
+    .slice(0, 2)
+    .map(word => Array.from(word)[0] ?? '')
+    .join('')
+    .toUpperCase()
 
 /** A round portrait, or initials when the card has no image. */
 export const avatarArt = (
   context: ArtContext,
-  options: { id: string, image: string | undefined, name: string, size: number }
+  options: { id: string; image: string | undefined; name: string; size: number }
 ): string => {
   const { color, panel } = colors(context)
   const { id, image, name, size } = options
   const radius = size / 2
 
   if (image) {
-    return `<clipPath id="${id}"><circle cx="${radius}" cy="${radius}" r="${radius}"/></clipPath>` +
+    return (
+      `<clipPath id="${id}"><circle cx="${radius}" cy="${radius}" r="${radius}"/></clipPath>` +
       `<circle cx="${radius}" cy="${radius}" r="${radius}" fill="${panel}"/>` +
       `<image href="${escapeXml(image)}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+    )
   }
 
   const fontSize = round(size * 0.38)
 
-  return `<circle cx="${radius}" cy="${radius}" r="${radius}" fill="${color}"/>` +
+  return (
+    `<circle cx="${radius}" cy="${radius}" r="${radius}" fill="${color}"/>` +
     context.canvas.text(initials(name), {
       align: 'center',
       color: readableOn(context.accent, context.theme),
@@ -210,6 +234,7 @@ export const avatarArt = (
       x: radius,
       y: radius + fontSize * 0.36
     })
+  )
 }
 
 export const profileArt = (context: ArtContext, image: string | undefined, name: string): PresetArt => {
@@ -235,7 +260,7 @@ const CODE_HEADER = 52
 export const codeArt = (
   context: ArtContext,
   code: NonNullable<PresetCardData['code']>,
-  bounds: { height: number, width: number },
+  bounds: { height: number; width: number },
   /** Candidate type sizes, largest first. */
   sizes: readonly number[] = [26, 24, 22, 20, 18]
 ): PresetArt => {
@@ -270,24 +295,35 @@ export const codeArt = (
     string: { color: accent, opacity: 0.82, weight: 500 }
   } as const
 
-  const rows = lines.map((line, row) => {
-    const characters = Array.from(line)
-    const shown = characters.length > columns ? `${characters.slice(0, columns - 1).join('')}…` : line
+  const rows = lines
+    .map((line, row) => {
+      const characters = Array.from(line)
+      const shown = characters.length > columns ? `${characters.slice(0, columns - 1).join('')}…` : line
 
-    return tokenizeLine(shown).map(token => canvas.text(token.value, {
-      ...paint[token.kind],
-      code: true,
-      size,
-      x: CODE_PADDING + token.column * advance,
-      y: CODE_HEADER + CODE_PADDING + size * 0.78 + row * leading
-    })).join('')
-  }).join('')
+      return tokenizeLine(shown)
+        .map(token =>
+          canvas.text(token.value, {
+            ...paint[token.kind],
+            code: true,
+            size,
+            x: CODE_PADDING + token.column * advance,
+            y: CODE_HEADER + CODE_PADDING + size * 0.78 + row * leading
+          })
+        )
+        .join('')
+    })
+    .join('')
 
-  const title = filename ?
-    canvas.text(canvas.line(filename, { code: true, maximumWidth: bounds.width - 220, size: 18, weight: 500 }), {
-      align: 'center', code: true, color: theme.muted, size: 18, x: bounds.width / 2, y: 33
-    }) :
-    ''
+  const title = filename
+    ? canvas.text(canvas.line(filename, { code: true, maximumWidth: bounds.width - 220, size: 18, weight: 500 }), {
+        align: 'center',
+        code: true,
+        color: theme.muted,
+        size: 18,
+        x: bounds.width / 2,
+        y: 33
+      })
+    : ''
 
   return {
     height,

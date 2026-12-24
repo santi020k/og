@@ -1,10 +1,7 @@
 import { defineConfig } from '@santi020k/og'
 import { createSharpRenderer } from '@santi020k/og/sharp'
 
-const escapeXml = value => value
-  .replaceAll('&', '&amp;')
-  .replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;')
+const escapeXml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 export default defineConfig({
   cards: [

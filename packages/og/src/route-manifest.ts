@@ -3,12 +3,7 @@ import path from 'node:path'
 
 import { getFormat, resolveInside } from './paths.js'
 import { isRecord } from './records.js'
-import type {
-  OgCard,
-  OgConfig,
-  OgFormat,
-  OgOutputTarget,
-  OgRouteManifestOptions } from './types.js'
+import type { OgCard, OgConfig, OgFormat, OgOutputTarget, OgRouteManifestOptions } from './types.js'
 import { GENERATOR_VERSION } from './version.js'
 
 export interface OgRouteManifestImage {
@@ -38,7 +33,7 @@ export interface OgRouteManifest {
   version: 1
 }
 
-const extension = (format: OgFormat): string => format === 'jpeg' ? 'jpeg' : format
+const extension = (format: OgFormat): string => (format === 'jpeg' ? 'jpeg' : format)
 
 const replaceFormat = (output: string, format: OgFormat): string => {
   const current = path.posix.extname(output)
@@ -46,9 +41,8 @@ const replaceFormat = (output: string, format: OgFormat): string => {
   return `${current ? output.slice(0, -current.length) : output}.${extension(format)}`
 }
 
-const target = (value: string | OgOutputTarget, directory?: string): OgOutputTarget => (
+const target = (value: string | OgOutputTarget, directory?: string): OgOutputTarget =>
   typeof value === 'string' ? { ...(directory ? { directory } : {}), output: value } : value
-)
 
 const publicUrl = (
   destination: OgOutputTarget,
@@ -62,10 +56,9 @@ const publicUrl = (
 
   if (!base) return undefined
 
-  const pathname = `/${[
-    base.replace(/^\/+|\/+$/gu, ''),
-    destination.output.replace(/^\//u, '')
-  ].filter(Boolean).join('/')}`
+  const pathname = `/${[base.replace(/^\/+|\/+$/gu, ''), destination.output.replace(/^\//u, '')]
+    .filter(Boolean)
+    .join('/')}`
 
   return version ? `${pathname}?v=${encodeURIComponent(version)}` : pathname
 }
@@ -123,8 +116,8 @@ const parseImage = (value: unknown, location: string): OgRouteManifestImage => {
 
   try {
     format = getFormat(value.output)
-  } catch (cause) {
-    throw new TypeError(`${location}.output has an unsupported extension: ${value.output}`, { cause })
+  } catch (error) {
+    throw new TypeError(`${location}.output has an unsupported extension: ${value.output}`, { cause: error })
   }
 
   if (value.format !== format) throw new TypeError(`${location}.format must match the output extension "${format}".`)
@@ -152,8 +145,10 @@ const parseRoute = (value: unknown, key: string): OgRouteManifestRoute => {
 
   checkOptionalText(value, ['alt', 'description', 'title'], location)
 
-  if (value.schemaTypes !== undefined && (!Array.isArray(value.schemaTypes) ||
-    !value.schemaTypes.every((item: unknown) => typeof item === 'string'))) {
+  if (
+    value.schemaTypes !== undefined &&
+    (!Array.isArray(value.schemaTypes) || !value.schemaTypes.every((item: unknown) => typeof item === 'string'))
+  ) {
     throw new TypeError(`${location}.schemaTypes must be an array of strings.`)
   }
 
@@ -178,13 +173,15 @@ export const parseRouteManifest = (value: unknown): OgRouteManifest => {
 
   const byPath = new Map<string, OgRouteManifestRoute>()
 
-  const routes = Object.fromEntries(Object.entries(value.routes).map(([key, entry]) => {
-    const route = parseRoute(entry, key)
+  const routes = Object.fromEntries(
+    Object.entries(value.routes).map(([key, entry]) => {
+      const route = parseRoute(entry, key)
 
-    byPath.set(uniquePathname(route.pathname, byPath), route)
+      byPath.set(uniquePathname(route.pathname, byPath), route)
 
-    return [key, route] as const
-  }))
+      return [key, route] as const
+    })
+  )
 
   routeIndexes.set(routes, byPath)
 
@@ -227,7 +224,7 @@ export const createRouteManifest = <T>(
       const primaryOutput = format === primaryFormat ? card.output : replaceFormat(card.output, format)
 
       const aliases = [
-        ...(format === primaryFormat ? card.aliases ?? [] : []),
+        ...(format === primaryFormat ? (card.aliases ?? []) : []),
         ...(card.formatAliases?.[format] ?? [])
       ]
 
@@ -237,9 +234,10 @@ export const createRouteManifest = <T>(
       ]
 
       destinations.forEach((destination, index) => {
-        const fingerprint = generation.imageVersions?.[
-          destination.directory ? `${destination.directory}:${destination.output}` : destination.output
-        ]
+        const fingerprint =
+          generation.imageVersions?.[
+            destination.directory ? `${destination.directory}:${destination.output}` : destination.output
+          ]
 
         if (options.cacheBust && !fingerprint) {
           throw new Error(`Missing content fingerprint for cache-busted OG image: ${destination.output}`)
@@ -294,14 +292,14 @@ export const getRouteManifestRoute = (
   const direct = exact ?? routes[normalized] ?? routes[`${normalized}/`]
 
   // Older or hand-authored manifests can use keys other than the published pathname.
-  return direct && normalizePathname(direct.pathname) === normalized ?
-    direct :
-    Object.values(routes).find(candidate => normalizePathname(candidate.pathname) === normalized)
+  return direct && normalizePathname(direct.pathname) === normalized
+    ? direct
+    : Object.values(routes).find(candidate => normalizePathname(candidate.pathname) === normalized)
 }
 
 type ImagesByFormat = Map<OgFormat | undefined, OgRouteManifestImage>
 
-const imageIndexes = new WeakMap<OgRouteManifestRoute['images'], { primary: ImagesByFormat, aliases: ImagesByFormat }>()
+const imageIndexes = new WeakMap<OgRouteManifestRoute['images'], { primary: ImagesByFormat; aliases: ImagesByFormat }>()
 
 /** Find the generated image metadata for a route, including its cache-busted public URL. */
 export const getRouteManifestImage = (
@@ -315,16 +313,16 @@ export const getRouteManifestImage = (
   if (!images) return undefined
 
   if (images.length === 1 || !routeIndexes.has(manifest.routes)) {
-    return images.find(image => (
-      image.primary === primary && (options.format === undefined || image.format === options.format)
-    ))
+    return images.find(
+      image => image.primary === primary && (options.format === undefined || image.format === options.format)
+    )
   }
 
   // Only multi-image routes need an index. Preserve the first match in manifest order.
   let index = imageIndexes.get(images)
 
   if (!index) {
-    index = { aliases: new Map(), primary: new Map() }
+    index = { aliases: new Map() as ImagesByFormat, primary: new Map() as ImagesByFormat }
 
     for (const image of images) {
       const formats = image.primary ? index.primary : index.aliases
@@ -349,12 +347,9 @@ export const routeManifestPath = <T>(config: OgConfig<T>, root: string): string 
 
 export const serializeRouteManifest = (manifest: OgRouteManifest): string => `${JSON.stringify(manifest, null, 2)}\n`
 
-export const routeManifestIsCurrent = async (
-  filePath: string,
-  manifest: OgRouteManifest
-): Promise<boolean> => {
+export const routeManifestIsCurrent = async (filePath: string, manifest: OgRouteManifest): Promise<boolean> => {
   try {
-    return await readFile(filePath, 'utf8') === serializeRouteManifest(manifest)
+    return (await readFile(filePath, 'utf8')) === serializeRouteManifest(manifest)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
 

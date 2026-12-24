@@ -1,8 +1,13 @@
 import { createElement, Fragment, type ReactElement } from 'react'
 
-import type { MetadataTag, PageMetadata, SiteMetadataOptions } from './metadata.js'
+import {
+  type HeadTagOptions,
+  type MetadataTag,
+  type PageMetadata,
+  type SiteMetadataOptions,
+  selectHeadTags
+} from './metadata.js'
 import { createJsonLd, type JsonLdDocument, selectJsonLd, serializeJsonLd } from './metadata-jsonld.js'
-import { type HeadTagOptions, selectHeadTags } from './metadata-select.js'
 
 export interface MetadataHeadProps extends HeadTagOptions {
   page: PageMetadata
@@ -25,11 +30,12 @@ const element = (tag: MetadataTag, index: number): ReactElement => {
   return createElement('meta', { content, key, media, name, property })
 }
 
-const script = (document: JsonLdDocument): ReactElement => createElement('script', {
-  dangerouslySetInnerHTML: { __html: serializeJsonLd(document) },
-  key: 'json-ld',
-  type: 'application/ld+json'
-})
+const script = (document: JsonLdDocument): ReactElement =>
+  createElement('script', {
+    dangerouslySetInnerHTML: { __html: serializeJsonLd(document) },
+    key: 'json-ld',
+    type: 'application/ld+json'
+  })
 
 /**
  * Render a page's metadata from any React 19 component. React moves the tags into the document head.
@@ -50,4 +56,4 @@ export interface JsonLdProps {
 /** Render a page's JSON-LD on its own, for example in a Next.js page next to toNextMetadata(). */
 export const JsonLd = ({ page, site }: JsonLdProps): ReactElement => script(createJsonLd(page, site))
 
-export type { HeadTagOptions } from './metadata-select.js'
+export type { HeadTagOptions } from './metadata.js'

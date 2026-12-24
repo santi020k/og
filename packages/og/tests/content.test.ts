@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import sharp from 'sharp'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it as test, vi } from 'vitest'
 import { YAMLParseError } from 'yaml'
 
 import {
-  collectContentCards,
   type ContentWarning,
-  groupArchive,
+  collectContentCards,
   type GroupArchiveContext,
+  groupArchive,
   readContent,
   resolveContentAsset
 } from '../src/content.js'
@@ -66,11 +66,14 @@ const write = async (root: string, file: string, contents: Buffer | string): Pro
   return target
 }
 
-const png = async (): Promise<Buffer> => sharp({
-  create: { background: '#f00', channels: 3, height: 8, width: 8 }
-}).png().toBuffer()
+const png = async (): Promise<Buffer> =>
+  sharp({
+    create: { background: '#f00', channels: 3, height: 8, width: 8 }
+  })
+    .png()
+    .toBuffer()
 
-const collector = (): { onWarning: (warning: ContentWarning) => void, warnings: ContentWarning[] } => {
+const collector = (): { onWarning: (warning: ContentWarning) => void; warnings: ContentWarning[] } => {
   const warnings: ContentWarning[] = []
 
   return {
@@ -81,15 +84,16 @@ const collector = (): { onWarning: (warning: ContentWarning) => void, warnings: 
   }
 }
 
-const presetConfig = (root: string, cards: Awaited<ReturnType<typeof collectContentCards>>) => definePresetConfig({
-  cache: false,
-  cards,
-  preset: { brand: { name: 'Example' } },
-  root
-})
+const presetConfig = (root: string, cards: Awaited<ReturnType<typeof collectContentCards>>) =>
+  definePresetConfig({
+    cache: false,
+    cards,
+    preset: { brand: { name: 'Example' } },
+    root
+  })
 
 describe('content covers', () => {
-  it('resolves file-relative and site-root covers by default, so generation succeeds', async () => {
+  test('resolves file-relative and site-root covers by default, so generation succeeds', async () => {
     const root = await createRoot()
     const image = await png()
 
@@ -97,7 +101,11 @@ describe('content covers', () => {
 
     await write(root, 'src/assets/hero.png', image)
 
-    await write(root, 'src/content/blog/file-relative.md', '---\ntitle: File relative\nheroImage: ../../assets/hero.png\n---\n')
+    await write(
+      root,
+      'src/content/blog/file-relative.md',
+      '---\ntitle: File relative\nheroImage: ../../assets/hero.png\n---\n'
+    )
 
     await write(root, 'src/content/blog/site-root.md', '---\ntitle: Site root\nimage: /images/cover.png\n---\n')
 
@@ -109,14 +117,19 @@ describe('content covers', () => {
     expect((await generate(presetConfig(root, cards))).generated).toEqual(['file-relative.webp', 'site-root.webp'])
   })
 
-  it('resolves site-root covers from the public folder when resolveCover is on', async () => {
+  test('resolves site-root covers from the public folder when resolveCover is on', async () => {
     const root = await createRoot()
     const cover = await write(root, 'static/images/cover.png', await png())
     const { onWarning, warnings } = collector()
 
     await write(root, 'content/post.md', '---\ntitle: Post\nimage: /images/cover.png\n---\n')
 
-    const resolved = await collectContentCards({ directory: 'content', publicDirectory: 'static', resolveCover: true, root })
+    const resolved = await collectContentCards({
+      directory: 'content',
+      publicDirectory: 'static',
+      resolveCover: true,
+      root
+    })
 
     expect(resolved[0]?.data.image).toBe(cover)
 
@@ -133,11 +146,15 @@ describe('content covers', () => {
     ])
   })
 
-  it('leaves out covers that name no file, warns, and still generates', async () => {
+  test('leaves out covers that name no file, warns, and still generates', async () => {
     const root = await createRoot()
     const { onWarning, warnings } = collector()
     const explicit = await write(root, 'content/explicit.md', '---\ntitle: Explicit\nheroImage: ./missing.png\n---\n')
-    const siteRoot = await write(root, 'content/site-root.md', '---\ntitle: Site root\nimage: /images/missing.png\n---\n')
+    const siteRoot = await write(
+      root,
+      'content/site-root.md',
+      '---\ntitle: Site root\nimage: /images/missing.png\n---\n'
+    )
     const cards = await collectContentCards({ directory: 'content', onWarning, root })
 
     expect(cards.map(card => card.data.image)).toEqual([undefined, undefined])
@@ -146,7 +163,8 @@ describe('content covers', () => {
       {
         field: 'heroImage',
         filePath: explicit,
-        message: 'content/explicit.md: the heroImage cover ./missing.png is not at content/missing.png, ' +
+        message:
+          'content/explicit.md: the heroImage cover ./missing.png is not at content/missing.png, ' +
           'so the card has no image.',
         type: 'missing-cover',
         value: './missing.png'
@@ -154,7 +172,8 @@ describe('content covers', () => {
       {
         field: 'image',
         filePath: siteRoot,
-        message: 'content/site-root.md: the image cover /images/missing.png is not at public/images/missing.png, ' +
+        message:
+          'content/site-root.md: the image cover /images/missing.png is not at public/images/missing.png, ' +
           'so the card has no image.',
         type: 'missing-cover',
         value: '/images/missing.png'
@@ -172,7 +191,7 @@ describe('content covers', () => {
     expect(warnings.slice(2).map(warning => warning.value)).toEqual(['missing.png', '/images/missing.png'])
   })
 
-  it('leaves out a missing bare cover path instead of stopping generation', async () => {
+  test('leaves out a missing bare cover path instead of stopping generation', async () => {
     const root = await createRoot()
     const { onWarning, warnings } = collector()
 
@@ -189,7 +208,7 @@ describe('content covers', () => {
     expect((await generate(presetConfig(root, cards))).generated).toEqual(['bare.webp'])
   })
 
-  it('reports missing covers as Node.js process warnings by default', async () => {
+  test('reports missing covers as Node.js process warnings by default', async () => {
     const root = await createRoot()
     const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined)
 
@@ -203,7 +222,7 @@ describe('content covers', () => {
     )
   })
 
-  it('keeps remote URLs and existing root-relative covers unchanged', async () => {
+  test('keeps remote URLs and existing root-relative covers unchanged', async () => {
     const root = await createRoot()
     const { onWarning, warnings } = collector()
 
@@ -229,10 +248,10 @@ describe('content covers', () => {
 })
 
 describe('frontmatter delimiters', () => {
-  it('accepts a byte-order mark, CRLF, empty frontmatter and trailing blanks on delimiter lines', async () => {
+  test('accepts a byte-order mark, CRLF, empty frontmatter and trailing blanks on delimiter lines', async () => {
     const root = await createRoot()
 
-    await write(root, 'content/bom.md', '﻿---\ntitle: BOM\n---\nBody\n')
+    await write(root, 'content/bom.md', '\uFEFF---\ntitle: BOM\n---\nBody\n')
 
     await write(root, 'content/crlf.md', '--- \t\r\ntitle: CRLF\r\n---\t \r\nBody\r\n')
 
@@ -250,7 +269,7 @@ describe('frontmatter delimiters', () => {
     ])
   })
 
-  it('closes frontmatter at a delimiter with a trailing space, not at a later thematic break', async () => {
+  test('closes frontmatter at a delimiter with a trailing space, not at a later thematic break', async () => {
     const root = await createRoot()
 
     await write(root, 'content/post.md', '---\ntitle: Post\n--- \nIntro\n\n---\n\nSection\n')
@@ -264,7 +283,7 @@ describe('frontmatter delimiters', () => {
 })
 
 describe('groupArchive', () => {
-  it('merges groups that share a slug, keeps the first name and counts each entry once', async () => {
+  test('merges groups that share a slug, keeps the first name and counts each entry once', async () => {
     const root = await createRoot()
     const contexts: GroupArchiveContext[] = []
 
@@ -275,30 +294,40 @@ describe('groupArchive', () => {
     await write(root, 'content/c.md', '---\ntitle: C\ntags: [Web Dev, "Web Dev ", "  "]\n---\n')
 
     const cards = await collectContentCards({
-      archives: [groupArchive({
-        basePath: '/tags/',
-        data: context => {
-          contexts.push(context)
+      archives: [
+        groupArchive({
+          basePath: '/tags/',
+          data: context => {
+            contexts.push(context)
 
-          return { title: context.group }
-        },
-        field: 'tags'
-      })],
+            return { title: context.group }
+          },
+          field: 'tags'
+        })
+      ],
       directory: 'content',
       root
     })
 
-    expect(contexts.map(({ entries, group, groupSlug, totalItems }) => ({
-      group,
-      groupSlug,
-      ids: entries.map(entry => entry.id),
-      totalItems
-    }))).toEqual([
+    expect(
+      contexts.map(({ entries, group, groupSlug, totalItems }) => ({
+        group,
+        groupSlug,
+        ids: entries.map(entry => entry.id),
+        totalItems
+      }))
+    ).toEqual([
       { group: 'JavaScript', groupSlug: 'javascript', ids: ['a.md', 'b.md'], totalItems: 2 },
       { group: 'Web Dev', groupSlug: 'web%20dev', ids: ['c.md'], totalItems: 1 }
     ])
 
-    expect(cards.map(card => card.route?.pathname)).toEqual(['/a/', '/b/', '/c/', '/tags/javascript/', '/tags/web%20dev/'])
+    expect(cards.map(card => card.route?.pathname)).toEqual([
+      '/a/',
+      '/b/',
+      '/c/',
+      '/tags/javascript/',
+      '/tags/web%20dev/'
+    ])
 
     const result = await generate({
       cache: false,
@@ -313,22 +342,25 @@ describe('groupArchive', () => {
 })
 
 describe('reading content', () => {
-  it('names the file when its frontmatter is not valid YAML', async () => {
+  test('names the file when its frontmatter is not valid YAML', async () => {
     const root = await createRoot()
     const file = await write(root, 'content/nested/broken.md', '---\ntitle: [unclosed\n---\n')
 
     await write(root, 'content/valid.md', '---\ntitle: Valid\n---\n')
 
-    const error = await readContent({ directory: 'content', root }).then(() => undefined, (caught: unknown) => caught)
+    const failure = await readContent({ directory: 'content', root }).then(
+      () => undefined,
+      (error: unknown) => error
+    )
 
-    expect(error).toBeInstanceOf(Error)
+    expect(failure).toBeInstanceOf(Error)
 
-    expect(error instanceof Error ? error.message : '').toContain(`Invalid frontmatter in ${file}: `)
+    expect(failure instanceof Error ? failure.message : '').toContain(`Invalid frontmatter in ${file}: `)
 
-    expect(error instanceof Error ? error.cause : undefined).toBeInstanceOf(YAMLParseError)
+    expect(failure instanceof Error ? failure.cause : undefined).toBeInstanceOf(YAMLParseError)
   })
 
-  it('reads at most 16 files at a time', async () => {
+  test('reads at most 16 files at a time', async () => {
     const root = await createRoot()
 
     for (let index = 0; index < 40; index += 1) {
@@ -350,16 +382,17 @@ describe('reading content', () => {
     expect(reads.peak).toBeLessThanOrEqual(16)
   })
 
-  it('rejects a missing content directory instead of cleaning every tracked card', async () => {
+  test('rejects a missing content directory instead of cleaning every tracked card', async () => {
     const root = await createRoot()
 
-    const config = (directory: string) => definePresetConfig({
-      cache: false,
-      cards: () => collectContentCards({ directory, root }),
-      clean: true,
-      preset: { brand: { name: 'Example' } },
-      root
-    })
+    const config = (directory: string) =>
+      definePresetConfig({
+        cache: false,
+        cards: () => collectContentCards({ directory, root }),
+        clean: true,
+        preset: { brand: { name: 'Example' } },
+        root
+      })
 
     await write(root, 'src/content/blog/post.md', '---\ntitle: Post\n---\n')
 
@@ -384,17 +417,17 @@ describe('reading content', () => {
 })
 
 describe('content asset containment', () => {
-  it('keeps local covers inside the project root', async () => {
+  test('keeps local covers inside the project root', async () => {
     const outside = await createRoot()
     const root = await createRoot()
     const image = await png()
     const secret = await write(outside, 'secret.png', image)
     const inside = await write(root, 'content/cover.png', image)
     const entry = { filePath: path.join(root, 'content/post.md') }
-    const escape = path.relative(path.join(root, 'content'), secret)
+    const outsidePath = path.relative(path.join(root, 'content'), secret)
     const { onWarning, warnings } = collector()
 
-    await expect(resolveContentAsset(entry, escape, { root })).rejects.toThrow('must stay inside')
+    await expect(resolveContentAsset(entry, outsidePath, { root })).rejects.toThrow('must stay inside')
 
     // A leading slash names a public URL first. An absolute path counts only inside the root.
     await expect(resolveContentAsset(entry, secret, { root })).resolves.toBeUndefined()
@@ -403,9 +436,11 @@ describe('content asset containment', () => {
 
     await expect(resolveContentAsset(entry, './cover.png', { root })).resolves.toBe(inside)
 
-    await write(root, 'content/post.md', `---\ntitle: Post\ncover: ${escape}\n---\n`)
+    await write(root, 'content/post.md', `---\ntitle: Post\ncover: ${outsidePath}\n---\n`)
 
-    await expect(collectContentCards({ directory: 'content', resolveCover: true, root })).rejects.toThrow('must stay inside')
+    await expect(collectContentCards({ directory: 'content', resolveCover: true, root })).rejects.toThrow(
+      'must stay inside'
+    )
 
     await expect(collectContentCards({ directory: 'content', root })).rejects.toThrow('must stay inside')
 
@@ -417,7 +452,8 @@ describe('content asset containment', () => {
 
     expect(warnings.map(warning => warning.value)).toEqual([secret])
 
-    await expect(collectContentCards({ directory: 'content', publicDirectory: '../public', root }))
-      .rejects.toThrow('publicDirectory must stay inside')
+    await expect(collectContentCards({ directory: 'content', publicDirectory: '../public', root })).rejects.toThrow(
+      'publicDirectory must stay inside'
+    )
   })
 })

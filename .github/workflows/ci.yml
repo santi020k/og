@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # `quality release pr` starts CI on the release branch, whose pull request GitHub would hold.
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -19,18 +21,15 @@ env:
 
 jobs:
   impact:
-    name: Quality v2 shadow plan
+    name: Quality impact plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Install pinned Quality
-        run: |
-          curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error https://raw.githubusercontent.com/santi020k/quality/b456ccc07a80cac227cc314be16c8309557ea8e6/install.sh -o "$RUNNER_TEMP/install-quality.sh"
-          QUALITY_INSTALL_DIR="$RUNNER_TEMP/quality-bin" sh "$RUNNER_TEMP/install-quality.sh" santi020k/quality v2.1.0
-          echo "$RUNNER_TEMP/quality-bin" >> "$GITHUB_PATH"
+      - name: Install the Quality release in .quality-version
+        uses: santi020k/quality/actions/setup-quality@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
       - name: Test impact policy
         run: node --test packages/og/tests/quality-impact.node-test.mjs
       - name: Record committed-source plan
@@ -42,7 +41,7 @@ jobs:
             args=(--base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" --comparison merge-base)
           fi
           quality impact plan "${args[@]}" --format json > "$RUNNER_TEMP/quality-impact.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: quality-impact-${{ github.run_attempt }}
           path: ${{ runner.temp }}/quality-impact.json
@@ -52,12 +51,13 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Set up pnpm workspace
-        uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
+        uses: santi020k/quality/actions/setup-pnpm@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
         with:
+          cache-save: default-branch
           node-version: 22
           task-cache-path: .turbo/cache
           task-cache-key: og-tasks
@@ -65,19 +65,36 @@ jobs:
         shell: bash
         run: |
           echo "QUALITY_TASK_RUNTIME=$(node --version)-$(pnpm --version)-$(node -p 'process.platform + "/" + process.arch')" >> "$GITHUB_ENV"
+      - name: Install the Quality release in .quality-version
+        uses: santi020k/quality/actions/setup-quality@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+      # tilde: ignore rhysd
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      # Offline: compares the santi020k tools this repository uses with the versions Quality recommends.
+      - name: Check santi020k tool versions
+        run: quality stack check
+      - name: Check lint, spelling, workflows and Astro templates
+        run: quality check --format github --exclude repository-check,og-audit,santi-og
 
       - run: pnpm run ci:check
+
+      # Both CI scopes build the package and the website first.
+      - name: Check generated cards and audit the built website
+        run: quality check --format github --only santi-og,og-audit
 
   validate-node-24:
     name: Validate on Node.js 24
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Set up pnpm workspace
-        uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
+        uses: santi020k/quality/actions/setup-pnpm@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
         with:
+          cache-save: default-branch
           node-version: 24
           task-cache-path: .turbo/cache
           task-cache-key: og-tasks
@@ -93,7 +110,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Select consumer checks
@@ -101,8 +118,9 @@ jobs:
         run: node packages/og/scripts/ci-scope.mjs
       - name: Set up pnpm workspace
         if: steps.scope.outputs.package == 'true'
-        uses: santi020k/quality/actions/setup-pnpm@b456ccc07a80cac227cc314be16c8309557ea8e6 # v2.1.0
+        uses: santi020k/quality/actions/setup-pnpm@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
         with:
+          cache-save: default-branch
           node-version: 22
           task-cache-path: .turbo/cache
           task-cache-key: og-tasks
@@ -129,28 +147,12 @@ jobs:
         run: |
           node --input-type=module -e 'const results = JSON.parse(process.env.RESULTS); if (Object.values(results).some(job => job.result !== "success")) process.exit(1);'
 
-  website-scope:
-    name: Detect website changes
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      changed: ${{ steps.scope.outputs.changed }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # Every tracked file except root prose counts, so a new build input can't slip past.
-      - name: Compare website inputs with the previous main commit
-        id: scope
-        run: node packages/og/scripts/website-inputs.mjs "$CI_BASE_SHA" "$CI_HEAD_SHA"
-
   deploy-website:
     name: Deploy website
-    # The website only deploys from a main commit that passed every required check.
-    needs: [gate, website-scope]
-    if: needs.gate.result == 'success' && needs.website-scope.outputs.changed == 'true'
+    # The website only deploys from a main commit that passed every required check. `quality deploy`
+    # then skips it when nothing the website reads changed since its last deployment.
+    needs: gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.gate.result == 'success'
     permissions:
       contents: read
       deployments: write

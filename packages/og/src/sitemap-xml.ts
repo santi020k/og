@@ -1,23 +1,26 @@
-const namedEntities: Readonly<Record<string, string>> = { amp: '&', apos: '\'', gt: '>', lt: '<', quot: '"' }
+const namedEntities: Readonly<Record<string, string>> = { amp: '&', apos: "'", gt: '>', lt: '<', quot: '"' }
 
 const decodeEntity = (entity: string, name: string): string => {
   if (!name.startsWith('#')) return namedEntities[name] ?? entity
 
   const hex = name.startsWith('#x') || name.startsWith('#X')
   const codePoint = hex ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1))
-  const valid = Number.isInteger(codePoint) && codePoint > 0 && codePoint <= 0x10_FF_FF
+  const valid = Number.isInteger(codePoint) && codePoint > 0 && codePoint <= 0x10_ff_ff
 
   return valid ? String.fromCodePoint(codePoint) : entity
 }
 
 /** The text of one XML element. CDATA sections stay as written, and each entity is decoded once. */
-const xmlText = (value: string): string => value
-  .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/u)
-  .map(part => (part.startsWith('<![CDATA[') ?
-    part.slice('<![CDATA['.length, -']]>'.length) :
-    part.replaceAll(/&(#\d+|#x[\da-f]+|[a-z]+);/giu, decodeEntity)))
-  .join('')
-  .trim()
+const xmlText = (value: string): string =>
+  value
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/u)
+    .map(part =>
+      part.startsWith('<![CDATA[')
+        ? part.slice('<![CDATA['.length, -']]>'.length)
+        : part.replaceAll(/&(#\d+|#x[\da-f]+|[a-z]+);/giu, decodeEntity)
+    )
+    .join('')
+    .trim()
 
 export interface SitemapXml {
   /** A sitemap index, whose locations are other sitemaps. */

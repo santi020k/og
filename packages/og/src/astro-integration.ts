@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url'
 
-import { auditForIntegration, generateForIntegration, type IntegrationLogger, type OgIntegrationAuditOptions } from './integration.js'
+import {
+  auditForIntegration,
+  generateForIntegration,
+  type IntegrationLogger,
+  type OgIntegrationAuditOptions
+} from './integration.js'
 
 /** Build audit settings. og.audit.config.mjs supplies the rest. */
 export type OgAstroAuditOptions = OgIntegrationAuditOptions
@@ -25,7 +30,7 @@ const og = (options: OgAstroOptions = {}) => {
 
   return {
     hooks: {
-      'astro:build:done': async ({ dir, logger }: { dir: URL, logger: IntegrationLogger }): Promise<void> => {
+      'astro:build:done': async ({ dir, logger }: { dir: URL; logger: IntegrationLogger }): Promise<void> => {
         if (options.audit === false) return
 
         await auditForIntegration(
@@ -34,9 +39,13 @@ const og = (options: OgAstroOptions = {}) => {
           logger
         )
       },
-      'astro:config:setup': async ({ command, config, logger }: {
+      'astro:config:setup': async ({
+        command,
+        config,
+        logger
+      }: {
         command: string
-        config: { root: URL, site?: string | undefined }
+        config: { root: URL; site?: string | undefined }
         logger: IntegrationLogger
       }): Promise<void> => {
         root = fileURLToPath(config.root)

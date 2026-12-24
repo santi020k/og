@@ -1,13 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import {
-  type FontLoader,
-  type Node,
-  type PrepareOptions,
-  Renderer,
-  type RendererOptions
-} from '@takumi-rs/core'
+import { type FontLoader, type Node, type PrepareOptions, Renderer, type RendererOptions } from '@takumi-rs/core'
 import { fromJsx } from '@takumi-rs/helpers/jsx'
 import sharp from 'sharp'
 
@@ -39,9 +33,8 @@ export interface TakumiRendererOptions<T> {
   template: (data: T, context: OgRenderContext) => Awaitable<TakumiTemplate>
 }
 
-const isNode = (value: TakumiTemplate): value is Node => (
+const isNode = (value: TakumiTemplate): value is Node =>
   typeof value === 'object' && value !== null && 'type' in value && !('props' in value)
-)
 
 const readSource = async (
   source: string,
@@ -82,7 +75,9 @@ export const createTakumiRenderer = <T>(options: TakumiRendererOptions<T>): OgRe
   }
 
   return async (data, context) => {
-    const renderer = await (ready ??= load())
+    ready ??= load()
+
+    const renderer = await ready
     const template = await options.template(data, context)
     const css = [...(options.takumi?.css ?? [])]
     let source: Node | string
@@ -103,15 +98,15 @@ export const createTakumiRenderer = <T>(options: TakumiRendererOptions<T>): OgRe
       images: {
         fetch: async url => new Response(new Uint8Array(await readSource(url, context.root, options.images)))
       },
-      ...(options.allowMissingGlyphs ?
-        {} :
-        {
-          loadFallbacks: fallbacks => {
-            const missing = fallbacks.map(fallback => fallback.grapheme).join(' ')
+      ...(options.allowMissingGlyphs
+        ? {}
+        : {
+            loadFallbacks: fallbacks => {
+              const missing = fallbacks.map(fallback => fallback.grapheme).join(' ')
 
-            throw new Error(`No Takumi font draws: ${missing}. Add a font that covers it.`)
-          }
-        }),
+              throw new Error(`No Takumi font draws: ${missing}. Add a font that covers it.`)
+            }
+          }),
       width: context.width
     })
 

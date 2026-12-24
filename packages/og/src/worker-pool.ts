@@ -14,7 +14,7 @@ interface ActiveJob extends PendingJob {
   id: number
 }
 
-const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error)
+const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 export class OgWorkerPool {
   readonly #active = new Map<Worker, ActiveJob>()
@@ -40,15 +40,18 @@ export class OgWorkerPool {
       const worker = new Worker(runtime, { workerData })
 
       worker.on('error', error => {
-        this.#failWorker(worker, error)
+        this.#failWorker(worker, error instanceof Error ? error : new Error(String(error), { cause: error }))
       })
 
       // Workers only stop on close(). Any other exit, even with code 0, would strand the worker's job.
       worker.on('exit', code => {
-        this.#failWorker(worker, new Error(
-          `OG renderer worker exited unexpectedly with code ${code}. ` +
-          'The renderer or a library it uses may have called process.exit().'
-        ))
+        this.#failWorker(
+          worker,
+          new Error(
+            `OG renderer worker exited unexpectedly with code ${code}. ` +
+              'The renderer or a library it uses may have called process.exit().'
+          )
+        )
       })
 
       worker.on('message', (response: WorkerResponse) => {
@@ -117,12 +120,14 @@ export class OgWorkerPool {
         // Cloning failed before anything reached the worker, so it can take the next job.
         this.#idle.unshift(worker)
 
-        job.reject(new Error(
-          `Unable to send card data to the OG renderer worker: ${errorMessage(error)} ` +
-          'Worker renderers receive a structured clone of card data, ' +
-          'so use plain values instead of functions, URL objects or other values that cannot be cloned.',
-          { cause: error }
-        ))
+        job.reject(
+          new Error(
+            `Unable to send card data to the OG renderer worker: ${errorMessage(error)} ` +
+              'Worker renderers receive a structured clone of card data, ' +
+              'so use plain values instead of functions, URL objects or other values that cannot be cloned.',
+            { cause: error }
+          )
+        )
       }
     }
   }

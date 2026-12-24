@@ -1,6 +1,6 @@
 # Contributing
 
-Use Node.js 22.23.4+ or a compatible Node.js 24 release. Local builds and CI use pnpm 12.29.0
+Use Node.js 22.23.4+ or a compatible Node.js 24 release. Local builds and CI use pnpm 12.30.1
 from the root `packageManager` field.
 
 ```bash
@@ -8,11 +8,18 @@ pnpm install --frozen-lockfile
 pnpm run validate
 ```
 
+`pnpm run lint` checks every file with [Pawl](https://pawl.santi020k.com), which runs Biome with
+the shared `@santi020k/pawl-policy`, and `pnpm run lint:fix` applies its safe fixes and formats.
+Change rules only in `pawl.config.ts`, then run `pnpm exec pawl sync` and commit the generated
+`biome.json`. `pnpm run lint:spell` checks spelling with [Tilde](https://github.com/santi020k/tilde);
+accept a project word with `pnpm exec tilde ignore <word>`.
+
 Keep renderers project-neutral. New behavior should include tests and documentation.
 
 The package runtime remains Node.js 22.18+. Contributor tooling requires the newer patch release.
-TypeScript stays on 6.0 because the Astro checker and TypeScript lint tooling do not support 7.0.
-Keep Node types aligned with the oldest supported runtime. Satori 0.66 supports native ESM and
+The package compiles with TypeScript 7. The website keeps TypeScript 6 because `astro check` does not
+support 7 yet.
+Keep Node types aligned with the oldest supported runtime. Satori 0.67 supports native ESM and
 ships the patched compression dependency. Recheck the scoped overrides in `pnpm-workspace.yaml`
 when updating tooling. Workspace overrides do not apply to npm consumers.
 
@@ -36,11 +43,15 @@ cache keys. Recheck rendered docs anchors, reduced motion, and back-to-top after
 Cloudflare Pages serves directory routes with a trailing slash. Keep Astro's trailing-slash policy,
 shared page definitions, and internal links aligned. The website audit additionally requires an
 exact canonical match to each built HTML route; normalized route coverage alone misses this issue.
-The release workflow starts after every CI run on `main` and publishes only a package version npm
-does not have yet. Its release job pins npm 12.2.3 (compatible with its Node.js 22 runtime) and
-publishes directly through GitHub OIDC. Its npm trusted publisher must match `santi020k/og`,
-workflow `release.yml`, and environment `release`, with direct publishing allowed. No npm token is
-injected.
+A pull request that changes the package for its users adds a change file with
+`quality release add patch|minor|major --message "..."` (see `.changeset/README.md`). The release
+workflow starts after every successful CI push run on `main`. While change files wait, `quality
+release pr` prepares the next version and changelog on `release/next`; once that pull request
+merges and CI passes, `quality release publish` publishes the version npm does not have yet, then
+tags it and creates the GitHub release. The release job pins npm 12.2.3 (compatible with its
+Node.js 22 runtime) and publishes directly through GitHub OIDC with provenance. Its npm trusted
+publisher must match `santi020k/og`, workflow `release.yml`, and environment `release`, with direct
+publishing allowed. No npm token is injected.
 
 ## Affected CI checks
 
@@ -48,7 +59,8 @@ injected.
 select website-only checks for ordinary pull requests. Website source, assets,
 functions, and tests still run their complete tests, type checking, production
 build, site audit, and function build, with the OG package built first. Dependency
-auditing, spelling, and selector regression tests always run.
+auditing and selector regression tests always run, and the Node.js 22 job runs Pawl,
+Tilde, actionlint and Astro Doctor once through `quality check`.
 
 Package changes, shared configuration, unknown paths, incomplete history, pushes,
 and release branches use the full `validate` gate on both supported Node versions.
@@ -74,14 +86,27 @@ The private `ci:web` task retains its OG build dependency in Turbo's cache key.
 A regression test verifies that changing core source invalidates the website task,
 even when only website validation is selected.
 
-## Quality v2 rollout
+## Quality
 
-The workspace pins Quality 2.1.0 and the shared setup Action to its
-immutable release revision. `quality-impact.json` records package, website,
-consumer and security boundaries. CI records shadow plans in parallel; it still
-executes the existing qualified website-only classifier and full release checks.
-Unknown paths, shared configuration, unavailable history and release events use
-full validation. The required aggregate rejects failed, cancelled or skipped jobs.
+`.quality-version` pins the [Quality](https://quality.santi020k.com) release, and
+`quality.yml` lists the checks. `quality check` runs Pawl, Tilde, actionlint, Astro
+Doctor, the package and website gates, the generated-card check, and `santi-og audit
+--json --compact` against the built website. `quality stack check` compares the
+santi020k tools with the versions Quality recommends. Run `pnpm run hooks:install`
+once: the pre-commit hook checks changed files with Pawl, the commit-msg hook runs
+`quality commit check` with the rules in `.commitlintrc.json`, and the pre-push hook
+runs the full CI checks, dependency audit, website build and metadata checks, and
+packed consumer tests. Use `quality ci local` to run that hook before pushing.
+`pnpm commit` writes a message with Commitprompt. Pull
+request titles follow the same rules, because the squash commit takes the title.
+
+CI pins the shared Quality Actions to an immutable release commit, and the local
+`setup-quality` Action installs the checksum-verified release in `.quality-version`.
+`quality-impact.json` records package, website, consumer and security boundaries. CI
+records shadow plans in parallel; it still executes the existing qualified
+website-only classifier and full release checks. Unknown paths, shared configuration,
+unavailable history and release events use full validation. The required aggregate
+rejects failed, cancelled or skipped jobs.
 
 The shared setup persists Turbo task outputs with operating-system, architecture,
 resolved Node/pnpm and source-revision cache isolation. Turbo hashes package inputs,
@@ -90,8 +115,11 @@ outputs are restored with the website. Live dependency audits and production URL
 inspection remain outside the task cache. Scheduled inspection reuses the package
 build through Turbo while fetching every target again. Production deployments
 remain serialized and are no longer cancelled midway by a newer push. The CI push run
-on `main` calls `deploy-web.yml` only after its required checks pass, and only when
-`packages/og/scripts/website-inputs.mjs` finds a change outside root prose.
+on `main` calls `deploy-web.yml` only after its required checks pass. There, `quality
+deploy plan` compares the website with its last recorded deployment, skipping the files
+that `deploy.ignore` in `quality.yml` lists, and `quality deploy run` builds, deploys and
+checks the `web` target. The shared `inspect-metadata` Action then inspects the live
+pages in the sitemap.
 
 Run `QUALITY_BINARY=/path/to/quality node --test packages/og/tests/quality-impact.node-test.mjs`
 for actual CLI policy fixtures. Before release, run `pnpm validate` and the existing
@@ -108,7 +136,7 @@ also invalidate task hashes because package regression checks consume those root
 Cache regression tests exercise real Turbo hashes and verify runtime exports in every
 cached workflow.
 
-The workspace overrides selected Miniflare dependencies and the CSS selector parser used
-by Astro's SVG optimizer. Dependency tests exercise the installed import rule and its matcher.
-Remove version-specific exceptions from the pnpm release-age policy once the corresponding
+The workspace overrides selected Miniflare dependencies, the CSS selector packages behind Astro's SVG
+optimizer, and the parsers that Astro Doctor and Pawl's Solid rules request. Each one replaces a
+version with a published advisory; drop it once its parent asks for a patched version. Remove version-specific exceptions from the pnpm release-age policy once the corresponding
 packages have been on the registry for a full day.
